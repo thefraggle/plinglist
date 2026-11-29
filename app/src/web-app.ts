@@ -2,6 +2,7 @@ import {
   computeNextDueDate,
   extractHashtags,
   filterPlannedTasks,
+  filterTasksByFolderFocus,
   filterTasksByQuery,
   formatCompletedRelativeLabel,
   getAllOpenTasks,
@@ -14,6 +15,9 @@ import {
   getStarredTasks,
   isRecentlyCompletedTask,
   isTaskOverdue,
+  normalizeFolderFocusFilter,
+  parseFolderFocusFilter,
+  resolveQuickAddTargetListId,
   sortTasksForView,
   splitVisibleTasksForList,
   type PlannedFilterId,
@@ -1172,19 +1176,39 @@ function initApp(): void {
     const listTitleById = new Map(activeLists.map((l) => [l.id, l.title]));
     syncUrlState();
 
+    const availableFolders = store.getListFolders();
+    const activeFolderFocus = normalizeFolderFocusFilter(
+      store.preferences.folderFocus,
+      availableFolders,
+    );
+    if (activeFolderFocus !== (store.preferences.folderFocus ?? '')) {
+      store.setPreferences({ folderFocus: activeFolderFocus });
+    }
+    const parsedFolderFocus = parseFolderFocusFilter(activeFolderFocus, availableFolders);
+    const formatFolderFocusLabel = (): string => {
+      if (parsedFolderFocus.mode === 'only') {
+        return t(store.locale, 'focus.onlyPrefix').replace('{folder}', parsedFolderFocus.folder);
+      }
+      if (parsedFolderFocus.mode === 'exclude') {
+        return t(store.locale, 'focus.excludePrefix').replace('{folder}', parsedFolderFocus.folder);
+      }
+      return '';
+    };
+    const focusedTasks = filterTasksByFolderFocus(store.tasks, activeLists, activeFolderFocus);
+
     const myDayItems = getMyDayTasks(
-      store.tasks,
+      focusedTasks,
       today,
       store.preferences.autoAddDueTodayToMyDay,
     );
-    const starredItems = getStarredTasks(store.tasks);
-    const plannedItems = filterPlannedTasks(store.tasks, activePlannedFilter, today);
-    const allPlannedCount = getPlannedTasks(store.tasks).length;
-    const allItems = getAllOpenTasks(store.tasks);
-    const assignedItems = getAssignedTasks(store.tasks, store.preferences.displayName);
+    const starredItems = getStarredTasks(focusedTasks);
+    const plannedItems = filterPlannedTasks(focusedTasks, activePlannedFilter, today);
+    const allPlannedCount = getPlannedTasks(focusedTasks).length;
+    const allItems = getAllOpenTasks(focusedTasks);
+    const assignedItems = getAssignedTasks(focusedTasks, store.preferences.displayName);
     const systemTasksItems = getListTasks(store.tasks, defaultTasksId);
     const suggestions = getMyDaySuggestions(
-      store.tasks,
+      focusedTasks,
       today,
       store.preferences.autoAddDueTodayToMyDay,
     );
@@ -1533,8 +1557,15 @@ function initApp(): void {
     const deleteListBtn = document.getElementById('deleteListBtn') as HTMLButtonElement | null;
     const shareListBtn = document.getElementById('shareListBtn') as HTMLButtonElement | null;
     const emptyTrashBtn = document.getElementById('emptyTrashBtn') as HTMLButtonElement | null;
+    const folderFocusSelect = document.getElementById('folderFocusSelect') as HTMLSelectElement | null;
     const viewSortSelect = document.getElementById('viewSortSelect') as HTMLSelectElement | null;
     const plannedFilterBar = document.getElementById('plannedFilterBar') as HTMLElement | null;
+    const isSmartFocusView =
+      activeView === 'my-day' ||
+      activeView === 'starred' ||
+      activeView === 'planned' ||
+      activeView === 'all' ||
+      activeView === 'assigned';
     if (renameListBtn) {
       renameListBtn.hidden = !isCustomList || isForeignList;
     }
@@ -1543,6 +1574,30 @@ function initApp(): void {
     }
     if (shareListBtn) {
       shareListBtn.hidden = !isCustomList || isForeignList;
+    }
+    if (folderFocusSelect) {
+      folderFocusSelect.hidden = !isSmartFocusView || availableFolders.length === 0;
+      if (!folderFocusSelect.hidden) {
+        const options: HTMLOptionElement[] = [];
+        const allOpt = document.createElement('option');
+        allOpt.value = '';
+        allOpt.textContent = t(store.locale, 'focus.all');
+        options.push(allOpt);
+        for (const folder of availableFolders) {
+          const onlyOpt = document.createElement('option');
+          onlyOpt.value = `folder:${folder}`;
+          onlyOpt.textContent = t(store.locale, 'focus.onlyPrefix').replace('{folder}', folder);
+          options.push(onlyOpt);
+        }
+        for (const folder of availableFolders) {
+          const excludeOpt = document.createElement('option');
+          excludeOpt.value = `exclude:${folder}`;
+          excludeOpt.textContent = t(store.locale, 'focus.excludePrefix').replace('{folder}', folder);
+          options.push(excludeOpt);
+        }
+        folderFocusSelect.replaceChildren(...options);
+        folderFocusSelect.value = activeFolderFocus;
+      }
     }
     if (viewSortSelect) {
       viewSortSelect.hidden = activeView === 'trash';
@@ -1599,25 +1654,27 @@ function initApp(): void {
       return;
     }
 
+    const folderFocusSubtitle = formatFolderFocusLabel();
     if (activeView === 'my-day') {
       viewTitle.textContent = t(store.locale, 'nav.myDay');
-      viewSubtitle.textContent = new Intl.DateTimeFormat(store.locale === 'de' ? 'de-DE' : 'en-US', {
+      const dateStr = new Intl.DateTimeFormat(store.locale === 'de' ? 'de-DE' : 'en-US', {
         weekday: 'long',
         day: 'numeric',
         month: 'long',
       }).format(new Date());
+      viewSubtitle.textContent = folderFocusSubtitle ? `${dateStr} · ${folderFocusSubtitle}` : dateStr;
       visibleTasks = myDayItems;
     } else if (activeView === 'starred') {
       viewTitle.textContent = t(store.locale, 'nav.starred');
-      viewSubtitle.textContent = '';
+      viewSubtitle.textContent = folderFocusSubtitle;
       visibleTasks = starredItems;
     } else if (activeView === 'planned') {
       viewTitle.textContent = t(store.locale, 'nav.planned');
-      viewSubtitle.textContent = '';
+      viewSubtitle.textContent = folderFocusSubtitle;
       visibleTasks = plannedItems;
     } else if (activeView === 'all') {
       viewTitle.textContent = t(store.locale, 'nav.all');
-      viewSubtitle.textContent = '';
+      viewSubtitle.textContent = folderFocusSubtitle;
       visibleTasks = allItems;
     } else if (activeView === 'tasks') {
       viewTitle.textContent = t(store.locale, 'nav.tasks');
@@ -1625,9 +1682,10 @@ function initApp(): void {
       visibleTasks = systemTasksItems;
     } else if (activeView === 'assigned') {
       viewTitle.textContent = t(store.locale, 'nav.assigned');
-      viewSubtitle.textContent = store.preferences.displayName.trim()
+      const handle = store.preferences.displayName.trim()
         ? `@${store.preferences.displayName.trim().replace(/^@+/, '')}`
         : '';
+      viewSubtitle.textContent = [handle, folderFocusSubtitle].filter(Boolean).join(' · ');
       visibleTasks = assignedItems;
     } else {
       viewTitle.textContent = currentList?.title ?? t(store.locale, 'nav.lists');
@@ -1974,8 +2032,13 @@ function initApp(): void {
   createFromSearchBtn?.addEventListener('click', () => {
     const title = searchQuery.trim();
     if (!title) return;
-    const targetListId =
-      activeView === 'lists' ? activeListId : store.getDefaultTasksListId();
+    const targetListId = resolveQuickAddTargetListId({
+      activeView,
+      activeListId,
+      defaultTasksListId: store.getDefaultTasksListId(),
+      lists: store.getActiveLists(),
+      folderFocus: store.preferences.folderFocus,
+    });
     store.addTask({
       title,
       listId: targetListId,
@@ -2106,8 +2169,13 @@ function initApp(): void {
     const dueInput = document.getElementById('newTaskDueDate') as HTMLInputElement;
     if (!titleInput.value.trim()) return;
 
-    const targetListId =
-      activeView === 'lists' ? activeListId : store.getDefaultTasksListId();
+    const targetListId = resolveQuickAddTargetListId({
+      activeView,
+      activeListId,
+      defaultTasksListId: store.getDefaultTasksListId(),
+      lists: store.getActiveLists(),
+      folderFocus: store.preferences.folderFocus,
+    });
 
     store.addTask({
       title: titleInput.value,
@@ -2205,6 +2273,11 @@ function initApp(): void {
     ) {
       event.target.blur();
     }
+  });
+
+  document.getElementById('folderFocusSelect')?.addEventListener('change', (event) => {
+    store.setPreferences({ folderFocus: (event.target as HTMLSelectElement).value });
+    render();
   });
 
   document.getElementById('viewSortSelect')?.addEventListener('change', (event) => {

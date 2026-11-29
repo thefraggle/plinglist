@@ -43,6 +43,7 @@ export interface PlinglistPreferences {
   telemetryOptedOut?: boolean;
   syncEnabled: boolean;
   displayName: string;
+  folderFocus: string;
 }
 
 export const DEFAULT_PREFERENCES: PlinglistPreferences = {
@@ -56,6 +57,7 @@ export const DEFAULT_PREFERENCES: PlinglistPreferences = {
   telemetryOptedOut: false,
   syncEnabled: true,
   displayName: '',
+  folderFocus: '',
 };
 
 export type StoreEntitlementPlan = 'free' | 'pro_yearly' | 'pro_lifetime';

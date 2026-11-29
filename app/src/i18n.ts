@@ -28,10 +28,10 @@ export const TRANSLATIONS = {
     'help.title': 'Help & Quickstart',
     'help.step1Title': '1. My Day & Smart Lists',
     'help.step1Body':
-      'My Day resets at midnight every morning and suggests open tasks. Starred (★), Planned (with filters for Today, Tomorrow & Overdue), and Assigned to me bundle tasks automatically.',
+      'My Day resets at midnight every morning and suggests open tasks. Starred (★), Planned (with filters for Today, Tomorrow & Overdue), and Assigned to me bundle tasks automatically. Once you create list folders (e.g. Work, Personal), a local folder-focus selector appears in the header to show only one folder or hide private lists on that device.',
     'help.step2Title': '2. Share lists & @assignments',
     'help.step2Body':
-      'Open any custom list and click "Share" to copy an invite link. Family or team members collaborate without signing up; type @name to assign tasks directly to people.',
+      'Open any custom list and click "Share" to copy an invite link. Family or team members collaborate without signing up; freshly checked-off items stay visible and crossed out for 15 minutes before moving into Completed, and @name assigns tasks directly to people.',
     'help.step3Title': '3. Pair your phone & computer (Sync Key)',
     'help.step3Body':
       'Copy the "Pairing link" under Settings → Sync & Import and open it on your second device (or paste it into the Sync Key field there) to keep all lists in sync privately.',
@@ -40,7 +40,7 @@ export const TRANSLATIONS = {
       'Switch seamlessly from Wunderlist or Microsoft To Do via JSON or CSV import under Settings → Sync & Import (export CSV via outlook.live.com → To Do or JSON via account.microsoft.com/privacy). Deleted tasks and lists remain recoverable in Trash for 7 days.',
     'help.tipsTitle': 'Tips, #Tags & Folders',
     'help.tipsBody':
-      'Type #tags in a title to filter · Tap any task for steps, reminder, recurrence & notes · Group lists into folders via the folder icon (next to New list) or the edit pencil (top right) · Drag tasks and custom lists by their ⋮⋮ handle to reorder.',
+      'Type #tags in a title to filter · Tap any task for steps, reminder, recurrence & notes · Group lists into folders (folder icon next to New list or edit pencil) to filter My Day by Work vs. Personal per device · Drag tasks and custom lists by their ⋮⋮ handle to reorder.',
     'legal.title': 'Legal & Privacy Policy',
     'legal.tabImprint': 'Imprint',
     'legal.tabPrivacy': 'Privacy',
@@ -237,6 +237,10 @@ export const TRANSLATIONS = {
     'sort.dueDate': 'By due date',
     'sort.starred': 'By importance',
     'sort.title': 'Alphabetical (A–Z)',
+    'focus.label': 'Folder focus',
+    'focus.all': 'All folders',
+    'focus.onlyPrefix': 'Only: {folder}',
+    'focus.excludePrefix': 'Hide: {folder}',
     'preset.today': 'Today',
     'preset.tomorrow': 'Tomorrow',
     'preset.nextWeek': 'Next week',
@@ -270,10 +274,10 @@ export const TRANSLATIONS = {
     'help.title': 'Hilfe & Schnellstart',
     'help.step1Title': '1. Mein Tag & Intelligente Listen',
     'help.step1Body':
-      '„Mein Tag“ setzt sich jede Nacht um Mitternacht frisch zurück und schlägt offene Aufgaben vor. „Wichtig“ (★), „Geplant“ (mit Filtern für Heute, Morgen & Überfällig) und „Mir zugewiesen“ bündeln Aufgaben automatisch.',
+      '„Mein Tag“ setzt sich jede Nacht um Mitternacht frisch zurück und schlägt offene Aufgaben vor. „Wichtig“ (★), „Geplant“ (mit Filtern für Heute, Morgen & Überfällig) und „Mir zugewiesen“ bündeln Aufgaben automatisch. Sobald du Listen-Ordner anlegst (z. B. Arbeit, Privat), erscheint oben rechts ein geräte-lokaler Ordner-Fokus – so siehst du am Büro-Rechner z. B. nur „Arbeit“ oder blendest „Privat“ aus.',
     'help.step2Title': '2. Listen teilen & @Zuweisungen',
     'help.step2Body':
-      'Öffne eine eigene Liste und klicke auf „Teilen“, um einen Einladungslink zu kopieren. Familie oder Team arbeiten ohne Registrierung mit; per @Name lassen sich Aufgaben direkt Personen zuweisen.',
+      'Öffne eine eigene Liste und klicke auf „Teilen“, um einen Einladungslink zu kopieren. Familie oder Team arbeiten ohne Registrierung mit; frisch abgehakte Punkte bleiben 15 Minuten durchgestrichen sichtbar, bevor sie in „Erledigt“ wandern, und per @Name lassen sich Aufgaben direkt zuweisen.',
     'help.step3Title': '3. Handy & PC koppeln (Sync-Key)',
     'help.step3Body':
       'Kopiere unter Einstellungen → Sync & Import den „Koppellink“ und öffne ihn auf deinem Zweitgerät (oder füge ihn dort ins Feld Sync-Key ein), um alle Listen privat synchron zu halten.',
@@ -282,7 +286,7 @@ export const TRANSLATIONS = {
       'Wechsle nahtlos von Wunderlist oder Microsoft To Do per JSON-/CSV-Import unter Einstellungen → Sync & Import (CSV-Export über outlook.live.com → To Do oder JSON über account.microsoft.com/privacy). Gelöschte Aufgaben und Listen bleiben 7 Tage im Papierkorb wiederherstellbar.',
     'help.tipsTitle': 'Tipps, #Tags & Ordner',
     'help.tipsBody':
-      'Tippe #tags in den Titel zum Filtern · Tippe auf eine Aufgabe für Schritte, Erinnerung, Wiederholung & Notizen · Eigene Listen über das Ordner-Symbol (neben Neue Liste) oder das Stift-Symbol (oben rechts) in Ordner gruppieren · Aufgaben und eigene Listen am ⋮⋮-Griff ziehen, um die Reihenfolge zu ändern.',
+      'Tippe #tags in den Titel zum Filtern · Tippe auf eine Aufgabe für Schritte, Erinnerung, Wiederholung & Notizen · Gruppiere Listen über das Ordner-Symbol (neben Neue Liste) oder den Stift oben rechts in Ordner, um Mein Tag pro Gerät nach Arbeit/Privat zu fokussieren · Ziehe Aufgaben und eigene Listen am ⋮⋮-Griff zum Sortieren.',
     'legal.title': 'Rechtliches & Datenschutz',
     'legal.tabImprint': 'Impressum',
     'legal.tabPrivacy': 'Datenschutz',
@@ -480,6 +484,10 @@ export const TRANSLATIONS = {
     'sort.dueDate': 'Nach Fälligkeit',
     'sort.starred': 'Nach Wichtigkeit',
     'sort.title': 'Alphabetisch (A–Z)',
+    'focus.label': 'Ordner-Fokus',
+    'focus.all': 'Alle Bereiche',
+    'focus.onlyPrefix': 'Nur: {folder}',
+    'focus.excludePrefix': 'Ohne: {folder}',
     'preset.today': 'Heute',
     'preset.tomorrow': 'Morgen',
     'preset.nextWeek': 'Nächste Woche',

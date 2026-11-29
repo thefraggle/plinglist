@@ -1,4 +1,11 @@
-import type { PlannedFilterId, RecurrencePattern, TaskItem, TaskSortMode } from './types.ts';
+import type {
+  PlannedFilterId,
+  RecurrencePattern,
+  SmartViewId,
+  TaskItem,
+  TaskList,
+  TaskSortMode,
+} from './types.ts';
 
 function isActive(task: TaskItem): boolean {
   return task.deletedAt === null;
@@ -343,6 +350,91 @@ export function formatCompletedRelativeLabel(
     month: 'short',
   }).format(new Date(completedMs));
   return locale === 'de' ? `erledigt am ${dateLabel}` : `done ${dateLabel}`;
+}
+
+export type ParsedFolderFocus =
+  | { mode: 'all' }
+  | { mode: 'only'; folder: string }
+  | { mode: 'exclude'; folder: string };
+
+export function parseFolderFocusFilter(
+  rawFilter: string | null | undefined,
+  availableFolders?: ReadonlyArray<string>,
+): ParsedFolderFocus {
+  const value = (rawFilter ?? '').trim();
+  let parsed: ParsedFolderFocus = { mode: 'all' };
+  if (value.startsWith('folder:')) {
+    const folder = value.slice('folder:'.length).trim();
+    if (folder) parsed = { mode: 'only', folder };
+  } else if (value.startsWith('exclude:')) {
+    const folder = value.slice('exclude:'.length).trim();
+    if (folder) parsed = { mode: 'exclude', folder };
+  }
+  if (parsed.mode !== 'all' && availableFolders) {
+    const targetLower = parsed.folder.toLowerCase();
+    const matched = availableFolders.find((f) => f.trim().toLowerCase() === targetLower);
+    if (!matched) {
+      return { mode: 'all' };
+    }
+    return { mode: parsed.mode, folder: matched.trim() };
+  }
+  return parsed;
+}
+
+export function normalizeFolderFocusFilter(
+  rawFilter: string | null | undefined,
+  availableFolders: ReadonlyArray<string>,
+): string {
+  const parsed = parseFolderFocusFilter(rawFilter, availableFolders);
+  if (parsed.mode === 'only') return `folder:${parsed.folder}`;
+  if (parsed.mode === 'exclude') return `exclude:${parsed.folder}`;
+  return '';
+}
+
+export function filterTasksByFolderFocus(
+  tasks: TaskItem[],
+  lists: ReadonlyArray<Pick<TaskList, 'id' | 'folder'>>,
+  rawFilter: string | null | undefined,
+): TaskItem[] {
+  const parsed = parseFolderFocusFilter(rawFilter);
+  if (parsed.mode === 'all') return tasks;
+  const targetLower = parsed.folder.toLowerCase();
+  const folderByListId = new Map<string, string | null>();
+  for (const list of lists) {
+    folderByListId.set(list.id, list.folder?.trim().toLowerCase() || null);
+  }
+  return tasks.filter((task) => {
+    const listFolder = folderByListId.get(task.listId) ?? null;
+    if (parsed.mode === 'only') {
+      return listFolder === targetLower;
+    }
+    return listFolder !== targetLower;
+  });
+}
+
+export function resolveQuickAddTargetListId(options: {
+  activeView: SmartViewId;
+  activeListId: string;
+  defaultTasksListId: string;
+  lists: ReadonlyArray<Pick<TaskList, 'id' | 'folder' | 'accessRole'>>;
+  folderFocus?: string | null;
+}): string {
+  if (options.activeView === 'lists') {
+    return options.activeListId;
+  }
+  const parsed = parseFolderFocusFilter(options.folderFocus);
+  if (parsed.mode === 'only') {
+    const targetLower = parsed.folder.toLowerCase();
+    const matchingWritable = options.lists.find(
+      (list) =>
+        list.accessRole !== 'viewer' &&
+        (list.folder?.trim().toLowerCase() ?? null) === targetLower,
+    );
+    if (matchingWritable) {
+      return matchingWritable.id;
+    }
+  }
+  return options.defaultTasksListId;
 }
 
 export function getListTasks(tasks: TaskItem[], listId: string): TaskItem[] {

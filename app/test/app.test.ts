@@ -559,6 +559,11 @@ test('PlinglistStore persists preferences, controls addTask insertion order, and
   assert.equal(reloaded.preferences.addNewTasksOnTop, false);
   assert.equal(reloaded.preferences.showAllSmartList, true);
   assert.equal(reloaded.preferences.moveStarredToTop, true);
+  assert.equal(reloaded.preferences.folderFocus, '');
+
+  reloaded.setPreferences({ folderFocus: 'exclude:Privat' });
+  const reloadedFocus = new PlinglistStore({ storage });
+  assert.equal(reloadedFocus.preferences.folderFocus, 'exclude:Privat');
 });
 
 test('PlinglistStore supports list folders, list duplication, clearing completed tasks, assignees, and task drag reordering', () => {
@@ -1433,6 +1438,7 @@ test('Android, iOS, and web theming preserve status bar contrast and safe-area b
     indexHtml,
     /<meta\s+name="theme-color"\s+media="\(prefers-color-scheme:\s*dark\)"\s+content="#131615"\s*\/>/i,
   );
+  assert.match(indexHtml, /id="folderFocusSelect"/);
 
   const manifest = JSON.parse(fs.readFileSync(path.resolve('app/manifest.webmanifest'), 'utf8')) as {
     theme_color?: string;
@@ -1533,6 +1539,9 @@ test('Android, iOS, and web theming preserve status bar contrast and safe-area b
   assert.match(webAppTs, /createDragHandleElement/);
   assert.match(webAppTs, /splitVisibleTasksForList/);
   assert.match(webAppTs, /formatCompletedRelativeLabel/);
+  assert.match(webAppTs, /filterTasksByFolderFocus/);
+  assert.match(webAppTs, /normalizeFolderFocusFilter/);
+  assert.match(webAppTs, /resolveQuickAddTargetListId/);
   assert.match(
     webAppTs,
     /function createTaskElement\([\s\S]*?const readOnly = store\.isReadOnlyList\(task\.listId\);\s*const today = getLocalIsoDate\(\);\s*const canDragTask = !isSuggestion && !readOnly && !task\.completed;/,

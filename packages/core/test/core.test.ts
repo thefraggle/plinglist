@@ -7,6 +7,7 @@ import {
   computeNextDueDate,
   extractHashtags,
   filterPlannedTasks,
+  filterTasksByFolderFocus,
   filterTasksByQuery,
   formatCompletedRelativeLabel,
   formatHlc,
@@ -25,6 +26,9 @@ import {
   isTaskOverdue,
   mergeListLww,
   mergeTaskLww,
+  normalizeFolderFocusFilter,
+  parseFolderFocusFilter,
+  resolveQuickAddTargetListId,
   sortCompletedTasks,
   sortTasksForView,
   splitVisibleTasksForList,
@@ -484,4 +488,78 @@ test('recently completed shared-list tasks stay in active view for 15 minutes, c
   assert.match(formatCompletedRelativeLabel('2026-11-27T12:00:00.000Z', nowMs, 'de') ?? '', /^erledigt am /);
   assert.match(formatCompletedRelativeLabel('2026-11-27T12:00:00.000Z', nowMs, 'en') ?? '', /^done /);
   assert.equal(formatCompletedRelativeLabel(null, nowMs, 'de'), null);
+});
+
+test('folder focus filter supports all, only-folder, exclude-folder, auto-reset on missing folder, and smart quick-add target list resolution', () => {
+  const lists: Array<Pick<TaskList, 'id' | 'folder' | 'accessRole'>> = [
+    { id: 'list-tasks', folder: null, accessRole: 'owner' },
+    { id: 'list-ro-work', folder: 'Arbeit', accessRole: 'viewer' },
+    { id: 'list-work', folder: 'Arbeit', accessRole: 'owner' },
+    { id: 'list-priv', folder: 'Privat', accessRole: 'owner' },
+    { id: 'list-side', folder: 'Goork', accessRole: 'owner' },
+  ];
+  const tasks = [
+    makeTask({ id: 't-default', listId: 'list-tasks' }),
+    makeTask({ id: 't-work', listId: 'list-work' }),
+    makeTask({ id: 't-priv', listId: 'list-priv' }),
+    makeTask({ id: 't-side', listId: 'list-side' }),
+  ];
+
+  assert.deepEqual(parseFolderFocusFilter(''), { mode: 'all' });
+  assert.deepEqual(parseFolderFocusFilter('folder:Arbeit', ['Arbeit', 'Privat']), {
+    mode: 'only',
+    folder: 'Arbeit',
+  });
+  assert.deepEqual(parseFolderFocusFilter('exclude:Privat', ['Arbeit', 'Privat']), {
+    mode: 'exclude',
+    folder: 'Privat',
+  });
+  assert.deepEqual(parseFolderFocusFilter('folder:Deleted', ['Arbeit', 'Privat']), { mode: 'all' });
+  assert.equal(normalizeFolderFocusFilter('folder:Deleted', ['Arbeit', 'Privat']), '');
+  assert.equal(normalizeFolderFocusFilter('exclude:Privat', ['Arbeit', 'Privat']), 'exclude:Privat');
+
+  assert.deepEqual(
+    filterTasksByFolderFocus(tasks, lists, '').map((t) => t.id),
+    ['t-default', 't-work', 't-priv', 't-side'],
+  );
+  assert.deepEqual(
+    filterTasksByFolderFocus(tasks, lists, 'folder:Arbeit').map((t) => t.id),
+    ['t-work'],
+  );
+  assert.deepEqual(
+    filterTasksByFolderFocus(tasks, lists, 'exclude:Privat').map((t) => t.id),
+    ['t-default', 't-work', 't-side'],
+  );
+
+  // In a custom list view, activeListId always wins; in My Day with "folder:Arbeit", pick first writable list in Arbeit
+  assert.equal(
+    resolveQuickAddTargetListId({
+      activeView: 'lists',
+      activeListId: 'list-priv',
+      defaultTasksListId: 'list-tasks',
+      lists,
+      folderFocus: 'folder:Arbeit',
+    }),
+    'list-priv',
+  );
+  assert.equal(
+    resolveQuickAddTargetListId({
+      activeView: 'my-day',
+      activeListId: 'list-priv',
+      defaultTasksListId: 'list-tasks',
+      lists,
+      folderFocus: 'folder:Arbeit',
+    }),
+    'list-work',
+  );
+  assert.equal(
+    resolveQuickAddTargetListId({
+      activeView: 'my-day',
+      activeListId: 'list-priv',
+      defaultTasksListId: 'list-tasks',
+      lists,
+      folderFocus: 'exclude:Privat',
+    }),
+    'list-tasks',
+  );
 });

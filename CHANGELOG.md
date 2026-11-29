@@ -5,12 +5,12 @@ All notable changes to **Plinglist** are documented in this file.
 ## [0.1.37] - 2026-11-29
 
 ### Deutsch
-- Frisch abgehakte Einträge in geteilten Listen bleiben nun 15 Minuten sichtbar durchgestrichen in der Liste, bevor sie in „Erledigt“ wandern – so erkennt jeder sofort, was bereits gekauft oder erledigt wurde.
-- Erledigte Aufgaben werden ab sofort chronologisch mit den neuesten Einträgen zuerst sortiert und zeigen kompakt an, vor wie vielen Minuten oder Stunden sie abgeschlossen wurden.
+- Geräte-lokaler Ordner-Fokus in „Mein Tag“ und anderen Übersichten: Sobald Listen in Ordner gruppiert sind, lässt sich z. B. im Büro nur ein Ordner („Nur: Arbeit“) anzeigen oder ein Bereich („Ohne: Privat“) ausblenden.
+- Frisch abgehakte Einträge in geteilten Listen bleiben 15 Minuten sichtbar durchgestrichen, bevor sie in „Erledigt“ wandern; erledigte Aufgaben stehen nun chronologisch neueste zuerst mit kompakter Zeitangabe.
 
 ### English
-- Freshly checked-off items in shared lists now stay visible and crossed out for 15 minutes before moving into Completed, making it clear at a glance what someone already picked up or finished.
-- Completed tasks are now sorted newest-first and display a concise relative completion time right on the item.
+- Per-device folder focus in My Day and smart views: once lists are grouped in folders, show only one folder ("Only: Work") or hide another ("Hide: Personal") during work hours.
+- Freshly checked-off items in shared lists stay visible and crossed out for 15 minutes before moving into Completed; completed tasks now sort newest-first with a concise relative time label.
 
 ## [0.1.36] - 2026-11-28
 
