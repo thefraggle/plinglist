@@ -234,6 +234,117 @@ export function sortTasksForView(
   return [...starred, ...rest];
 }
 
+export const SHARED_RECENTLY_COMPLETED_WINDOW_MS = 15 * 60 * 1000;
+
+export function isRecentlyCompletedTask(
+  task: TaskItem,
+  nowMs: number,
+  windowMs = SHARED_RECENTLY_COMPLETED_WINDOW_MS,
+): boolean {
+  if (!isActive(task) || !task.completed || !task.completedAt) return false;
+  const completedMs = Date.parse(task.completedAt);
+  if (!Number.isFinite(completedMs)) return false;
+  const ageMs = nowMs - completedMs;
+  return ageMs < windowMs;
+}
+
+function getCompletedSortEpoch(task: TaskItem): number {
+  const ts = Date.parse(task.completedAt ?? task.updatedAt);
+  return Number.isFinite(ts) ? ts : 0;
+}
+
+export function sortCompletedTasks(tasks: TaskItem[]): TaskItem[] {
+  return [...tasks].sort((a, b) => {
+    const diff = getCompletedSortEpoch(b) - getCompletedSortEpoch(a);
+    if (diff !== 0) return diff;
+    return comparePositions(a, b);
+  });
+}
+
+export interface SplitVisibleTasksOptions {
+  sharedListIds: ReadonlySet<string>;
+  nowMs: number;
+  moveStarredToTop: boolean;
+  sortMode?: TaskSortMode;
+  windowMs?: number;
+}
+
+export interface SplitVisibleTasksResult {
+  openTasks: TaskItem[];
+  recentCompletedTasks: TaskItem[];
+  archivedCompletedTasks: TaskItem[];
+  nextExpiryDelayMs: number | null;
+}
+
+/**
+ * Splits visible tasks into open tasks, recently completed tasks in shared lists
+ * (kept in-place for windowMs so collaborators see what was just checked off),
+ * and archived completed tasks sorted newest-first.
+ */
+export function splitVisibleTasksForList(
+  tasks: TaskItem[],
+  options: SplitVisibleTasksOptions,
+): SplitVisibleTasksResult {
+  const windowMs = options.windowMs ?? SHARED_RECENTLY_COMPLETED_WINDOW_MS;
+  const openRaw: TaskItem[] = [];
+  const recentRaw: TaskItem[] = [];
+  const archivedRaw: TaskItem[] = [];
+  let nextExpiryDelayMs: number | null = null;
+
+  for (const task of tasks) {
+    if (!task.completed) {
+      openRaw.push(task);
+      continue;
+    }
+    const isShared = options.sharedListIds.has(task.listId);
+    if (isShared && isRecentlyCompletedTask(task, options.nowMs, windowMs)) {
+      recentRaw.push(task);
+      const completedMs = Date.parse(task.completedAt!);
+      const remainingMs = Math.max(0, completedMs + windowMs - options.nowMs);
+      if (nextExpiryDelayMs === null || remainingMs < nextExpiryDelayMs) {
+        nextExpiryDelayMs = remainingMs;
+      }
+    } else {
+      archivedRaw.push(task);
+    }
+  }
+
+  return {
+    openTasks: sortTasksForView(openRaw, options.moveStarredToTop, options.sortMode ?? 'default'),
+    recentCompletedTasks: sortCompletedTasks(recentRaw),
+    archivedCompletedTasks: sortCompletedTasks(archivedRaw),
+    nextExpiryDelayMs,
+  };
+}
+
+export function formatCompletedRelativeLabel(
+  completedAt: string | null,
+  nowMs: number,
+  locale: 'de' | 'en',
+): string | null {
+  if (!completedAt) return null;
+  const completedMs = Date.parse(completedAt);
+  if (!Number.isFinite(completedMs)) return null;
+
+  const diffMs = Math.max(0, nowMs - completedMs);
+  const diffMin = Math.floor(diffMs / 60_000);
+  if (diffMin < 1) {
+    return locale === 'de' ? 'gerade erledigt' : 'done just now';
+  }
+  if (diffMin < 60) {
+    return locale === 'de' ? `vor ${diffMin} Min. erledigt` : `done ${diffMin}m ago`;
+  }
+  const diffHours = Math.floor(diffMin / 60);
+  if (diffHours < 24) {
+    return locale === 'de' ? `vor ${diffHours} Std. erledigt` : `done ${diffHours}h ago`;
+  }
+  const dateLabel = new Intl.DateTimeFormat(locale === 'de' ? 'de-DE' : 'en-US', {
+    day: 'numeric',
+    month: 'short',
+  }).format(new Date(completedMs));
+  return locale === 'de' ? `erledigt am ${dateLabel}` : `done ${dateLabel}`;
+}
+
 export function getListTasks(tasks: TaskItem[], listId: string): TaskItem[] {
   return tasks.filter((task) => isActive(task) && task.listId === listId);
 }

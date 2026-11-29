@@ -3,6 +3,7 @@ import {
   extractHashtags,
   filterPlannedTasks,
   filterTasksByQuery,
+  formatCompletedRelativeLabel,
   getAllOpenTasks,
   getAssignedTasks,
   getDueReminderTasks,
@@ -11,8 +12,10 @@ import {
   getMyDayTasks,
   getPlannedTasks,
   getStarredTasks,
+  isRecentlyCompletedTask,
   isTaskOverdue,
   sortTasksForView,
+  splitVisibleTasksForList,
   type PlannedFilterId,
   type RecurrencePattern,
   type SmartViewId,
@@ -40,6 +43,7 @@ let audioContext: AudioContext | null = null;
 let brandPlingBuffer: AudioBuffer | null = null;
 let brandPlingLoaded = false;
 let supportsDisplayTransition: boolean | undefined;
+let recentlyCompletedTimer: number | null = null;
 
 function canTransitionDisplay(): boolean {
   if (supportsDisplayTransition !== undefined) return supportsDisplayTransition;
@@ -841,7 +845,8 @@ function initApp(): void {
     const readOnly = store.isReadOnlyList(task.listId);
     const today = getLocalIsoDate();
     const canDragTask = !isSuggestion && !readOnly && !task.completed;
-    li.className = `task-row${task.completed ? ' is-completed' : ''}${canDragTask ? ' is-draggable' : ''}`;
+    const isRecentDone = task.completed && isRecentlyCompletedTask(task, Date.now());
+    li.className = `task-row${task.completed ? ' is-completed' : ''}${isRecentDone ? ' is-recently-completed' : ''}${canDragTask ? ' is-draggable' : ''}`;
     if (canDragTask) {
       li.dataset.taskId = task.id;
     }
@@ -1005,6 +1010,15 @@ function initApp(): void {
       metaDiv.appendChild(span);
     };
 
+    if (task.completed && task.completedAt) {
+      const doneLabel = formatCompletedRelativeLabel(task.completedAt, Date.now(), store.locale);
+      if (doneLabel) {
+        const doneSpan = document.createElement('span');
+        doneSpan.className = 'task-completed-badge';
+        doneSpan.textContent = doneLabel;
+        metaDiv.appendChild(doneSpan);
+      }
+    }
     if (listTitleById && activeView !== 'lists') {
       const listName = listTitleById.get(task.listId);
       if (listName) appendMetaText(listName);
@@ -1135,6 +1149,10 @@ function initApp(): void {
   }
 
   function render(): void {
+    if (recentlyCompletedTimer !== null) {
+      window.clearTimeout(recentlyCompletedTimer);
+      recentlyCompletedTimer = null;
+    }
     applyTranslations();
     if (store.lastStorageError) {
       if (!storageErrorNotified) {
@@ -1643,27 +1661,35 @@ function initApp(): void {
     if (clearSearchBtn) clearSearchBtn.hidden = !showSearch;
     const filteredVisible = filterTasksByQuery(visibleTasks, searchQuery);
 
-    const openTasks = sortTasksForView(
-      filteredVisible.filter((item) => !item.completed),
-      store.preferences.moveStarredToTop,
-      activeSortMode,
-    );
-    const doneTasks = filteredVisible.filter((item) => item.completed);
+    const nowMs = Date.now();
+    const sharedListIds = new Set(activeLists.filter((l) => l.shared).map((l) => l.id));
+    const { openTasks, recentCompletedTasks, archivedCompletedTasks, nextExpiryDelayMs } =
+      splitVisibleTasksForList(filteredVisible, {
+        sharedListIds,
+        nowMs,
+        moveStarredToTop: store.preferences.moveStarredToTop,
+        sortMode: activeSortMode,
+      });
     const openTaskIds = openTasks.map((item) => item.id);
 
     const activeListEl = document.getElementById('activeTasksList') as HTMLUListElement;
     activeListEl.replaceChildren(
       ...openTasks.map((item) => createTaskElement(item, false, listTitleById, openTaskIds)),
+      ...recentCompletedTasks.map((item) => createTaskElement(item, false, listTitleById)),
     );
 
     const emptyEl = document.getElementById('emptyStateText') as HTMLElement;
-    emptyEl.hidden = openTasks.length > 0;
+    emptyEl.hidden = openTasks.length > 0 || recentCompletedTasks.length > 0;
     emptyEl.textContent = hasSearch
       ? t(store.locale, 'task.emptySearch')
       : t(store.locale, 'task.emptyView');
     if (emptySearchRescueRow && createFromSearchBtn) {
       const canRescueAsTask =
-        hasSearch && openTasks.length === 0 && doneTasks.length === 0 && !isReadOnlyList;
+        hasSearch &&
+        openTasks.length === 0 &&
+        recentCompletedTasks.length === 0 &&
+        archivedCompletedTasks.length === 0 &&
+        !isReadOnlyList;
       emptySearchRescueRow.hidden = !canRescueAsTask;
       if (canRescueAsTask) {
         createFromSearchBtn.textContent = t(store.locale, 'search.createFromQuery').replace(
@@ -1676,14 +1702,25 @@ function initApp(): void {
     const completedSection = document.getElementById('completedSection') as HTMLElement;
     const completedListEl = document.getElementById('completedTasksList') as HTMLUListElement;
     const clearCompletedBtn = document.getElementById('clearCompletedBtn') as HTMLButtonElement | null;
-    completedSection.hidden = doneTasks.length === 0;
+    completedSection.hidden = archivedCompletedTasks.length === 0;
     if (clearCompletedBtn) {
-      clearCompletedBtn.hidden = doneTasks.length === 0 || isReadOnlyList;
+      clearCompletedBtn.hidden =
+        (archivedCompletedTasks.length === 0 && recentCompletedTasks.length === 0) ||
+        isReadOnlyList;
     }
-    (document.getElementById('completedCount') as HTMLElement).textContent = String(doneTasks.length);
-    completedListEl.replaceChildren(
-      ...doneTasks.map((item) => createTaskElement(item, false, listTitleById)),
+    (document.getElementById('completedCount') as HTMLElement).textContent = String(
+      archivedCompletedTasks.length,
     );
+    completedListEl.replaceChildren(
+      ...archivedCompletedTasks.map((item) => createTaskElement(item, false, listTitleById)),
+    );
+    if (nextExpiryDelayMs !== null) {
+      // Refresh relative minute badges and auto-archive once the 15-minute window expires
+      recentlyCompletedTimer = window.setTimeout(
+        () => render(),
+        Math.min(nextExpiryDelayMs + 50, 60_000),
+      );
+    }
     void syncNativeLocalNotifications();
   }
 

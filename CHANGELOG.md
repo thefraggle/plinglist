@@ -2,6 +2,16 @@
 
 All notable changes to **Plinglist** are documented in this file.
 
+## [0.1.37] - 2026-11-29
+
+### Deutsch
+- Frisch abgehakte Einträge in geteilten Listen bleiben nun 15 Minuten sichtbar durchgestrichen in der Liste, bevor sie in „Erledigt“ wandern – so erkennt jeder sofort, was bereits gekauft oder erledigt wurde.
+- Erledigte Aufgaben werden ab sofort chronologisch mit den neuesten Einträgen zuerst sortiert und zeigen kompakt an, vor wie vielen Minuten oder Stunden sie abgeschlossen wurden.
+
+### English
+- Freshly checked-off items in shared lists now stay visible and crossed out for 15 minutes before moving into Completed, making it clear at a glance what someone already picked up or finished.
+- Completed tasks are now sorted newest-first and display a concise relative completion time right on the item.
+
 ## [0.1.36] - 2026-11-28
 
 ### Deutsch

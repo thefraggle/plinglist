@@ -1514,6 +1514,8 @@ test('Android, iOS, and web theming preserve status bar contrast and safe-area b
   assert.match(stylesCss, /\.task-row\.is-draggable\s*\{[^}]*grid-template-columns:\s*auto auto minmax\(0,\s*1fr\) auto;/s);
   assert.match(stylesCss, /\.task-title\s*\{[^}]*font-size:\s*1\.05rem;/s);
   assert.match(stylesCss, /\.task-meta\s*\{[^}]*font-size:\s*0\.85rem;/s);
+  assert.match(stylesCss, /\.task-row\.is-recently-completed\s*\{/s);
+  assert.match(stylesCss, /\.task-completed-badge\s*\{/s);
   assert.doesNotMatch(
     stylesCss,
     /@media\s*\(min-width:\s*768px\)\s*\{\s*input\[type="text"\][^}]*font-size:\s*0\.94rem;/s,
@@ -1529,6 +1531,8 @@ test('Android, iOS, and web theming preserve status bar contrast and safe-area b
   assert.match(webAppTs, /allowWhileIdle:\s*true/);
   assert.match(webAppTs, /showNotification\(/);
   assert.match(webAppTs, /createDragHandleElement/);
+  assert.match(webAppTs, /splitVisibleTasksForList/);
+  assert.match(webAppTs, /formatCompletedRelativeLabel/);
   assert.match(
     webAppTs,
     /function createTaskElement\([\s\S]*?const readOnly = store\.isReadOnlyList\(task\.listId\);\s*const today = getLocalIsoDate\(\);\s*const canDragTask = !isSuggestion && !readOnly && !task\.completed;/,

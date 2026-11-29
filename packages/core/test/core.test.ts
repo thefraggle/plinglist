@@ -2,11 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   HlcClock,
+  SHARED_RECENTLY_COMPLETED_WINDOW_MS,
   compareHlc,
   computeNextDueDate,
   extractHashtags,
   filterPlannedTasks,
   filterTasksByQuery,
+  formatCompletedRelativeLabel,
   formatHlc,
   getAllOpenTasks,
   getAssignedTasks,
@@ -19,10 +21,13 @@ import {
   importMicrosoftToDoCsv,
   importMicrosoftToDoJson,
   importWunderlistJson,
+  isRecentlyCompletedTask,
   isTaskOverdue,
   mergeListLww,
   mergeTaskLww,
+  sortCompletedTasks,
   sortTasksForView,
+  splitVisibleTasksForList,
   type TaskItem,
   type TaskList,
 } from '../src/index.ts';
@@ -385,4 +390,98 @@ test('planned filters, overdue detection, hashtags, assignees, sort modes, and W
     formatHlc(5000, 0, 'wl'),
   );
   assert.equal(wlWithFolders.lists[0].folder, 'Workshops');
+});
+
+test('recently completed shared-list tasks stay in active view for 15 minutes, completed tasks sort by completedAt DESC, and relative labels format cleanly', () => {
+  const nowMs = Date.parse('2026-11-29T21:30:00.000Z');
+  assert.equal(SHARED_RECENTLY_COMPLETED_WINDOW_MS, 15 * 60 * 1000);
+
+  const openTask = makeTask({ id: 't-open', listId: 'list-shared', position: 0 });
+  const recentSharedTask = makeTask({
+    id: 't-recent-shared',
+    listId: 'list-shared',
+    title: 'Milch',
+    completed: true,
+    completedAt: '2026-11-29T21:25:00.000Z', // 5 min ago
+    updatedAt: '2026-11-29T21:25:00.000Z',
+  });
+  const expiredSharedTask = makeTask({
+    id: 't-expired-shared',
+    listId: 'list-shared',
+    title: 'Brot',
+    completed: true,
+    completedAt: '2026-11-29T21:10:00.000Z', // 20 min ago
+    updatedAt: '2026-11-29T21:10:00.000Z',
+  });
+  const olderSharedTask = makeTask({
+    id: 't-older-shared',
+    listId: 'list-shared',
+    title: 'Butter',
+    completed: true,
+    completedAt: '2026-11-29T20:00:00.000Z',
+    updatedAt: '2026-11-29T20:00:00.000Z',
+  });
+  const privateRecentTask = makeTask({
+    id: 't-private-recent',
+    listId: 'list-private',
+    title: 'Kaffee',
+    completed: true,
+    completedAt: '2026-11-29T21:28:00.000Z', // 2 min ago, but list is not shared
+    updatedAt: '2026-11-29T21:28:00.000Z',
+  });
+  const deletedRecentTask = makeTask({
+    id: 't-deleted',
+    listId: 'list-shared',
+    completed: true,
+    completedAt: '2026-11-29T21:29:00.000Z',
+    deletedAt: '2026-11-29T21:29:30.000Z',
+  });
+
+  assert.equal(isRecentlyCompletedTask(recentSharedTask, nowMs), true);
+  assert.equal(isRecentlyCompletedTask(expiredSharedTask, nowMs), false);
+  assert.equal(isRecentlyCompletedTask(openTask, nowMs), false);
+  assert.equal(isRecentlyCompletedTask(deletedRecentTask, nowMs), false);
+
+  const sortedDone = sortCompletedTasks([olderSharedTask, expiredSharedTask, recentSharedTask]);
+  assert.deepEqual(
+    sortedDone.map((t) => t.id),
+    ['t-recent-shared', 't-expired-shared', 't-older-shared'],
+  );
+
+  const sharedResult = splitVisibleTasksForList(
+    [openTask, olderSharedTask, recentSharedTask, expiredSharedTask],
+    {
+      sharedListIds: new Set(['list-shared']),
+      nowMs,
+      moveStarredToTop: true,
+      sortMode: 'default',
+    },
+  );
+  assert.deepEqual(sharedResult.openTasks.map((t) => t.id), ['t-open']);
+  assert.deepEqual(sharedResult.recentCompletedTasks.map((t) => t.id), ['t-recent-shared']);
+  assert.deepEqual(sharedResult.archivedCompletedTasks.map((t) => t.id), [
+    't-expired-shared',
+    't-older-shared',
+  ]);
+  assert.equal(sharedResult.nextExpiryDelayMs, 10 * 60 * 1000);
+
+  const privateResult = splitVisibleTasksForList([privateRecentTask], {
+    sharedListIds: new Set(['list-shared']),
+    nowMs,
+    moveStarredToTop: true,
+    sortMode: 'default',
+  });
+  assert.deepEqual(privateResult.recentCompletedTasks, []);
+  assert.deepEqual(privateResult.archivedCompletedTasks.map((t) => t.id), ['t-private-recent']);
+  assert.equal(privateResult.nextExpiryDelayMs, null);
+
+  assert.equal(formatCompletedRelativeLabel('2026-11-29T21:29:40.000Z', nowMs, 'de'), 'gerade erledigt');
+  assert.equal(formatCompletedRelativeLabel('2026-11-29T21:29:40.000Z', nowMs, 'en'), 'done just now');
+  assert.equal(formatCompletedRelativeLabel('2026-11-29T21:25:00.000Z', nowMs, 'de'), 'vor 5 Min. erledigt');
+  assert.equal(formatCompletedRelativeLabel('2026-11-29T21:25:00.000Z', nowMs, 'en'), 'done 5m ago');
+  assert.equal(formatCompletedRelativeLabel('2026-11-29T19:30:00.000Z', nowMs, 'de'), 'vor 2 Std. erledigt');
+  assert.equal(formatCompletedRelativeLabel('2026-11-29T19:30:00.000Z', nowMs, 'en'), 'done 2h ago');
+  assert.match(formatCompletedRelativeLabel('2026-11-27T12:00:00.000Z', nowMs, 'de') ?? '', /^erledigt am /);
+  assert.match(formatCompletedRelativeLabel('2026-11-27T12:00:00.000Z', nowMs, 'en') ?? '', /^done /);
+  assert.equal(formatCompletedRelativeLabel(null, nowMs, 'de'), null);
 });

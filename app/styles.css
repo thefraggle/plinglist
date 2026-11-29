@@ -938,6 +938,15 @@ textarea:disabled {
   color: var(--text-muted);
 }
 
+.task-row.is-recently-completed {
+  opacity: 0.85;
+}
+
+.task-completed-badge {
+  color: var(--brand);
+  font-weight: 600;
+}
+
 .task-meta {
   font-size: 0.85rem;
   color: var(--text-muted);
