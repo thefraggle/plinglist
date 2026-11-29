@@ -36,7 +36,7 @@ on:
         default: true
         type: boolean
       sync_appstore_metadata:
-        description: 'Sync App Store Connect version/screenshots/attached build (leave false for TestFlight-only while a build is in review)'
+        description: 'Sync App Store Connect version/screenshots/attached build (default true on tag push; skips platforms currently in review)'
         required: false
         default: false
         type: boolean
@@ -1031,7 +1031,7 @@ jobs:
           fi
 
       - name: Sync App Store Connect Version, Texts & Screenshots
-        if: ${{ github.event_name == 'workflow_dispatch' && (inputs.target_platform == 'metadata-only' || inputs.sync_appstore_metadata) }}
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.target_platform == 'metadata-only' || inputs.sync_appstore_metadata }}
         env:
           APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
