@@ -204,6 +204,11 @@ export const TRANSLATIONS = {
     'settings.syncEnabled': 'Enable Cloud Sync (uncheck for local-only mode)',
     'settings.deleteWorkspaceBtn': 'Delete all local & synced data…',
     'settings.syncNowBtn': 'Sync now',
+    'settings.aboutIntro':
+      'Plinglist is a fast, lightweight local-first to-do app — inspired by Wunderlist and built as a straightforward successor with no account lock-in. Your tasks stay on your device first and sync across devices or shared lists via a Sync Key or invite link. Its core code is open source (AGPLv3) with a focus on clarity, privacy, and zero ad or profile tracking.',
+    'settings.aboutAppsLabel': 'Apps:',
+    'settings.aboutMacSoon': 'macOS (coming soon)',
+    'settings.aboutAndroidSoon': 'Android (Beta)',
     'settings.aboutFooter':
       'Plinglist v0.1.39 · © 2026 Daniel Notthoff (Goork) · Local-First & Open Source (AGPLv3)',
     'settings.save': 'Save',
@@ -457,6 +462,11 @@ export const TRANSLATIONS = {
     'settings.syncEnabled': 'Cloud-Sync aktivieren (deaktivieren für reinen Lokalmodus)',
     'settings.deleteWorkspaceBtn': 'Alle lokalen & synchronisierten Daten löschen…',
     'settings.syncNowBtn': 'Jetzt synchronisieren',
+    'settings.aboutIntro':
+      'Plinglist ist eine schnelle, schlanke Local-First-To-Do-App – inspiriert von Wunderlist und gebaut als unkomplizierter Nachfolger ohne Account-Zwang. Deine Aufgaben bleiben zuerst auf deinem Gerät und lassen sich per Sync-Key oder Einladungslink mit weiteren Geräten und Personen teilen. Der Kern-Quellcode ist Open Source (AGPLv3) und setzt auf Klarheit, Datenschutz und null Werbe- oder Profil-Tracking.',
+    'settings.aboutAppsLabel': 'Apps:',
+    'settings.aboutMacSoon': 'macOS (bald)',
+    'settings.aboutAndroidSoon': 'Android (Beta)',
     'settings.aboutFooter':
       'Plinglist v0.1.39 · © 2026 Daniel Notthoff (Goork) · Local-First & Open Source (AGPLv3)',
     'settings.save': 'Speichern',
