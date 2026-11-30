@@ -2,6 +2,16 @@
 
 All notable changes to **Plinglist** are documented in this file.
 
+## [0.1.40] - 2026-11-30
+
+### Deutsch
+- Abgehakte Aufgaben in eigenen Listen bleiben 1,5 Sekunden an Ort und Stelle sichtbar, bevor sie in „Erledigt“ verschoben werden.
+- Aufgeräumter „Über“-Reiter in den Einstellungen mit kurzer App-Vorstellung sowie direktem Link zu Goork, Impressum und Datenschutz.
+
+### English
+- Checked-off tasks in personal lists stay in place for 1.5 seconds before moving to Completed, making accidental taps easy to undo.
+- Refined "About" tab in Settings with a concise app overview and direct links to Goork, Imprint, and Privacy.
+
 ## [0.1.39] - 2026-11-30
 
 ### Deutsch
