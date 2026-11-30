@@ -479,6 +479,30 @@ test('recently completed shared-list tasks stay in active view for 15 minutes, c
   assert.deepEqual(privateResult.archivedCompletedTasks.map((t) => t.id), ['t-private-recent']);
   assert.equal(privateResult.nextExpiryDelayMs, null);
 
+  const privateOpen1 = makeTask({ id: 't-p1', listId: 'list-private', position: 1 });
+  const privateHoldTask = makeTask({
+    id: 't-p2-hold',
+    listId: 'list-private',
+    position: 2,
+    completed: true,
+    completedAt: '2026-11-29T21:29:59.500Z', // 500 ms ago -> stays in-place for 1.5s
+    updatedAt: '2026-11-29T21:29:59.500Z',
+  });
+  const privateOpen3 = makeTask({ id: 't-p3', listId: 'list-private', position: 3 });
+  const privateHoldResult = splitVisibleTasksForList(
+    [privateOpen1, privateHoldTask, privateOpen3],
+    {
+      sharedListIds: new Set(['list-shared']),
+      nowMs,
+      moveStarredToTop: true,
+      sortMode: 'default',
+    },
+  );
+  assert.deepEqual(privateHoldResult.openTasks.map((t) => t.id), ['t-p1', 't-p2-hold', 't-p3']);
+  assert.deepEqual(privateHoldResult.recentCompletedTasks, []);
+  assert.deepEqual(privateHoldResult.archivedCompletedTasks, []);
+  assert.equal(privateHoldResult.nextExpiryDelayMs, 1000);
+
   assert.equal(formatCompletedRelativeLabel('2026-11-29T21:29:40.000Z', nowMs, 'de'), 'gerade erledigt');
   assert.equal(formatCompletedRelativeLabel('2026-11-29T21:29:40.000Z', nowMs, 'en'), 'done just now');
   assert.equal(formatCompletedRelativeLabel('2026-11-29T21:25:00.000Z', nowMs, 'de'), 'vor 5 Min. erledigt');

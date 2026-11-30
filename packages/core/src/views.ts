@@ -242,6 +242,7 @@ export function sortTasksForView(
 }
 
 export const SHARED_RECENTLY_COMPLETED_WINDOW_MS = 15 * 60 * 1000;
+export const PRIVATE_COMPLETION_HOLD_MS = 1500;
 
 export function isRecentlyCompletedTask(
   task: TaskItem,
@@ -274,6 +275,7 @@ export interface SplitVisibleTasksOptions {
   moveStarredToTop: boolean;
   sortMode?: TaskSortMode;
   windowMs?: number;
+  privateHoldMs?: number;
 }
 
 export interface SplitVisibleTasksResult {
@@ -284,8 +286,9 @@ export interface SplitVisibleTasksResult {
 }
 
 /**
- * Splits visible tasks into open tasks, recently completed tasks in shared lists
- * (kept in-place for windowMs so collaborators see what was just checked off),
+ * Splits visible tasks into open tasks (including private tasks checked off within
+ * privateHoldMs so they stay in-place briefly), recently completed tasks in shared lists
+ * (kept visible for windowMs so collaborators see what was just checked off),
  * and archived completed tasks sorted newest-first.
  */
 export function splitVisibleTasksForList(
@@ -293,6 +296,7 @@ export function splitVisibleTasksForList(
   options: SplitVisibleTasksOptions,
 ): SplitVisibleTasksResult {
   const windowMs = options.windowMs ?? SHARED_RECENTLY_COMPLETED_WINDOW_MS;
+  const privateHoldMs = options.privateHoldMs ?? PRIVATE_COMPLETION_HOLD_MS;
   const openRaw: TaskItem[] = [];
   const recentRaw: TaskItem[] = [];
   const archivedRaw: TaskItem[] = [];
@@ -304,10 +308,15 @@ export function splitVisibleTasksForList(
       continue;
     }
     const isShared = options.sharedListIds.has(task.listId);
-    if (isShared && isRecentlyCompletedTask(task, options.nowMs, windowMs)) {
-      recentRaw.push(task);
+    const holdWindowMs = isShared ? windowMs : privateHoldMs;
+    if (holdWindowMs > 0 && isRecentlyCompletedTask(task, options.nowMs, holdWindowMs)) {
+      if (isShared) {
+        recentRaw.push(task);
+      } else {
+        openRaw.push(task);
+      }
       const completedMs = Date.parse(task.completedAt!);
-      const remainingMs = Math.max(0, completedMs + windowMs - options.nowMs);
+      const remainingMs = Math.max(0, completedMs + holdWindowMs - options.nowMs);
       if (nextExpiryDelayMs === null || remainingMs < nextExpiryDelayMs) {
         nextExpiryDelayMs = remainingMs;
       }
