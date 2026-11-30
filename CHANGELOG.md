@@ -5,9 +5,9 @@ All notable changes to **Plinglist** are documented in this file.
 ## [0.1.38] - 2026-11-30
 
 ### Deutsch
-- Einstellbares Design in den Einstellungen (System, Hell, Dunkel und reines OLED-Schwarz) inklusive automatischer Anpassung der Statusleisten- und Browser-Farbe (`theme-color`).
-- Aufgeräumtes Einstellungsfenster mit stabiler Höhe beim Tab-Wechsel, zweispaltigem Sprach-/Design-Kopf, kompaktem Info-Footer sowie klaren Symbolen für Einstellungen und Hilfe in der Seitenleiste.
-- Klarere Bezeichnungen („Liste & Ordner bearbeiten“) und präzisere Schnellstart-Hilfe für das Ordner-Fokus-Dropdown und das Zuordnen bestehender Listen in Ordner.
+- Einstellbares Design (System, Hell, Dunkel und reines OLED-Schwarz) inklusive automatischer Anpassung der Statusleisten-Farbe.
+- Aufgeräumte Einstellungen mit stabiler Höhe beim Tab-Wechsel, zweispaltigem Sprach-/Design-Kopf sowie klaren Symbolen in der Seitenleiste.
+- Präzisere Bezeichnungen („Liste & Ordner bearbeiten“) und Hilfe-Hinweise für Ordner-Fokus und Listen-Ordner.
 
 ### English
 - Configurable theme selector in Settings (System, Light, Dark, and pure OLED Black) with automatic `theme-color` updates.
