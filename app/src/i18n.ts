@@ -209,8 +209,8 @@ export const TRANSLATIONS = {
     'settings.aboutAppsLabel': 'Apps:',
     'settings.aboutMacSoon': 'macOS (coming soon)',
     'settings.aboutAndroidSoon': 'Android (Beta)',
-    'settings.aboutFooter':
-      'Plinglist v0.1.39 · © 2026 Daniel Notthoff (Goork) · Local-First & Open Source (AGPLv3)',
+    'settings.aboutFooter': 'Plinglist v0.1.39',
+    'settings.aboutCopyright': '© 2026 Daniel Notthoff (Goork)',
     'settings.save': 'Save',
     'confirm.deleteTitle': 'Confirm deletion',
     'confirm.deleteTaskPrompt': 'Do you really want to delete this task?',
@@ -467,8 +467,8 @@ export const TRANSLATIONS = {
     'settings.aboutAppsLabel': 'Apps:',
     'settings.aboutMacSoon': 'macOS (bald)',
     'settings.aboutAndroidSoon': 'Android (Beta)',
-    'settings.aboutFooter':
-      'Plinglist v0.1.39 · © 2026 Daniel Notthoff (Goork) · Local-First & Open Source (AGPLv3)',
+    'settings.aboutFooter': 'Plinglist v0.1.39',
+    'settings.aboutCopyright': '© 2026 Daniel Notthoff (Goork)',
     'settings.save': 'Speichern',
     'confirm.deleteTitle': 'Löschen bestätigen',
     'confirm.deleteTaskPrompt': 'Möchtest du diese Aufgabe wirklich löschen?',
