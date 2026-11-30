@@ -1445,6 +1445,7 @@ test('Android, iOS, and web theming preserve status bar contrast and safe-area b
   );
   assert.match(indexHtml, /id="folderFocusSelect"/);
   assert.match(indexHtml, /id="settingsThemeSelect"/);
+  assert.match(indexHtml, /id="settingsTabAbout"/);
 
   const manifest = JSON.parse(fs.readFileSync(path.resolve('app/manifest.webmanifest'), 'utf8')) as {
     theme_color?: string;

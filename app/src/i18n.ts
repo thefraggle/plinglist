@@ -173,6 +173,7 @@ export const TRANSLATIONS = {
     'settings.tabGeneral': 'General',
     'settings.tabLists': 'Lists',
     'settings.tabSync': 'Sync & Import',
+    'settings.tabAbout': 'About',
     'settings.language': 'Language',
     'settings.theme': 'Theme',
     'settings.themeSystem': 'System',
@@ -204,7 +205,7 @@ export const TRANSLATIONS = {
     'settings.deleteWorkspaceBtn': 'Delete all local & synced data…',
     'settings.syncNowBtn': 'Sync now',
     'settings.aboutFooter':
-      'Plinglist v0.1.38 · © 2026 Daniel Notthoff (Goork) · Local-First & Open Source (AGPLv3)',
+      'Plinglist v0.1.39 · © 2026 Daniel Notthoff (Goork) · Local-First & Open Source (AGPLv3)',
     'settings.save': 'Save',
     'confirm.deleteTitle': 'Confirm deletion',
     'confirm.deleteTaskPrompt': 'Do you really want to delete this task?',
@@ -425,6 +426,7 @@ export const TRANSLATIONS = {
     'settings.tabGeneral': 'Allgemein',
     'settings.tabLists': 'Listen',
     'settings.tabSync': 'Sync & Import',
+    'settings.tabAbout': 'Über',
     'settings.language': 'Sprache',
     'settings.theme': 'Design',
     'settings.themeSystem': 'System',
@@ -456,7 +458,7 @@ export const TRANSLATIONS = {
     'settings.deleteWorkspaceBtn': 'Alle lokalen & synchronisierten Daten löschen…',
     'settings.syncNowBtn': 'Jetzt synchronisieren',
     'settings.aboutFooter':
-      'Plinglist v0.1.38 · © 2026 Daniel Notthoff (Goork) · Local-First & Open Source (AGPLv3)',
+      'Plinglist v0.1.39 · © 2026 Daniel Notthoff (Goork) · Local-First & Open Source (AGPLv3)',
     'settings.save': 'Speichern',
     'confirm.deleteTitle': 'Löschen bestätigen',
     'confirm.deleteTaskPrompt': 'Möchtest du diese Aufgabe wirklich löschen?',

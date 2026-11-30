@@ -2761,7 +2761,7 @@ function initApp(): void {
     });
   }
 
-  function selectSettingsTab(tabName: 'general' | 'lists' | 'sync'): void {
+  function selectSettingsTab(tabName: 'general' | 'lists' | 'sync' | 'about'): void {
     document.querySelectorAll<HTMLButtonElement>('[data-settings-tab]').forEach((tab) => {
       tab.setAttribute('aria-selected', String(tab.dataset.settingsTab === tabName));
     });
@@ -2772,13 +2772,13 @@ function initApp(): void {
 
   document.querySelectorAll<HTMLButtonElement>('[data-settings-tab]').forEach((tab) => {
     tab.addEventListener('click', () => {
-      const target = tab.dataset.settingsTab as 'general' | 'lists' | 'sync' | undefined;
+      const target = tab.dataset.settingsTab as 'general' | 'lists' | 'sync' | 'about' | undefined;
       if (target) selectSettingsTab(target);
     });
   });
 
   wireTablistKeyboard(settingsDialog.querySelector('[role="tablist"]'), (tab) => {
-    const target = tab.dataset.settingsTab as 'general' | 'lists' | 'sync' | undefined;
+    const target = tab.dataset.settingsTab as 'general' | 'lists' | 'sync' | 'about' | undefined;
     if (target) selectSettingsTab(target);
   });
 

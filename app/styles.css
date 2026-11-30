@@ -1377,7 +1377,7 @@ dialog::backdrop {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
-  min-height: min(340px, 48dvh);
+  min-height: min(295px, 42dvh);
 }
 
 .settings-grid-2 {
@@ -1392,12 +1392,14 @@ dialog::backdrop {
   }
 }
 
-.settings-about-footer {
-  display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
+#settingsForm .dialog-footer {
+  position: sticky;
+  bottom: -1.15rem;
+  background-color: var(--bg-surface);
   padding-top: 0.65rem;
+  padding-bottom: 0.25rem;
   border-top: 1px solid var(--border-color);
+  margin-top: auto;
 }
 
 .checkbox-group {

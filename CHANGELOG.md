@@ -2,6 +2,16 @@
 
 All notable changes to **Plinglist** are documented in this file.
 
+## [0.1.39] - 2026-11-30
+
+### Deutsch
+- Eigener „Über“-Reiter in den Einstellungen für Versionshinweise, Hilfe, Impressum, Datenschutz und GitHub-Link.
+- Klareres „×“-Symbol oben rechts statt „Schließen“ und stets sichtbarer „Speichern“-Button am unteren Rand der Einstellungen.
+
+### English
+- Dedicated "About" tab in Settings for version info, Help, Imprint, Privacy, and GitHub link.
+- Clearer "×" close icon at the top right and a sticky "Save" footer bar so saving is always visible without scrolling.
+
 ## [0.1.38] - 2026-11-30
 
 ### Deutsch

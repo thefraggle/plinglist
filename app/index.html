@@ -757,8 +757,17 @@
       <div class="dialog-shell">
         <div class="dialog-header">
           <h2 id="settingsDialogTitle" data-i18n="settings.title">Einstellungen</h2>
-          <button type="button" class="btn-ghost btn-compact" data-close-dialog="settingsDialog" data-i18n="dialog.close">
-            Schließen
+          <button
+            type="button"
+            class="btn-icon btn-icon-ghost"
+            data-close-dialog="settingsDialog"
+            data-i18n-aria="dialog.close"
+            aria-label="Schließen"
+            title="Schließen"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18 6 6 18M6 6l12 12" />
+            </svg>
           </button>
         </div>
 
@@ -796,6 +805,17 @@
               data-i18n="settings.tabSync"
             >
               Sync &amp; Import
+            </button>
+            <button
+              type="button"
+              id="settingsTabAbout"
+              class="settings-tab"
+              role="tab"
+              data-settings-tab="about"
+              aria-selected="false"
+              data-i18n="settings.tabAbout"
+            >
+              Über
             </button>
           </div>
 
@@ -947,7 +967,13 @@
             </div>
           </section>
 
-          <div class="settings-about-footer">
+          <section
+            class="settings-panel"
+            role="tabpanel"
+            aria-labelledby="settingsTabAbout"
+            data-settings-panel="about"
+            hidden
+          >
             <p class="field-hint" data-i18n="settings.aboutFooter"></p>
             <div class="settings-meta-links">
               <button type="button" id="openSettingsHelpBtn" class="link-inline" data-i18n="nav.help">Hilfe &amp; Tour</button>
@@ -958,7 +984,7 @@
               <span aria-hidden="true">·</span>
               <a href="https://github.com/thefraggle/plinglist" target="_blank" rel="noopener noreferrer" class="link-inline">GitHub (AGPLv3)</a>
             </div>
-          </div>
+          </section>
 
           <p id="settingsErrorText" class="error-text" hidden></p>
 
