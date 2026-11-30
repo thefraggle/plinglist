@@ -256,6 +256,11 @@ export const TRANSLATIONS = {
     'preset.nextWeek': 'Next week',
     'preset.laterToday': 'Today 18:00',
     'preset.tomorrowMorning': 'Tomorrow 09:00',
+    'legal.websiteLink': 'plinglist.com',
+    'help.moreInfoLabel': 'More info:',
+    'starter.plingTitle': 'Click me for the Pling sound',
+    'starter.infoTitle': 'More info at plinglist.com',
+    'starter.infoNote': 'https://plinglist.com',
   },
   de: {
     'app.title': 'Plinglist',
@@ -513,6 +518,11 @@ export const TRANSLATIONS = {
     'preset.nextWeek': 'Nächste Woche',
     'preset.laterToday': 'Heute 18:00',
     'preset.tomorrowMorning': 'Morgen 09:00',
+    'legal.websiteLink': 'plinglist.de',
+    'help.moreInfoLabel': 'Mehr Infos:',
+    'starter.plingTitle': 'Klick mich für den Pling-Sound',
+    'starter.infoTitle': 'Mehr Infos auf plinglist.de',
+    'starter.infoNote': 'https://plinglist.de',
   },
 } as const;
 

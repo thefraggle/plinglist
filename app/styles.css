@@ -1773,6 +1773,20 @@ a.link-inline:hover {
   font-weight: 500;
 }
 
+.task-link-chip {
+  padding: 0 0.35rem;
+  border-radius: 0.35rem;
+  background-color: var(--bg-subtle);
+  color: var(--brand);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.help-website-row {
+  margin-top: 0.75rem;
+}
+
 .completed-actions-row {
   display: flex;
   justify-content: flex-end;

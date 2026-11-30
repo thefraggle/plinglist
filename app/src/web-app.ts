@@ -227,11 +227,30 @@ function initApp(): void {
   let scheduleBackgroundSync = (): void => {};
   const browserLocale = navigator.language.toLowerCase().startsWith('de') ? 'de' : 'en';
   const startupParams = new URLSearchParams(window.location.search);
+  const hadPersistedWorkspace = Boolean(window.localStorage.getItem('plinglist.local.v1'));
+  const hasStartupDeepLink =
+    startupParams.has('pair') || startupParams.has('join') || startupParams.has('key');
   const store = new PlinglistStore({
     storage: window.localStorage,
     locale: browserLocale,
     onLocalMutation: () => scheduleBackgroundSync(),
   });
+  if (!hadPersistedWorkspace && !hasStartupDeepLink && store.tasks.length === 0) {
+    const todayIso = getLocalIsoDate();
+    const defaultTasksId = store.getDefaultTasksListId();
+    // Insert #2 first because addNewTasksOnTop places newer items at the top.
+    store.addTask({
+      listId: defaultTasksId,
+      title: t(store.locale, 'starter.infoTitle'),
+      note: t(store.locale, 'starter.infoNote'),
+      myDayDate: todayIso,
+    });
+    store.addTask({
+      listId: defaultTasksId,
+      title: t(store.locale, 'starter.plingTitle'),
+      myDayDate: todayIso,
+    });
+  }
 
   const VALID_VIEWS: ReadonlySet<SmartViewId> = new Set([
     'my-day',
@@ -833,8 +852,28 @@ function initApp(): void {
       });
     }
 
+    const websiteUrl = store.locale === 'de' ? 'https://plinglist.de' : 'https://plinglist.com';
+    const aboutWebsiteLink = document.getElementById('aboutWebsiteLink') as HTMLAnchorElement | null;
+    if (aboutWebsiteLink) aboutWebsiteLink.href = websiteUrl;
+    const helpWebsiteLink = document.getElementById('helpWebsiteLink') as HTMLAnchorElement | null;
+    if (helpWebsiteLink) helpWebsiteLink.href = websiteUrl;
+
     updateQuickAddDateChip();
     updateSyncLabels();
+  }
+
+  function extractTaskUrls(text: string): string[] {
+    const matches = text.match(/https?:\/\/[^\s<>"')]+/gi) ?? [];
+    const seen = new Set<string>();
+    const urls: string[] = [];
+    for (const raw of matches) {
+      const clean = raw.replace(/[.,!?;:]+$/, '');
+      if (!seen.has(clean)) {
+        seen.add(clean);
+        urls.push(clean);
+      }
+    }
+    return urls;
   }
 
   const RECURRENCE_LABEL_KEYS: Record<RecurrencePattern, TranslationKey> = {
@@ -1064,6 +1103,16 @@ function initApp(): void {
         render();
       });
       metaDiv.appendChild(tagBtn);
+    }
+    for (const url of extractTaskUrls(`${task.title}\n${task.note}`)) {
+      const link = document.createElement('a');
+      link.href = url;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.className = 'task-link-chip';
+      link.textContent = url.replace(/^https?:\/\//i, '').replace(/\/$/, '');
+      link.addEventListener('click', (event) => event.stopPropagation());
+      metaDiv.appendChild(link);
     }
 
     if (metaDiv.childNodes.length > 0) {

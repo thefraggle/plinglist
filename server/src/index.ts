@@ -106,8 +106,15 @@ async function renderDynamicIndexHtml(
     )
     .replace(/<meta\s+name="twitter:image"[^>]*>/i, `<meta name="twitter:image" content="${safeImg}" />`);
 
-  if (hasSensitiveQuery && !html.includes('name="robots"')) {
-    html = html.replace('</head>', '    <meta name="robots" content="noindex, nofollow" />\n  </head>');
+  if (hasSensitiveQuery) {
+    if (/<meta\s+name="robots"[^>]*>/i.test(html)) {
+      html = html.replace(
+        /<meta\s+name="robots"[^>]*>/i,
+        '<meta name="robots" content="noindex, nofollow" />',
+      );
+    } else {
+      html = html.replace('</head>', '    <meta name="robots" content="noindex, nofollow" />\n  </head>');
+    }
   }
 
   return { html, hasSensitiveQuery };
@@ -584,7 +591,7 @@ export function createServerApp(
             ...SECURITY_HEADERS,
             'Content-Type': contentType,
             'Cache-Control': hasSensitiveQuery ? 'no-cache, no-store' : 'no-cache',
-            ...(hasSensitiveQuery ? { 'X-Robots-Tag': 'noindex, nofollow' } : {}),
+            'X-Robots-Tag': hasSensitiveQuery ? 'noindex, nofollow' : 'noindex, follow',
           });
           res.end(html);
           return;
