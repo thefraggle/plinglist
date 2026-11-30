@@ -2868,7 +2868,6 @@ function initApp(): void {
     legalDialog.showModal();
   };
   document.getElementById('openHelpBtn')?.addEventListener('click', openHelpModal);
-  document.getElementById('openSettingsHelpBtn')?.addEventListener('click', openHelpModal);
   document.getElementById('openImprintBtn')?.addEventListener('click', () => openLegalModal('imprint'));
   document
     .getElementById('openSettingsImprintBtn')
