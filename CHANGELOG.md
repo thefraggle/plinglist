@@ -2,6 +2,18 @@
 
 All notable changes to **Plinglist** are documented in this file.
 
+## [0.1.41] - 2026-11-30
+
+### Deutsch
+- Beim allerersten Start ohne bestehende Aufgaben erscheinen zwei Starter-Aufgaben zum Ausprobieren des Pling-Sounds und mit Link zur Projektseite.
+- Web-Links in Aufgabentiteln oder Notizen sind jetzt direkt in der Listenansicht anklickbar.
+- Überarbeiteter „Über“-Text passend zur Produktbeschreibung sowie direkte Links zur Website in „Über“ und „Hilfe“.
+
+### English
+- Opening the app for the very first time now includes two starter tasks to try the Pling sound and visit the website.
+- Web links inside task titles or notes are now directly clickable from the list view.
+- Refined "About" description and direct website links added to both the About tab and Help dialog.
+
 ## [0.1.40] - 2026-11-30
 
 ### Deutsch
