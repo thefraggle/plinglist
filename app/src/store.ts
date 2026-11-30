@@ -32,6 +32,12 @@ export interface StorageLike {
   setItem(key: string, value: string): void;
 }
 
+export type PlinglistTheme = 'system' | 'light' | 'dark' | 'oled';
+
+export function normalizeThemePreference(value: unknown): PlinglistTheme {
+  return value === 'light' || value === 'dark' || value === 'oled' ? value : 'system';
+}
+
 export interface PlinglistPreferences {
   addNewTasksOnTop: boolean;
   moveStarredToTop: boolean;
@@ -44,6 +50,7 @@ export interface PlinglistPreferences {
   syncEnabled: boolean;
   displayName: string;
   folderFocus: string;
+  theme: PlinglistTheme;
 }
 
 export const DEFAULT_PREFERENCES: PlinglistPreferences = {
@@ -58,6 +65,7 @@ export const DEFAULT_PREFERENCES: PlinglistPreferences = {
   syncEnabled: true,
   displayName: '',
   folderFocus: '',
+  theme: 'system',
 };
 
 export type StoreEntitlementPlan = 'free' | 'pro_yearly' | 'pro_lifetime';
@@ -376,7 +384,11 @@ export class PlinglistStore {
         Boolean(webOrigin && (webOrigin.startsWith('http://') || webOrigin.startsWith('https://')));
       this.serverUrl = migratedLegacyApiUrl ? getDefaultServerUrl() : loadedServerUrl;
       this.soundEnabled = parsed.soundEnabled !== false;
-      this.preferences = { ...DEFAULT_PREFERENCES, ...(parsed.preferences ?? {}) };
+      this.preferences = {
+        ...DEFAULT_PREFERENCES,
+        ...(parsed.preferences ?? {}),
+        theme: normalizeThemePreference(parsed.preferences?.theme),
+      };
       if (this.isTelemetrySupported() && parsed.preferences?.telemetryOptedOut !== true) {
         // Re-enable telemetry on native shell upgrades where previous builds saved telemetryEnabled=false by default.
         this.preferences.telemetryEnabled = true;
@@ -1436,7 +1448,11 @@ export class PlinglistStore {
   }
 
   setPreferences(patch: Partial<PlinglistPreferences>): PlinglistPreferences {
-    const next = { ...this.preferences, ...patch };
+    const next = {
+      ...this.preferences,
+      ...patch,
+      theme: normalizeThemePreference(patch.theme !== undefined ? patch.theme : this.preferences.theme),
+    };
     if (this.isTelemetrySupported()) {
       if (patch.telemetryEnabled !== undefined) {
         next.telemetryOptedOut = !patch.telemetryEnabled;

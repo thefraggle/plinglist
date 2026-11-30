@@ -560,10 +560,15 @@ test('PlinglistStore persists preferences, controls addTask insertion order, and
   assert.equal(reloaded.preferences.showAllSmartList, true);
   assert.equal(reloaded.preferences.moveStarredToTop, true);
   assert.equal(reloaded.preferences.folderFocus, '');
+  assert.equal(reloaded.preferences.theme, 'system');
 
-  reloaded.setPreferences({ folderFocus: 'exclude:Privat' });
+  reloaded.setPreferences({ folderFocus: 'exclude:Privat', theme: 'oled' });
   const reloadedFocus = new PlinglistStore({ storage });
   assert.equal(reloadedFocus.preferences.folderFocus, 'exclude:Privat');
+  assert.equal(reloadedFocus.preferences.theme, 'oled');
+
+  reloadedFocus.setPreferences({ theme: 'invalid-theme' as never });
+  assert.equal(reloadedFocus.preferences.theme, 'system');
 });
 
 test('PlinglistStore supports list folders, list duplication, clearing completed tasks, assignees, and task drag reordering', () => {
@@ -1439,6 +1444,7 @@ test('Android, iOS, and web theming preserve status bar contrast and safe-area b
     /<meta\s+name="theme-color"\s+media="\(prefers-color-scheme:\s*dark\)"\s+content="#131615"\s*\/>/i,
   );
   assert.match(indexHtml, /id="folderFocusSelect"/);
+  assert.match(indexHtml, /id="settingsThemeSelect"/);
 
   const manifest = JSON.parse(fs.readFileSync(path.resolve('app/manifest.webmanifest'), 'utf8')) as {
     theme_color?: string;

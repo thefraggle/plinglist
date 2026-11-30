@@ -81,6 +81,60 @@
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 }
 
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg-canvas: var(--bg-canvas-light);
+  --bg-surface: var(--bg-surface-light);
+  --bg-subtle: var(--bg-subtle-light);
+  --text-primary: var(--text-primary-light);
+  --text-muted: var(--text-muted-light);
+  --border-color: var(--border-light);
+  --border-input: var(--border-input-light);
+  --brand: var(--brand-light);
+  --brand-ink: var(--brand-ink-light);
+  --star-color: var(--star-light);
+  --danger: var(--danger-light);
+  --shadow-xs: var(--shadow-xs-light);
+  --shadow-sm: var(--shadow-sm-light);
+  --shadow-dialog: var(--shadow-dialog-light);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-canvas: var(--bg-canvas-dark);
+  --bg-surface: var(--bg-surface-dark);
+  --bg-subtle: var(--bg-subtle-dark);
+  --text-primary: var(--text-primary-dark);
+  --text-muted: var(--text-muted-dark);
+  --border-color: var(--border-dark);
+  --border-input: var(--border-input-dark);
+  --brand: var(--brand-dark);
+  --brand-ink: var(--brand-ink-dark);
+  --star-color: var(--star-dark);
+  --danger: var(--danger-dark);
+  --shadow-xs: var(--shadow-xs-dark);
+  --shadow-sm: var(--shadow-sm-dark);
+  --shadow-dialog: var(--shadow-dialog-dark);
+}
+
+:root[data-theme="oled"] {
+  color-scheme: dark;
+  --bg-canvas: #000000;
+  --bg-surface: #0a0b0b;
+  --bg-subtle: #141716;
+  --text-primary: #f2f4f3;
+  --text-muted: #9ea8a4;
+  --border-color: #242927;
+  --border-input: #525c58;
+  --brand: var(--brand-dark);
+  --brand-ink: var(--brand-ink-dark);
+  --star-color: var(--star-dark);
+  --danger: var(--danger-dark);
+  --shadow-xs: none;
+  --shadow-sm: 0 0 0 1px rgba(255, 255, 255, 0.06);
+  --shadow-dialog: 0 20px 48px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
 *,
 *::before,
 *::after {
@@ -1323,6 +1377,27 @@ dialog::backdrop {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
+  min-height: min(340px, 48dvh);
+}
+
+.settings-grid-2 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+
+@media (min-width: 480px) {
+  .settings-grid-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.settings-about-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--border-color);
 }
 
 .checkbox-group {
@@ -1453,6 +1528,10 @@ input[readonly] {
 }
 
 .sidebar-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
   min-height: 2.75rem;
   padding: 0.45rem 0.5rem;
   border: 0;

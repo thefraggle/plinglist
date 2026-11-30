@@ -41,7 +41,13 @@ import {
   isNativeShellOrigin,
 } from './config.ts';
 import { t, type TranslationKey } from './i18n.ts';
-import { PlinglistStore, SharedListLimitError, getLocalIsoDate } from './store.ts';
+import {
+  PlinglistStore,
+  SharedListLimitError,
+  getLocalIsoDate,
+  normalizeThemePreference,
+  type PlinglistTheme,
+} from './store.ts';
 
 let audioContext: AudioContext | null = null;
 let brandPlingBuffer: AudioBuffer | null = null;
@@ -1152,11 +1158,33 @@ function initApp(): void {
     return li;
   }
 
+  function applyThemePreference(theme: PlinglistTheme): void {
+    const normalized = normalizeThemePreference(theme);
+    const existingMeta = document.getElementById('explicitThemeColorMeta') as HTMLMetaElement | null;
+    if (normalized === 'system') {
+      document.documentElement.removeAttribute('data-theme');
+      existingMeta?.remove();
+      return;
+    }
+    document.documentElement.setAttribute('data-theme', normalized);
+    const color = normalized === 'oled' ? '#000000' : normalized === 'dark' ? '#131615' : '#f2f5f4';
+    if (existingMeta) {
+      existingMeta.content = color;
+    } else {
+      const meta = document.createElement('meta');
+      meta.id = 'explicitThemeColorMeta';
+      meta.name = 'theme-color';
+      meta.content = color;
+      document.head.append(meta);
+    }
+  }
+
   function render(): void {
     if (recentlyCompletedTimer !== null) {
       window.clearTimeout(recentlyCompletedTimer);
       recentlyCompletedTimer = null;
     }
+    applyThemePreference(store.preferences.theme);
     applyTranslations();
     if (store.lastStorageError) {
       if (!storageErrorNotified) {
@@ -2758,6 +2786,8 @@ function initApp(): void {
     closeMobileDrawer();
     selectSettingsTab('general');
     (document.getElementById('settingsLocaleSelect') as HTMLSelectElement).value = store.locale;
+    const themeSelect = document.getElementById('settingsThemeSelect') as HTMLSelectElement | null;
+    if (themeSelect) themeSelect.value = store.preferences.theme;
     const displayNameInput = document.getElementById(
       'settingsDisplayNameInput',
     ) as HTMLInputElement | null;
@@ -2985,6 +3015,9 @@ function initApp(): void {
     const errEl = document.getElementById('settingsErrorText') as HTMLElement;
     const nextLocale = (document.getElementById('settingsLocaleSelect') as HTMLSelectElement)
       .value as 'de' | 'en';
+    const nextTheme = normalizeThemePreference(
+      (document.getElementById('settingsThemeSelect') as HTMLSelectElement | null)?.value,
+    );
     const nextSyncKey = (document.getElementById('settingsSyncKeyInput') as HTMLInputElement).value;
     const nextUrl = (document.getElementById('settingsServerUrlInput') as HTMLInputElement).value;
     const nextSound = (document.getElementById('settingsSoundCheckbox') as HTMLInputElement)
@@ -2993,6 +3026,7 @@ function initApp(): void {
       'settingsSyncEnabledCheckbox',
     ) as HTMLInputElement | null;
     const nextPrefs = {
+      theme: nextTheme,
       addNewTasksOnTop: (
         document.getElementById('settingsAddNewOnTopCheckbox') as HTMLInputElement
       ).checked,

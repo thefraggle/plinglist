@@ -28,7 +28,7 @@ export const TRANSLATIONS = {
     'help.title': 'Help & Quickstart',
     'help.step1Title': '1. My Day & Smart Lists',
     'help.step1Body':
-      'My Day resets at midnight every morning and suggests open tasks. Starred (★), Planned (with filters for Today, Tomorrow & Overdue), and Assigned to me bundle tasks automatically. Once you create list folders (e.g. Work, Personal), a local folder-focus selector appears in the header to show only one folder or hide private lists on that device.',
+      'My Day resets at midnight every morning and suggests open tasks. Starred (★), Planned (with filters for Today, Tomorrow & Overdue), and Assigned to me bundle tasks automatically. Once at least one list has a folder (e.g. Work, Personal), a local folder-focus dropdown (All folders / Only / Without) appears in the top-right header next to Sort.',
     'help.step2Title': '2. Share lists & @assignments',
     'help.step2Body':
       'Open any custom list and click "Share" to copy an invite link. Family or team members collaborate without signing up; freshly checked-off items stay visible and crossed out for 15 minutes before moving into Completed, and @name assigns tasks directly to people.',
@@ -40,7 +40,7 @@ export const TRANSLATIONS = {
       'Switch seamlessly from Wunderlist or Microsoft To Do via JSON or CSV import under Settings → Sync & Import (export CSV via outlook.live.com → To Do or JSON via account.microsoft.com/privacy). Deleted tasks and lists remain recoverable in Trash for 7 days.',
     'help.tipsTitle': 'Tips, #Tags & Folders',
     'help.tipsBody':
-      'Type #tags in a title to filter · Tap any task for steps, reminder, recurrence & notes · Group lists into folders (folder icon next to New list or edit pencil) to filter My Day by Work vs. Personal per device · Drag tasks and custom lists by their ⋮⋮ handle to reorder.',
+      'Type #tags in a title to filter · Tap any task for steps, reminder, recurrence & notes · Assign lists to new or existing folders (folder icon next to New list, or the top-right pencil icon → "Edit list & folder") to filter My Day per device · Drag tasks and custom lists by their ⋮⋮ handle to reorder.',
     'legal.title': 'Legal & Privacy Policy',
     'legal.tabImprint': 'Imprint',
     'legal.tabPrivacy': 'Privacy',
@@ -174,6 +174,11 @@ export const TRANSLATIONS = {
     'settings.tabLists': 'Lists',
     'settings.tabSync': 'Sync & Import',
     'settings.language': 'Language',
+    'settings.theme': 'Theme',
+    'settings.themeSystem': 'System',
+    'settings.themeLight': 'Light',
+    'settings.themeDark': 'Dark',
+    'settings.themeOled': 'OLED Black',
     'settings.syncKey': 'Sync Key (Pair devices without an account)',
     'settings.editSyncKeyBtn': 'Pair with another Sync Key…',
     'settings.syncKeyHint':
@@ -199,7 +204,7 @@ export const TRANSLATIONS = {
     'settings.deleteWorkspaceBtn': 'Delete all local & synced data…',
     'settings.syncNowBtn': 'Sync now',
     'settings.aboutFooter':
-      'Plinglist v0.1.37 · © 2026 Daniel Notthoff (Goork) · Local-First & Open Source (AGPLv3)',
+      'Plinglist v0.1.38 · © 2026 Daniel Notthoff (Goork) · Local-First & Open Source (AGPLv3)',
     'settings.save': 'Save',
     'confirm.deleteTitle': 'Confirm deletion',
     'confirm.deleteTaskPrompt': 'Do you really want to delete this task?',
@@ -274,7 +279,7 @@ export const TRANSLATIONS = {
     'help.title': 'Hilfe & Schnellstart',
     'help.step1Title': '1. Mein Tag & Intelligente Listen',
     'help.step1Body':
-      '„Mein Tag“ setzt sich jede Nacht um Mitternacht frisch zurück und schlägt offene Aufgaben vor. „Wichtig“ (★), „Geplant“ (mit Filtern für Heute, Morgen & Überfällig) und „Mir zugewiesen“ bündeln Aufgaben automatisch. Sobald du Listen-Ordner anlegst (z. B. Arbeit, Privat), erscheint oben rechts ein geräte-lokaler Ordner-Fokus – so siehst du am Büro-Rechner z. B. nur „Arbeit“ oder blendest „Privat“ aus.',
+      '„Mein Tag“ setzt sich jede Nacht um Mitternacht frisch zurück und schlägt offene Aufgaben vor. „Wichtig“ (★), „Geplant“ (mit Filtern für Heute, Morgen & Überfällig) und „Mir zugewiesen“ bündeln Aufgaben automatisch. Sobald mindestens eine Liste einen Ordner hat (z. B. Arbeit, Privat), erscheint oben rechts neben der Sortierung ein geräte-lokales Ordner-Fokus-Dropdown (Alle Ordner / Nur / Ohne).',
     'help.step2Title': '2. Listen teilen & @Zuweisungen',
     'help.step2Body':
       'Öffne eine eigene Liste und klicke auf „Teilen“, um einen Einladungslink zu kopieren. Familie oder Team arbeiten ohne Registrierung mit; frisch abgehakte Punkte bleiben 15 Minuten durchgestrichen sichtbar, bevor sie in „Erledigt“ wandern, und per @Name lassen sich Aufgaben direkt zuweisen.',
@@ -286,7 +291,7 @@ export const TRANSLATIONS = {
       'Wechsle nahtlos von Wunderlist oder Microsoft To Do per JSON-/CSV-Import unter Einstellungen → Sync & Import (CSV-Export über outlook.live.com → To Do oder JSON über account.microsoft.com/privacy). Gelöschte Aufgaben und Listen bleiben 7 Tage im Papierkorb wiederherstellbar.',
     'help.tipsTitle': 'Tipps, #Tags & Ordner',
     'help.tipsBody':
-      'Tippe #tags in den Titel zum Filtern · Tippe auf eine Aufgabe für Schritte, Erinnerung, Wiederholung & Notizen · Gruppiere Listen über das Ordner-Symbol (neben Neue Liste) oder den Stift oben rechts in Ordner, um Mein Tag pro Gerät nach Arbeit/Privat zu fokussieren · Ziehe Aufgaben und eigene Listen am ⋮⋮-Griff zum Sortieren.',
+      'Tippe #tags in den Titel zum Filtern · Tippe auf eine Aufgabe für Schritte, Erinnerung, Wiederholung & Notizen · Weise Listen einem neuen oder bestehenden Ordner zu (Ordner-Symbol neben Neue Liste oder Stift-Icon oben rechts → „Liste & Ordner bearbeiten“), um Mein Tag pro Gerät zu fokussieren · Ziehe Aufgaben und eigene Listen am ⋮⋮-Griff zum Sortieren.',
     'legal.title': 'Rechtliches & Datenschutz',
     'legal.tabImprint': 'Impressum',
     'legal.tabPrivacy': 'Datenschutz',
@@ -421,6 +426,11 @@ export const TRANSLATIONS = {
     'settings.tabLists': 'Listen',
     'settings.tabSync': 'Sync & Import',
     'settings.language': 'Sprache',
+    'settings.theme': 'Design',
+    'settings.themeSystem': 'System',
+    'settings.themeLight': 'Hell',
+    'settings.themeDark': 'Dunkel',
+    'settings.themeOled': 'OLED Schwarz',
     'settings.syncKey': 'Sync-Key (Geräte ohne Account koppeln)',
     'settings.editSyncKeyBtn': 'Mit anderem Sync-Key koppeln…',
     'settings.syncKeyHint':
@@ -446,7 +456,7 @@ export const TRANSLATIONS = {
     'settings.deleteWorkspaceBtn': 'Alle lokalen & synchronisierten Daten löschen…',
     'settings.syncNowBtn': 'Jetzt synchronisieren',
     'settings.aboutFooter':
-      'Plinglist v0.1.37 · © 2026 Daniel Notthoff (Goork) · Local-First & Open Source (AGPLv3)',
+      'Plinglist v0.1.38 · © 2026 Daniel Notthoff (Goork) · Local-First & Open Source (AGPLv3)',
     'settings.save': 'Speichern',
     'confirm.deleteTitle': 'Löschen bestätigen',
     'confirm.deleteTaskPrompt': 'Möchtest du diese Aufgabe wirklich löschen?',
