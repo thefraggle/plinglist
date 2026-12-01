@@ -5,13 +5,13 @@ All notable changes to **Plinglist** are documented in this file.
 ## [0.1.45] - 2026-12-01
 
 ### Deutsch
-- „Geplant“ gruppiert Aufgaben unter Zeitabschnitten (Überfällig, Heute, Morgen, Diese Woche, Später).
-- Teilaufgaben direkt im Detailfenster umbenennen, mehrzeilige Checklisten per Einfügen als Einzelaufgaben anlegen, `@Name` direkt in der Schnelleingabe zuweisen und Tastenkürzel (`n`, `1`–`5`, `?`) nutzen.
+- „Geplant“ zeigt Aufgabenanzahlen je Zeitraum in der Filterleiste und gruppiert alle geplanten Aufgaben nach Überfällig, Heute, Morgen, Diese Woche und Später.
+- Teilaufgaben direkt umbenennen, mehrzeilige Checklisten per Einfügen als Einzelaufgaben anlegen, @Name direkt in der Schnelleingabe zuweisen und Tastenkürzel (n, 1–5, ?) nutzen.
 - 1-Klick-Export als lokales JSON- oder CSV-Backup in den Einstellungen.
 
 ### English
-- Planned view groups tasks under time sections (Overdue, Today, Tomorrow, This week, Later).
-- Rename steps inline, paste multi-line checklists into quick-add as individual tasks, assign `@name` inline, and use keyboard shortcuts (`n`, `1`–`5`, `?`).
+- Planned view shows task counts on each filter chip and groups tasks under Overdue, Today, Tomorrow, This week, and Later.
+- Rename steps inline, paste multi-line checklists into quick-add as individual tasks, assign @name inline, and use keyboard shortcuts (n, 1–5, ?).
 - 1-click local JSON & CSV backup export in Settings.
 
 ## [0.1.44] - 2026-12-01
