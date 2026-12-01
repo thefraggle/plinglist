@@ -208,7 +208,7 @@ const sv: TranslationDictionary = {
   'settings.aboutAppsLabel': 'Appar:',
   'settings.aboutMacSoon': 'macOS (kommer snart)',
   'settings.aboutAndroidSoon': 'Android (Beta)',
-  'settings.aboutFooter': 'Plinglist v0.1.43',
+  'settings.aboutFooter': 'Plinglist v0.1.44',
   'settings.save': 'Spara',
   'confirm.deleteTitle': 'Bekräfta radering',
   'confirm.deleteTaskPrompt': 'Vill du verkligen radera denna uppgift?',

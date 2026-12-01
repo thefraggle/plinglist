@@ -1934,3 +1934,32 @@ test('setLocale and load translate untouched default lists and starter tasks whi
     'Click me for the Pling sound',
   );
 });
+
+test('suggestions add button is a 44x44 square SVG and planned filter chips display task counts', () => {
+  const stylesCss = fs.readFileSync(path.resolve('app/styles.css'), 'utf8');
+  assert.match(
+    stylesCss,
+    /\.suggestion-add-btn\s*\{[^}]*width:\s*2\.75rem;[^}]*height:\s*2\.75rem;[^}]*padding:\s*0;/s,
+  );
+  assert.match(stylesCss, /\.filter-chip-count\s*\{[^}]*font-variant-numeric:\s*tabular-nums;/s);
+
+  const webAppTs = fs.readFileSync(path.resolve('app/src/web-app.ts'), 'utf8');
+  assert.match(webAppTs, /leftBtn\.className\s*=\s*['"]btn-secondary suggestion-add-btn['"]/);
+  assert.match(webAppTs, /M12 5v14M5 12h14/);
+  assert.match(webAppTs, /filterPlannedTasks\(focusedTasks,\s*filterId,\s*today\)\.length/);
+
+  const indexHtml = fs.readFileSync(path.resolve('app/index.html'), 'utf8');
+  for (const key of [
+    'planned.filterAll',
+    'planned.filterOverdue',
+    'planned.filterToday',
+    'planned.filterTomorrow',
+    'planned.filterThisWeek',
+    'planned.filterLater',
+  ]) {
+    assert.match(
+      indexHtml,
+      new RegExp(`<span data-i18n="${key}">[^<]+<\\/span>\\s*<span class="filter-chip-count" hidden>0<\\/span>`),
+    );
+  }
+});

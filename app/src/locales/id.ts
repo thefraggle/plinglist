@@ -208,7 +208,7 @@ const id: TranslationDictionary = {
   'settings.aboutAppsLabel': 'Aplikasi:',
   'settings.aboutMacSoon': 'macOS (segera hadir)',
   'settings.aboutAndroidSoon': 'Android (Beta)',
-  'settings.aboutFooter': 'Plinglist v0.1.43',
+  'settings.aboutFooter': 'Plinglist v0.1.44',
   'settings.save': 'Simpan',
   'confirm.deleteTitle': 'Konfirmasi penghapusan',
   'confirm.deleteTaskPrompt': 'Apakah Anda yakin ingin menghapus tugas ini?',

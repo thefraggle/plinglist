@@ -206,7 +206,7 @@ const ja: TranslationDictionary = {
   'settings.aboutAppsLabel': 'アプリ:',
   'settings.aboutMacSoon': 'macOS (近日公開)',
   'settings.aboutAndroidSoon': 'Android (Beta)',
-  'settings.aboutFooter': 'Plinglist v0.1.43',
+  'settings.aboutFooter': 'Plinglist v0.1.44',
   'settings.save': '保存',
   'confirm.deleteTitle': '削除の確認',
   'confirm.deleteTaskPrompt': 'このタスクを本当に削除しますか？',

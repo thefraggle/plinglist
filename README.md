@@ -62,7 +62,7 @@ All native WebView integration code (`isNativeShellOrigin()`, `getShareBaseOrigi
 Requires **Node.js 22+**.
 
 ```bash
-# Run the test suite across core, server, and app (58 tests)
+# Run the test suite across core, server, and app (59 tests)
 npm test
 
 # Build the browser bundle into app/dist/
@@ -86,12 +86,18 @@ Or via `docker compose`:
 docker compose up -d --build
 ```
 
+### Syncing Away from Home (No Public Port Forwarding Needed)
+
+- **Home Wi-Fi / LAN only (0 open ports):** Plinglist is local-first with field-level HLC merge — add and check off tasks offline on the go, and changes merge automatically once your device reconnects to home Wi-Fi.
+- **Tailscale / WireGuard (0 open ports):** Run `tailscale serve` for automatic `https://<node>.<tailnet>.ts.net` TLS (satisfying iOS App Transport Security & browser HTTPS rules) and enter that URL under *Settings → Sync & Import → Server URL* for live sync anywhere.
+- **Reverse proxy / tunnel (external guests only):** Expose via Caddy, Traefik, or Cloudflare Tunnel only if you share `?join=` invite links with people outside your private VPN/Tailnet.
+
 ---
 
 ## Documentation & Governance
 
 - [ARCHITECTURE.md](ARCHITECTURE.md) — System diagram, HLC conflict resolution, SQLite WAL schema, and API contract
-- [CHANGELOG.md](CHANGELOG.md) — Release history (`v0.1.0` – `v0.1.43`)
+- [CHANGELOG.md](CHANGELOG.md) — Release history (`v0.1.0` – `v0.1.44`)
 - [CONTRIBUTING.md](CONTRIBUTING.md) — Coding, TDD, and i18n guidelines
 - [SECURITY.md](SECURITY.md) — Vulnerability disclosure policy
 - [TRADEMARK.md](TRADEMARK.md) — Mandatory rebranding policy for forks and public deployments

@@ -2,6 +2,16 @@
 
 All notable changes to **Plinglist** are documented in this file.
 
+## [0.1.44] - 2026-12-01
+
+### Deutsch
+- Die Filterleiste unter „Geplant“ zeigt jetzt direkt die Aufgabenanzahl je Zeitraum (Überfällig, Heute, Morgen, Diese Woche, Später), damit volle Tage sofort erkennbar sind.
+- Symmetrischer quadratischer „+“-Button in „Vorschläge für heute“ für eine saubere Ausrichtung mit der Aufgabenliste.
+
+### English
+- Filter chips in the Planned view now show task counts per time window (Overdue, Today, Tomorrow, This week, Later) so busy days stand out at a glance.
+- Symmetrical square "+" button in "Suggestions for today" aligned cleanly with the main task list.
+
 ## [0.1.43] - 2026-12-01
 
 ### Deutsch

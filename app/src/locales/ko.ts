@@ -206,7 +206,7 @@ const ko: TranslationDictionary = {
   'settings.aboutAppsLabel': '앱:',
   'settings.aboutMacSoon': 'macOS (출시 예정)',
   'settings.aboutAndroidSoon': 'Android (Beta)',
-  'settings.aboutFooter': 'Plinglist v0.1.43',
+  'settings.aboutFooter': 'Plinglist v0.1.44',
   'settings.save': '저장',
   'confirm.deleteTitle': '삭제 확인',
   'confirm.deleteTaskPrompt': '이 할 일을 정말 삭제하시겠습니까?',

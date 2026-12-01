@@ -208,7 +208,7 @@ const uk: TranslationDictionary = {
   'settings.aboutAppsLabel': 'Застосунки:',
   'settings.aboutMacSoon': 'macOS (незабаром)',
   'settings.aboutAndroidSoon': 'Android (Бета)',
-  'settings.aboutFooter': 'Plinglist v0.1.43',
+  'settings.aboutFooter': 'Plinglist v0.1.44',
   'settings.save': 'Зберегти',
   'confirm.deleteTitle': 'Підтвердити видалення',
   'confirm.deleteTaskPrompt': 'Ви справді хочете видалити це завдання?',

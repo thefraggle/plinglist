@@ -206,7 +206,7 @@ const zhCN: TranslationDictionary = {
   'settings.aboutAppsLabel': '应用：',
   'settings.aboutMacSoon': 'macOS (即将推出)',
   'settings.aboutAndroidSoon': 'Android (Beta)',
-  'settings.aboutFooter': 'Plinglist v0.1.43',
+  'settings.aboutFooter': 'Plinglist v0.1.44',
   'settings.save': '保存',
   'confirm.deleteTitle': '确认删除',
   'confirm.deleteTaskPrompt': '确定要删除此任务吗？',

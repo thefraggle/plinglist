@@ -208,7 +208,7 @@ const fr: TranslationDictionary = {
   'settings.aboutAppsLabel': 'Apps :',
   'settings.aboutMacSoon': 'macOS (bientôt)',
   'settings.aboutAndroidSoon': 'Android (Bêta)',
-  'settings.aboutFooter': 'Plinglist v0.1.43',
+  'settings.aboutFooter': 'Plinglist v0.1.44',
   'settings.save': 'Enregistrer',
   'confirm.deleteTitle': 'Confirmer la suppression',
   'confirm.deleteTaskPrompt': 'Voulez-vous vraiment supprimer cette tâche ?',

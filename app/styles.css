@@ -934,6 +934,22 @@ textarea:disabled {
   box-shadow: var(--shadow-xs);
 }
 
+.suggestion-add-btn {
+  width: 2.75rem;
+  height: 2.75rem;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.suggestion-add-btn:hover:not(:disabled) {
+  border-color: var(--brand);
+  color: var(--brand);
+}
+
 .task-check-btn {
   min-width: 2.75rem;
   min-height: 2.75rem;
@@ -1685,6 +1701,9 @@ a.link-inline:hover {
 }
 
 .filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
   min-height: 2.25rem;
   padding: 0.25rem 0.7rem;
   border-radius: 999px;
@@ -1693,10 +1712,25 @@ a.link-inline:hover {
   color: var(--text-muted);
 }
 
+.filter-chip-count {
+  font-size: 0.76rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+
+.filter-chip[data-planned-filter="overdue"][aria-pressed="false"] .filter-chip-count {
+  color: var(--danger);
+}
+
 .filter-chip[aria-pressed="true"] {
   background-color: var(--brand);
   color: var(--brand-ink);
   border-color: var(--brand);
+}
+
+.filter-chip[aria-pressed="true"] .filter-chip-count {
+  color: var(--brand-ink);
 }
 
 .preset-pills {

@@ -208,7 +208,7 @@ const vi: TranslationDictionary = {
   'settings.aboutAppsLabel': 'Ứng dụng:',
   'settings.aboutMacSoon': 'macOS (sắp ra mắt)',
   'settings.aboutAndroidSoon': 'Android (Beta)',
-  'settings.aboutFooter': 'Plinglist v0.1.43',
+  'settings.aboutFooter': 'Plinglist v0.1.44',
   'settings.save': 'Lưu',
   'confirm.deleteTitle': 'Xác nhận xóa',
   'confirm.deleteTaskPrompt': 'Bạn có chắc muốn xóa công việc này không?',

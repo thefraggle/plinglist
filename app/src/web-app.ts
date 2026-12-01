@@ -1040,8 +1040,21 @@ function initApp(initialLocale: SupportedLocale): void {
     const leftBtn = document.createElement('button');
     leftBtn.type = 'button';
     if (isSuggestion) {
-      leftBtn.className = 'btn-secondary btn-compact';
-      leftBtn.textContent = '+';
+      leftBtn.className = 'btn-secondary suggestion-add-btn';
+      const svgNs = 'http://www.w3.org/2000/svg';
+      const plusSvg = document.createElementNS(svgNs, 'svg');
+      plusSvg.setAttribute('width', '16');
+      plusSvg.setAttribute('height', '16');
+      plusSvg.setAttribute('viewBox', '0 0 24 24');
+      plusSvg.setAttribute('fill', 'none');
+      plusSvg.setAttribute('stroke', 'currentColor');
+      plusSvg.setAttribute('stroke-width', '2.25');
+      plusSvg.setAttribute('stroke-linecap', 'round');
+      plusSvg.setAttribute('aria-hidden', 'true');
+      const plusPath = document.createElementNS(svgNs, 'path');
+      plusPath.setAttribute('d', 'M12 5v14M5 12h14');
+      plusSvg.appendChild(plusPath);
+      leftBtn.appendChild(plusSvg);
       leftBtn.title = t(store.locale, 'myDay.addToMyDay');
       leftBtn.setAttribute('aria-label', t(store.locale, 'myDay.addToMyDay'));
       leftBtn.disabled = readOnly;
@@ -1723,7 +1736,14 @@ function initApp(initialLocale: SupportedLocale): void {
     if (plannedFilterBar) {
       plannedFilterBar.hidden = activeView !== 'planned';
       plannedFilterBar.querySelectorAll<HTMLButtonElement>('[data-planned-filter]').forEach((btn) => {
-        btn.setAttribute('aria-pressed', String(btn.dataset.plannedFilter === activePlannedFilter));
+        const filterId = (btn.dataset.plannedFilter as PlannedFilterId | undefined) ?? 'all';
+        btn.setAttribute('aria-pressed', String(filterId === activePlannedFilter));
+        const countEl = btn.querySelector<HTMLElement>('.filter-chip-count');
+        if (countEl && !plannedFilterBar.hidden) {
+          const count = filterPlannedTasks(focusedTasks, filterId, today).length;
+          countEl.textContent = String(count);
+          countEl.hidden = count === 0;
+        }
       });
     }
     if (deleteListBtn) {
