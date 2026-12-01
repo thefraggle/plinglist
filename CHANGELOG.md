@@ -5,12 +5,12 @@ All notable changes to **Plinglist** are documented in this file.
 ## [0.1.43] - 2026-12-01
 
 ### Deutsch
-- Plinglist spricht jetzt 22 Sprachen – darunter Spanisch, Portugiesisch, Französisch, Italienisch, Niederländisch, Polnisch, Japanisch, Koreanisch und mehr, automatisch passend zur Gerätesprache oder frei wählbar in den Einstellungen.
-- Aufgaben-Importe aus anderen To-Do-Apps erkennen nun auch anderssprachige CSV-Spalten und nicht-lateinische Listennamen zuverlässig.
+- Plinglist spricht jetzt 22 Sprachen – darunter Spanisch, Portugiesisch, Französisch, Italienisch, Niederländisch, Polnisch, Schwedisch, Japanisch, Koreanisch und mehr, passend zur Gerätesprache oder frei wählbar in den Einstellungen.
+- Unangetastete Standardlisten und Beispielaufgaben wechseln bei einer Sprachumstellung automatisch mit; Importe erkennen anderssprachige CSV-Spalten und nicht-lateinische Listennamen.
 
 ### English
-- Plinglist now supports 22 languages including Spanish, Portuguese, French, Italian, Dutch, Polish, Japanese, Korean, and more — automatically matching your device or selectable in Settings.
-- Task imports from other to-do apps now also recognize localized CSV headers and non-Latin list names reliably.
+- Plinglist now supports 22 languages including Spanish, Portuguese, French, Italian, Dutch, Polish, Swedish, Japanese, Korean, and more — matching your device automatically or selectable in Settings.
+- Untouched default lists and starter tasks translate automatically when switching languages, and imports recognize localized CSV headers and non-Latin list names.
 
 ## [0.1.42] - 2026-12-01
 

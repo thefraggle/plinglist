@@ -5,7 +5,7 @@
 [![License: AGPLv3](https://img.shields.io/badge/License-AGPLv3-blue.svg)](LICENSE)
 [![Node](https://img.shields.io/badge/Node.js-22%20LTS-339933.svg?logo=node.js&logoColor=white)](Dockerfile)
 [![Docker](https://img.shields.io/badge/Docker-Ready-2496ED.svg?logo=docker&logoColor=white)](docker-compose.yml)
-[![i18n](https://img.shields.io/badge/i18n-English%20%7C%20Deutsch-0d6b58.svg)](app/src/i18n.ts)
+[![i18n](https://img.shields.io/badge/i18n-22%20Languages-0d6b58.svg)](app/src/i18n.ts)
 
 Plinglist is a fast, local-first, 22-language successor to **Wunderlist** and **Microsoft To Do** (ahead of the June 30, 2027 Microsoft To Do shutdown).
 
@@ -29,7 +29,7 @@ plinglist/
 │       ├── index.ts     # HTTP server (/api/health, /api/v1/sync [POST/DELETE], /api/v1/events [SSE], /api/v1/invites, /join/:token, /.well-known/*, 404)
 │       ├── sqlite-repo.ts
 │       └── sync-engine.ts
-├── app/                 # Bilingual local-first Web-App & PWA (index.html, styles.css, store.ts, web-app.ts, sw.js)
+├── app/                 # 22-language local-first Web-App & PWA (index.html, styles.css, store.ts, web-app.ts, i18n.ts, locales/, sw.js)
 ├── scripts/             # Zero-dependency TypeScript-stripping & SW cache-stamping build script (build-app.mjs)
 ├── capacitor.config.json # Capacitor 7 native iOS, macOS & Android configuration (app/dist -> de.goork.plinglist)
 ├── ARCHITECTURE.md      # Technical architecture, HLC sync & SQLite WAL schema
@@ -62,7 +62,7 @@ All native WebView integration code (`isNativeShellOrigin()`, `getShareBaseOrigi
 Requires **Node.js 22+**.
 
 ```bash
-# Run the test suite across core, server, and app (55 tests)
+# Run the test suite across core, server, and app (58 tests)
 npm test
 
 # Build the browser bundle into app/dist/
