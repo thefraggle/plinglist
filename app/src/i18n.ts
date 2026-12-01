@@ -137,12 +137,12 @@ export const TRANSLATIONS = {
     'help.step3Title': '3. Pair your phone & computer (Sync Key)',
     'help.step3Body':
       'Copy the "Pairing link" under Settings → Sync & Import and open it on your second device (or paste it into the Sync Key field there) to keep all lists in sync live and privately.',
-    'help.step4Title': '4. 1-Click Import & 7-Day Trash',
+    'help.step4Title': '4. 1-Click Import, Backup Export & 7-Day Trash',
     'help.step4Body':
-      'Switch seamlessly from Wunderlist or Microsoft To Do via JSON or CSV import under Settings → Sync & Import (export CSV via outlook.live.com → To Do or JSON via account.microsoft.com/privacy). Deleted tasks and lists remain recoverable in Trash for 7 days.',
-    'help.tipsTitle': 'Tips, #Tags & Folders',
+      'Switch seamlessly from Wunderlist or Microsoft To Do via JSON or CSV import under Settings → Sync & Import (export CSV via outlook.live.com → To Do or JSON via account.microsoft.com/privacy), or export a local JSON/CSV backup anytime in one click. Deleted tasks and lists remain recoverable in Trash for 7 days.',
+    'help.tipsTitle': 'Tips, Shortcuts, #Tags & Folders',
     'help.tipsBody':
-      'Type #tags in a title to filter · Tap any task for steps, reminder, recurrence & notes · Assign lists to new or existing folders (folder icon next to New list, or the top-right pencil icon → "Edit list & folder") to filter My Day per device · Drag tasks and custom lists by their ⋮⋮ handle to reorder.',
+      'Type #tags or @name in quick-add · Paste multi-line checklists to create multiple tasks at once · Tap any task to edit steps inline, reminder, recurrence & notes · Assign lists to folders to focus My Day per device · Shortcuts: n (new task), 1–5 (views), / (search), ? (help).',
     'legal.title': 'Legal & Privacy Policy',
     'legal.tabImprint': 'Imprint',
     'legal.tabPrivacy': 'Privacy',
@@ -399,12 +399,12 @@ export const TRANSLATIONS = {
     'help.step3Title': '3. Handy & PC koppeln (Sync-Key)',
     'help.step3Body':
       'Kopiere unter Einstellungen → Sync & Import den „Koppellink“ und öffne ihn auf deinem Zweitgerät (oder füge ihn dort ins Feld Sync-Key ein), um alle Listen privat und live synchron zu halten.',
-    'help.step4Title': '4. 1-Klick-Import & 7-Tage-Papierkorb',
+    'help.step4Title': '4. 1-Klick-Import, Backup-Export & 7-Tage-Papierkorb',
     'help.step4Body':
-      'Wechsle nahtlos von Wunderlist oder Microsoft To Do per JSON-/CSV-Import unter Einstellungen → Sync & Import (CSV-Export über outlook.live.com → To Do oder JSON über account.microsoft.com/privacy). Gelöschte Aufgaben und Listen bleiben 7 Tage im Papierkorb wiederherstellbar.',
-    'help.tipsTitle': 'Tipps, #Tags & Ordner',
+      'Importiere Wunderlist- oder Microsoft-To-Do-Exporte (JSON/CSV) unter Einstellungen → Sync & Import (CSV über outlook.live.com → To Do oder JSON über account.microsoft.com/privacy) oder exportiere jederzeit dein lokales JSON-/CSV-Backup mit einem Klick. Gelöschte Aufgaben und Listen bleiben 7 Tage im Papierkorb.',
+    'help.tipsTitle': 'Tipps, Tastenkürzel, #Tags & Ordner',
     'help.tipsBody':
-      'Tippe #tags in den Titel zum Filtern · Tippe auf eine Aufgabe für Schritte, Erinnerung, Wiederholung & Notizen · Weise Listen einem neuen oder bestehenden Ordner zu (Ordner-Symbol neben Neue Liste oder Stift-Icon oben rechts → „Liste & Ordner bearbeiten“), um Mein Tag pro Gerät zu fokussieren · Ziehe Aufgaben und eigene Listen am ⋮⋮-Griff zum Sortieren.',
+      'Tippe #tags oder @Name in die Schnelleingabe · Mehrzeilige Checklisten einfügen für Bulk-Aufgaben · Teilschritte im Detailfenster direkt umbenennen · Listen Ordnern zuweisen für den Geräte-Fokus · Kürzel: n (neue Aufgabe), 1–5 (Ansichten), / (Suche), ? (Hilfe).',
     'legal.title': 'Rechtliches & Datenschutz',
     'legal.tabImprint': 'Impressum',
     'legal.tabPrivacy': 'Datenschutz',

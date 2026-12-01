@@ -2022,6 +2022,10 @@ test('web-app wires planned group headers, step inline editing, keyboard shortcu
   assert.match(webAppTs, /planned-group-title/);
   assert.match(webAppTs, /step-title-input/);
   assert.match(webAppTs, /updateTaskStepTitle/);
+  assert.match(
+    webAppTs,
+    /function renderDetailSteps\(task:\s*TaskItem\):\s*void\s*\{\s*const readOnly = store\.isReadOnlyList\(task\.listId\);/s,
+  );
   assert.match(webAppTs, /event\.key\.toLowerCase\(\)\s*===\s*'n'/);
   assert.match(webAppTs, /event\.key\s*===\s*'\?'/);
   assert.match(webAppTs, /exportBackupJsonBtn/);

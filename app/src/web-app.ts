@@ -2034,6 +2034,7 @@ function initApp(initialLocale: SupportedLocale): void {
   }
 
   function renderDetailSteps(task: TaskItem): void {
+    const readOnly = store.isReadOnlyList(task.listId);
     const stepsList = document.getElementById('detailStepsList') as HTMLUListElement;
     stepsList.replaceChildren();
     for (const step of task.steps) {
@@ -2044,6 +2045,7 @@ function initApp(initialLocale: SupportedLocale): void {
       toggleBtn.type = 'button';
       toggleBtn.className = 'btn-secondary btn-compact';
       toggleBtn.textContent = step.completed ? '✓' : '○';
+      toggleBtn.disabled = readOnly;
       toggleBtn.setAttribute('aria-pressed', String(step.completed));
       toggleBtn.setAttribute(
         'aria-label',
