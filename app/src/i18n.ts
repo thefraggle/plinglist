@@ -31,10 +31,10 @@ export const TRANSLATIONS = {
       'My Day resets at midnight every morning and suggests open tasks. Starred (★), Planned (with filters for Today, Tomorrow & Overdue), and Assigned to me bundle tasks automatically. Once at least one list has a folder (e.g. Work, Personal), a local folder-focus dropdown (All folders / Only / Without) appears in the top-right header next to Sort.',
     'help.step2Title': '2. Share lists & @assignments',
     'help.step2Body':
-      'Open any custom list and click "Share" to copy an invite link. Family or team members collaborate without signing up; freshly checked-off items stay visible and crossed out for 15 minutes before moving into Completed, and @name assigns tasks directly to people.',
+      'Open any custom list and click "Share" to copy an invite link. Family or team members collaborate live in real time without signing up; freshly checked-off items stay visible and crossed out for 15 minutes before moving into Completed, and @name assigns tasks directly to people.',
     'help.step3Title': '3. Pair your phone & computer (Sync Key)',
     'help.step3Body':
-      'Copy the "Pairing link" under Settings → Sync & Import and open it on your second device (or paste it into the Sync Key field there) to keep all lists in sync privately.',
+      'Copy the "Pairing link" under Settings → Sync & Import and open it on your second device (or paste it into the Sync Key field there) to keep all lists in sync live and privately.',
     'help.step4Title': '4. 1-Click Import & 7-Day Trash',
     'help.step4Body':
       'Switch seamlessly from Wunderlist or Microsoft To Do via JSON or CSV import under Settings → Sync & Import (export CSV via outlook.live.com → To Do or JSON via account.microsoft.com/privacy). Deleted tasks and lists remain recoverable in Trash for 7 days.',
@@ -209,7 +209,7 @@ export const TRANSLATIONS = {
     'settings.aboutAppsLabel': 'Apps:',
     'settings.aboutMacSoon': 'macOS (coming soon)',
     'settings.aboutAndroidSoon': 'Android (Beta)',
-    'settings.aboutFooter': 'Plinglist v0.1.41',
+    'settings.aboutFooter': 'Plinglist v0.1.42',
     'settings.save': 'Save',
     'confirm.deleteTitle': 'Confirm deletion',
     'confirm.deleteTaskPrompt': 'Do you really want to delete this task?',
@@ -292,10 +292,10 @@ export const TRANSLATIONS = {
       '„Mein Tag“ setzt sich jede Nacht um Mitternacht frisch zurück und schlägt offene Aufgaben vor. „Wichtig“ (★), „Geplant“ (mit Filtern für Heute, Morgen & Überfällig) und „Mir zugewiesen“ bündeln Aufgaben automatisch. Sobald mindestens eine Liste einen Ordner hat (z. B. Arbeit, Privat), erscheint oben rechts neben der Sortierung ein geräte-lokales Ordner-Fokus-Dropdown (Alle Ordner / Nur / Ohne).',
     'help.step2Title': '2. Listen teilen & @Zuweisungen',
     'help.step2Body':
-      'Öffne eine eigene Liste und klicke auf „Teilen“, um einen Einladungslink zu kopieren. Familie oder Team arbeiten ohne Registrierung mit; frisch abgehakte Punkte bleiben 15 Minuten durchgestrichen sichtbar, bevor sie in „Erledigt“ wandern, und per @Name lassen sich Aufgaben direkt zuweisen.',
+      'Öffne eine eigene Liste und klicke auf „Teilen“, um einen Einladungslink zu kopieren. Familie oder Team arbeiten ohne Registrierung in Echtzeit mit; frisch abgehakte Punkte bleiben 15 Minuten durchgestrichen sichtbar, bevor sie in „Erledigt“ wandern, und per @Name lassen sich Aufgaben direkt zuweisen.',
     'help.step3Title': '3. Handy & PC koppeln (Sync-Key)',
     'help.step3Body':
-      'Kopiere unter Einstellungen → Sync & Import den „Koppellink“ und öffne ihn auf deinem Zweitgerät (oder füge ihn dort ins Feld Sync-Key ein), um alle Listen privat synchron zu halten.',
+      'Kopiere unter Einstellungen → Sync & Import den „Koppellink“ und öffne ihn auf deinem Zweitgerät (oder füge ihn dort ins Feld Sync-Key ein), um alle Listen privat und live synchron zu halten.',
     'help.step4Title': '4. 1-Klick-Import & 7-Tage-Papierkorb',
     'help.step4Body':
       'Wechsle nahtlos von Wunderlist oder Microsoft To Do per JSON-/CSV-Import unter Einstellungen → Sync & Import (CSV-Export über outlook.live.com → To Do oder JSON über account.microsoft.com/privacy). Gelöschte Aufgaben und Listen bleiben 7 Tage im Papierkorb wiederherstellbar.',
@@ -471,7 +471,7 @@ export const TRANSLATIONS = {
     'settings.aboutAppsLabel': 'Apps:',
     'settings.aboutMacSoon': 'macOS (bald)',
     'settings.aboutAndroidSoon': 'Android (Beta)',
-    'settings.aboutFooter': 'Plinglist v0.1.41',
+    'settings.aboutFooter': 'Plinglist v0.1.42',
     'settings.save': 'Speichern',
     'confirm.deleteTitle': 'Löschen bestätigen',
     'confirm.deleteTaskPrompt': 'Möchtest du diese Aufgabe wirklich löschen?',

@@ -18,7 +18,15 @@ import {
 } from '../src/config.ts';
 import { TRANSLATIONS, t } from '../src/i18n.ts';
 import { CHIME_MASTER_GAIN, resolveCompletionSoundSource } from '../src/audio.ts';
-import { PlinglistStore, SharedListLimitError, generateSyncKey, type StorageLike } from '../src/store.ts';
+import {
+  PlinglistStore,
+  RealtimeSyncBridge,
+  SharedListLimitError,
+  generateSyncKey,
+  type EventSourceLike,
+  type StorageLike,
+} from '../src/store.ts';
+import { deriveSyncTopic } from '../../packages/core/src/index.ts';
 
 function createMemoryStorage(): StorageLike {
   const map = new Map<string, string>();
@@ -1553,4 +1561,211 @@ test('Android, iOS, and web theming preserve status bar contrast and safe-area b
     webAppTs,
     /function createTaskElement\([\s\S]*?const readOnly = store\.isReadOnlyList\(task\.listId\);\s*const today = getLocalIsoDate\(\);\s*const canDragTask = !isSuggestion && !readOnly && !task\.completed;/,
   );
+});
+
+test('PlinglistStore derives hashed realtime topics and RealtimeSyncBridge handles lifecycle, backoff, and live sync', async () => {
+  const store = new PlinglistStore({
+    storage: createMemoryStorage(),
+    serverUrl: 'https://sync.example.test',
+    syncKey: 'pling-live-111111-222222-333333',
+  });
+  const shared = store.addList('WG Einkauf');
+  store.shareList(shared.id);
+  const shareUrl = store.getInviteUrl(shared.id, 'https://sync.example.test')!;
+  const token = extractInviteTokenFromInput(shareUrl);
+  const topics = store.getRealtimeTopics();
+  assert.equal(topics.includes(deriveSyncTopic('ws', store.syncKey)), true);
+  assert.equal(topics.includes(deriveSyncTopic('inv', token)), true);
+
+  const eventsUrl = store.getRealtimeEventsUrl();
+  assert.ok(eventsUrl);
+  assert.doesNotMatch(eventsUrl, new RegExp(store.syncKey));
+  assert.doesNotMatch(eventsUrl, new RegExp(token));
+  assert.match(eventsUrl, new RegExp(`client=${encodeURIComponent(store.clientId)}`));
+
+  store.setPreferences({ syncEnabled: false });
+  assert.deepEqual(store.getRealtimeTopics(), []);
+  assert.equal(store.getRealtimeEventsUrl(), null);
+  store.setPreferences({ syncEnabled: true });
+
+  store.unshareList(shared.id);
+  assert.equal(store.getRealtimeTopics().includes(deriveSyncTopic('inv', token)), false);
+
+  // Mock EventSource bridge lifecycle & Safari CLOSED-state backoff reconnect
+  interface MockSource extends EventSourceLike {
+    listeners: Map<string, Set<() => void>>;
+    closed: boolean;
+    emit: (type: string) => void;
+    readyState: number;
+  }
+  const createdSources: MockSource[] = [];
+  const scheduledDelays: number[] = [];
+  let pendingTimerCb: (() => void) | null = null;
+  let syncSignals = 0;
+
+  const bridge = new RealtimeSyncBridge({
+    onSyncSignal: () => {
+      syncSignals += 1;
+    },
+    createEventSource: (url) => {
+      const listeners = new Map<string, Set<() => void>>();
+      const src: MockSource = {
+        url,
+        readyState: 0,
+        listeners,
+        closed: false,
+        addEventListener: (type, cb) => {
+          let set = listeners.get(type);
+          if (!set) {
+            set = new Set();
+            listeners.set(type, set);
+          }
+          set.add(cb);
+        },
+        close: () => {
+          src.closed = true;
+          src.readyState = 2;
+        },
+        emit: (type) => {
+          for (const cb of listeners.get(type) ?? []) cb();
+        },
+      };
+      createdSources.push(src);
+      return src;
+    },
+    scheduleTimer: (cb, ms) => {
+      scheduledDelays.push(ms);
+      pendingTimerCb = cb;
+      return scheduledDelays.length;
+    },
+    cancelTimer: () => {
+      pendingTimerCb = null;
+    },
+  });
+
+  bridge.update({ url: 'https://sync.example.test/api/v1/events?topics=aaaa', active: true });
+  assert.equal(createdSources.length, 1);
+  createdSources[0].readyState = 1;
+  createdSources[0].emit('open');
+  assert.equal(bridge.isConnected(), true);
+  assert.equal(syncSignals, 0);
+
+  createdSources[0].emit('sync');
+  assert.equal(syncSignals, 1);
+
+  // Simulate Safari/WKWebView dropping to CLOSED (readyState = 2) on error
+  createdSources[0].readyState = 2;
+  createdSources[0].emit('error');
+  assert.equal(bridge.isConnected(), false);
+  assert.equal(scheduledDelays[0], 1500);
+  assert.ok(pendingTimerCb);
+  pendingTimerCb();
+  assert.equal(createdSources.length, 2);
+
+  // Re-open after disconnect triggers catch-up sync signal
+  createdSources[1].readyState = 1;
+  createdSources[1].emit('open');
+  assert.equal(bridge.isConnected(), true);
+  assert.equal(syncSignals, 2);
+
+  bridge.update({ url: 'https://sync.example.test/api/v1/events?topics=aaaa', active: false });
+  assert.equal(createdSources[1].closed, true);
+  assert.equal(bridge.isConnected(), false);
+  bridge.dispose();
+
+  // End-to-end live sync between two stores over real HTTP SSE
+  const repo = new SqliteSyncRepository(':memory:');
+  const server = createServerApp(loadServerConfig({ PORT: '0' }), repo);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const abortController = new AbortController();
+  let reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
+  try {
+    const port = (server.address() as AddressInfo).port;
+    const baseUrl = `http://127.0.0.1:${port}`;
+    const pairKey = generateSyncKey();
+    const storeA = new PlinglistStore({
+      storage: createMemoryStorage(),
+      serverUrl: baseUrl,
+      syncKey: pairKey,
+      nodeId: 'dev-a',
+    });
+    const storeB = new PlinglistStore({
+      storage: createMemoryStorage(),
+      serverUrl: baseUrl,
+      syncKey: pairKey,
+      nodeId: 'dev-b',
+    });
+    await storeA.syncWithServer();
+    await storeB.syncWithServer();
+
+    const sseRes = await fetch(storeB.getRealtimeEventsUrl()!, {
+      signal: abortController.signal,
+    });
+    assert.equal(sseRes.status, 200);
+    reader = sseRes.body!.getReader();
+    await reader.read(); // initial : connected
+
+    const added = storeA.addTask({
+      listId: storeA.getDefaultTasksListId(),
+      title: 'Instant SSE Milk',
+    });
+    const syncWakePromise = new Promise<void>((resolve, reject) => {
+      const timeout = setTimeout(() => reject(new Error('SSE wakeup timed out')), 1500);
+      const decoder = new TextDecoder();
+      const pump = async () => {
+        while (true) {
+          const { done, value } = await reader!.read();
+          if (done) break;
+          const text = decoder.decode(value, { stream: true });
+          if (text.includes('event: sync')) {
+            clearTimeout(timeout);
+            await storeB.syncWithServer();
+            resolve();
+            return;
+          }
+        }
+      };
+      void pump();
+    });
+
+    await storeA.syncWithServer();
+    await syncWakePromise;
+    assert.equal(
+      storeB.tasks.some((item) => item.id === added.id && item.title === 'Instant SSE Milk'),
+      true,
+    );
+  } finally {
+    abortController.abort();
+    try {
+      await reader?.cancel();
+    } catch {
+      // Ignore abort errors
+    }
+    await new Promise<void>((resolve, reject) =>
+      server.close((err) => (err ? reject(err) : resolve())),
+    );
+    repo.close();
+  }
+
+  // Static cross-platform lifecycle wiring checks (Web, Mac Catalyst, iOS, Android)
+  const webAppTs = fs.readFileSync(path.resolve('app/src/web-app.ts'), 'utf8');
+  assert.match(webAppTs, /new RealtimeSyncBridge/);
+  assert.match(webAppTs, /appStateChange/);
+  assert.match(webAppTs, /plinglist:native-lifecycle/);
+  assert.match(webAppTs, /\(isMacNative \|\| nativeAppActive\)/);
+
+  const iosWorkflow = fs.readFileSync(
+    path.resolve('.github/workflows/build-ios-macos.yml'),
+    'utf8',
+  );
+  assert.match(iosWorkflow, /plinglist:native-lifecycle/);
+  assert.match(iosWorkflow, /applicationDidEnterBackground/);
+  assert.match(iosWorkflow, /applicationWillEnterForeground/);
+
+  const androidWorkflow = fs.readFileSync(
+    path.resolve('.github/workflows/build-android.yml'),
+    'utf8',
+  );
+  assert.match(androidWorkflow, /plinglist:native-lifecycle/);
+  assert.match(androidWorkflow, /public void onStop\(\)/);
 });

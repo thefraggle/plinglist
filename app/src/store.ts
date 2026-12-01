@@ -4,6 +4,7 @@ import {
   HlcClock,
   compareHlc,
   computeNextDueDate,
+  deriveSyncTopic,
   importMicrosoftToDoCsv,
   importMicrosoftToDoJson,
   importWunderlistJson,
@@ -191,6 +192,7 @@ export class PlinglistStore {
   lists: TaskList[] = [];
   tasks: TaskItem[] = [];
   userId: string = createId('usr');
+  readonly clientId: string = createId('cli');
   syncKey: string = generateSyncKey();
   cursorHlc: HlcTimestamp | null = null;
   private lastPushedHlc: HlcTimestamp | null = null;
@@ -1595,6 +1597,7 @@ export class PlinglistStore {
         body: JSON.stringify({
           userId: this.userId,
           syncKey: requestSyncKey,
+          clientId: this.clientId,
           inviteTokens,
           listIds: this.lists.map((l) => l.id),
           clientLists,
@@ -1719,5 +1722,201 @@ export class PlinglistStore {
 
     await this.syncWithServer(fetchFn);
     return joined;
+  }
+
+  getRealtimeTopics(): string[] {
+    if (!this.preferences.syncEnabled) {
+      return [];
+    }
+    const wsTopic = deriveSyncTopic('ws', this.syncKey);
+    const invTopics = new Set<string>();
+
+    for (const list of this.lists) {
+      if (!list.shared || list.deletedAt !== null) continue;
+      if (list.inviteToken) {
+        const invTopic = deriveSyncTopic('inv', list.inviteToken);
+        if (invTopic) invTopics.add(invTopic);
+      }
+      if (list.readonlyInviteToken) {
+        const roTopic = deriveSyncTopic('inv', list.readonlyInviteToken);
+        if (roTopic) invTopics.add(roTopic);
+      }
+    }
+    const maxInvTopics = wsTopic ? 63 : 64;
+    const cappedInv = Array.from(invTopics).sort().slice(0, maxInvTopics);
+    return (wsTopic ? [wsTopic, ...cappedInv] : cappedInv).sort();
+  }
+
+  getRealtimeEventsUrl(): string | null {
+    const topics = this.getRealtimeTopics();
+    if (topics.length === 0) return null;
+    const params = new URLSearchParams({
+      topics: topics.join(','),
+      client: this.clientId,
+    });
+    return `${this.serverUrl}/api/v1/events?${params.toString()}`;
+  }
+}
+
+export interface EventSourceLike {
+  readonly readyState: number;
+  addEventListener(type: string, listener: () => void): void;
+  close(): void;
+}
+
+export interface RealtimeSyncBridgeOptions {
+  onSyncSignal: () => void;
+  createEventSource?: (url: string) => EventSourceLike;
+  scheduleTimer?: (cb: () => void, delayMs: number) => ReturnType<typeof setTimeout>;
+  cancelTimer?: (handle: ReturnType<typeof setTimeout>) => void;
+}
+
+/**
+ * Manages the SSE wakeup stream with automatic exponential backoff reconnect
+ * (including Safari/WKWebView CLOSED readyState=2 recovery) and background pause.
+ */
+export class RealtimeSyncBridge {
+  private readonly onSyncSignal: () => void;
+  private readonly createEventSource: (url: string) => EventSourceLike;
+  private readonly scheduleTimer: (cb: () => void, delayMs: number) => ReturnType<typeof setTimeout>;
+  private readonly cancelTimer: (handle: ReturnType<typeof setTimeout>) => void;
+
+  private source: EventSourceLike | null = null;
+  private currentUrl: string | null = null;
+  private desiredUrl: string | null = null;
+  private active = false;
+  private connected = false;
+  private hasOpenedOnce = false;
+  private needsCatchupOnOpen = false;
+  private retryDelayMs = 1500;
+  private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  private disposed = false;
+
+  constructor(options: RealtimeSyncBridgeOptions) {
+    this.onSyncSignal = options.onSyncSignal;
+    this.createEventSource =
+      options.createEventSource ??
+      ((url: string) => new EventSource(url) as unknown as EventSourceLike);
+    this.scheduleTimer = options.scheduleTimer ?? ((cb, ms) => globalThis.setTimeout(cb, ms));
+    this.cancelTimer = options.cancelTimer ?? ((handle) => globalThis.clearTimeout(handle));
+  }
+
+  isConnected(): boolean {
+    return this.connected;
+  }
+
+  update(params: { url: string | null; active: boolean }): void {
+    if (this.disposed) return;
+    const nextUrl = params.url;
+    const nextActive = params.active && Boolean(nextUrl);
+
+    if (!nextActive) {
+      this.desiredUrl = nextUrl;
+      this.active = false;
+      this.closeSource(false);
+      return;
+    }
+
+    const urlChanged = nextUrl !== this.currentUrl;
+    const wasInactive = !this.active;
+    this.desiredUrl = nextUrl;
+    this.active = true;
+
+    if (!this.source || urlChanged || wasInactive) {
+      this.closeSource(true);
+      this.retryDelayMs = 1500;
+      this.openSource();
+    }
+  }
+
+  dispose(): void {
+    this.disposed = true;
+    this.active = false;
+    this.closeSource(false);
+  }
+
+  private clearReconnectTimer(): void {
+    if (this.reconnectTimer !== null) {
+      this.cancelTimer(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+  }
+
+  private closeSource(preserveCatchupFlag: boolean): void {
+    this.clearReconnectTimer();
+    if (this.source) {
+      try {
+        this.source.close();
+      } catch {
+        // Ignore close errors during teardown
+      }
+      this.source = null;
+    }
+    this.currentUrl = null;
+    this.connected = false;
+    if (!preserveCatchupFlag && this.hasOpenedOnce) {
+      this.needsCatchupOnOpen = true;
+    }
+  }
+
+  private openSource(): void {
+    if (this.disposed || !this.active || !this.desiredUrl) return;
+
+    this.clearReconnectTimer();
+    const targetUrl = this.desiredUrl;
+    this.currentUrl = targetUrl;
+
+    let src: EventSourceLike;
+    try {
+      src = this.createEventSource(targetUrl);
+    } catch {
+      this.scheduleReconnect();
+      return;
+    }
+    this.source = src;
+
+    src.addEventListener('open', () => {
+      if (this.source !== src || this.disposed) return;
+      this.connected = true;
+      this.retryDelayMs = 1500;
+      const shouldCatchup = this.hasOpenedOnce && this.needsCatchupOnOpen;
+      this.hasOpenedOnce = true;
+      this.needsCatchupOnOpen = false;
+      if (shouldCatchup) {
+        this.onSyncSignal();
+      }
+    });
+
+    src.addEventListener('sync', () => {
+      if (this.source !== src || this.disposed) return;
+      this.onSyncSignal();
+    });
+
+    src.addEventListener('error', () => {
+      if (this.source !== src || this.disposed) return;
+      this.connected = false;
+      this.needsCatchupOnOpen = true;
+      // Close explicitly so Safari/WKWebView (readyState=2 CLOSED) and stalled streams use deterministic backoff.
+      try {
+        src.close();
+      } catch {
+        // Ignore close error
+      }
+      this.source = null;
+      this.currentUrl = null;
+      if (this.active) {
+        this.scheduleReconnect();
+      }
+    });
+  }
+
+  private scheduleReconnect(): void {
+    if (this.disposed || !this.active || this.reconnectTimer !== null) return;
+    const delay = this.retryDelayMs;
+    this.retryDelayMs = Math.min(15_000, this.retryDelayMs * 2);
+    this.reconnectTimer = this.scheduleTimer(() => {
+      this.reconnectTimer = null;
+      this.openSource();
+    }, delay);
   }
 }

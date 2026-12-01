@@ -2,6 +2,16 @@
 
 All notable changes to **Plinglist** are documented in this file.
 
+## [0.1.42] - 2026-12-01
+
+### Deutsch
+- Echtzeit-Synchronisation für geteilte Listen und gekoppelte Geräte: Neue, geänderte oder abgehakte Aufgaben erscheinen jetzt direkt innerhalb weniger Augenblicke auf allen aktiven Geräten.
+- Sparsamer Hintergrundbetrieb mit automatischer Wiederverbindung nach Funklöchern oder Gerätewechsel.
+
+### English
+- Real-time synchronization for shared lists and paired devices: new, edited, or checked-off tasks now appear within moments across all active devices.
+- Battery-friendly background pause with automatic catch-up sync after offline periods or switching apps.
+
 ## [0.1.41] - 2026-11-30
 
 ### Deutsch

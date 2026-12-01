@@ -4,6 +4,7 @@ import http, { type IncomingMessage, type ServerResponse } from 'node:http';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { loadServerConfig, type ServerConfig } from './config.ts';
+import { isValidSyncTopic } from '../../packages/core/src/index.ts';
 import { SqliteSyncRepository } from './sqlite-repo.ts';
 import {
   DeviceLimitReachedError,
@@ -160,6 +161,9 @@ function validateSyncRequest(raw: unknown): SyncRequest {
   }
   if (raw.syncKey !== undefined && (typeof raw.syncKey !== 'string' || raw.syncKey.length > 256)) {
     throw new Error('syncKey must be a string');
+  }
+  if (raw.clientId !== undefined && (typeof raw.clientId !== 'string' || raw.clientId.length > 128)) {
+    throw new Error('clientId must be a string');
   }
   if (raw.sinceHlc !== undefined && raw.sinceHlc !== null && typeof raw.sinceHlc !== 'string') {
     throw new Error('sinceHlc must be a string or null');
@@ -331,6 +335,121 @@ function normalizeWebhookPayload(
   throw new Error(`Unsupported RevenueCat event type: ${event.type ?? 'unknown'}`);
 }
 
+interface SseClient {
+  res: ServerResponse;
+  topics: string[];
+  clientId?: string;
+  ip: string;
+}
+
+class RealtimeEventHub {
+  private readonly clients = new Set<SseClient>();
+  private readonly clientsByTopic = new Map<string, Set<SseClient>>();
+  private readonly streamsByIp = new Map<string, number>();
+  private readonly maxStreamsPerIp: number;
+  private heartbeatTimer: ReturnType<typeof setInterval> | null = null;
+
+  constructor(maxStreamsPerIp = 24) {
+    this.maxStreamsPerIp = maxStreamsPerIp;
+  }
+
+  canAccept(ip: string): boolean {
+    return (this.streamsByIp.get(ip) ?? 0) < this.maxStreamsPerIp;
+  }
+
+  addClient(client: SseClient): () => void {
+    this.clients.add(client);
+    this.streamsByIp.set(client.ip, (this.streamsByIp.get(client.ip) ?? 0) + 1);
+    for (const topic of client.topics) {
+      let set = this.clientsByTopic.get(topic);
+      if (!set) {
+        set = new Set<SseClient>();
+        this.clientsByTopic.set(topic, set);
+      }
+      set.add(client);
+    }
+    this.ensureHeartbeat();
+
+    let removed = false;
+    return () => {
+      if (removed) return;
+      removed = true;
+      this.clients.delete(client);
+      const count = (this.streamsByIp.get(client.ip) ?? 1) - 1;
+      if (count <= 0) {
+        this.streamsByIp.delete(client.ip);
+      } else {
+        this.streamsByIp.set(client.ip, count);
+      }
+      for (const topic of client.topics) {
+        const set = this.clientsByTopic.get(topic);
+        if (!set) continue;
+        set.delete(client);
+        if (set.size === 0) {
+          this.clientsByTopic.delete(topic);
+        }
+      }
+      if (this.clients.size === 0 && this.heartbeatTimer) {
+        clearInterval(this.heartbeatTimer);
+        this.heartbeatTimer = null;
+      }
+    };
+  }
+
+  publish(topics: string[], originClientId?: string): void {
+    if (topics.length === 0 || this.clients.size === 0) return;
+    const targets = new Set<SseClient>();
+    for (const topic of topics) {
+      const subs = this.clientsByTopic.get(topic);
+      if (!subs) continue;
+      for (const client of subs) {
+        if (originClientId && client.clientId === originClientId) continue;
+        targets.add(client);
+      }
+    }
+    if (targets.size === 0) return;
+    const frame = `event: sync\ndata: ${JSON.stringify({ ts: Date.now() })}\n\n`;
+    for (const client of targets) {
+      if (client.res.writableEnded || client.res.destroyed) continue;
+      try {
+        client.res.write(frame);
+      } catch {
+        // Closed socket cleanup is handled by the stream close/error listeners
+      }
+    }
+  }
+
+  closeAll(): void {
+    if (this.heartbeatTimer) {
+      clearInterval(this.heartbeatTimer);
+      this.heartbeatTimer = null;
+    }
+    for (const client of Array.from(this.clients)) {
+      if (!client.res.writableEnded && !client.res.destroyed) {
+        client.res.end();
+      }
+    }
+    this.clients.clear();
+    this.clientsByTopic.clear();
+    this.streamsByIp.clear();
+  }
+
+  private ensureHeartbeat(): void {
+    if (this.heartbeatTimer || this.clients.size === 0) return;
+    this.heartbeatTimer = setInterval(() => {
+      for (const client of this.clients) {
+        if (client.res.writableEnded || client.res.destroyed) continue;
+        try {
+          client.res.write(': ping\n\n');
+        } catch {
+          // Ignore broken pipe; close listener removes client
+        }
+      }
+    }, 25_000);
+    this.heartbeatTimer.unref();
+  }
+}
+
 export function createServerApp(
   config: ServerConfig = loadServerConfig(),
   repo: SyncRepository = new InMemorySyncRepository(),
@@ -338,8 +457,12 @@ export function createServerApp(
 ): http.Server {
   const syncRateLimiter = createFixedWindowRateLimiter(60_000, 240);
   const inviteRateLimiter = createFixedWindowRateLimiter(60_000, 60);
+  const eventHub = new RealtimeEventHub(24);
+  repo.setChangeListener?.(({ topics, originClientId }) => {
+    eventHub.publish(topics, originClientId);
+  });
 
-  return http.createServer(async (req, res) => {
+  const server = http.createServer(async (req, res) => {
     const method = req.method ?? 'GET';
     const requestUrl = new URL(req.url ?? '/', 'http://localhost');
     const pathname = requestUrl.pathname;
@@ -357,6 +480,59 @@ export function createServerApp(
         service: 'plinglist-app',
         cloudExtensionEnabled: config.cloudExtensionEnabled,
       });
+      return;
+    }
+
+    if (method === 'GET' && pathname === '/api/v1/events') {
+      if (!syncRateLimiter(clientIp) || !eventHub.canAccept(clientIp)) {
+        sendJson(res, 429, { error: 'RATE_LIMIT_EXCEEDED' });
+        return;
+      }
+      const rawTopics = requestUrl.searchParams.get('topics')?.trim() ?? '';
+      const topics = Array.from(
+        new Set(
+          rawTopics
+            .split(',')
+            .map((topic) => topic.trim().toLowerCase())
+            .filter(Boolean),
+        ),
+      );
+      if (
+        topics.length === 0 ||
+        topics.length > 64 ||
+        topics.some((topic) => !isValidSyncTopic(topic))
+      ) {
+        sendJson(res, 400, { error: 'INVALID_EVENTS_REQUEST' });
+        return;
+      }
+      const rawClientId = requestUrl.searchParams.get('client')?.trim() ?? '';
+      if (rawClientId.length > 128) {
+        sendJson(res, 400, { error: 'INVALID_EVENTS_REQUEST' });
+        return;
+      }
+
+      const headers: Record<string, string> = {
+        ...SECURITY_HEADERS,
+        ...API_CORS_HEADERS,
+        'Content-Type': 'text/event-stream; charset=utf-8',
+        'Cache-Control': 'no-cache, no-store, no-transform',
+        'X-Accel-Buffering': 'no',
+      };
+      if (req.httpVersionMajor < 2) {
+        headers.Connection = 'keep-alive';
+      }
+      res.writeHead(200, headers);
+      res.write('retry: 3000\n: connected\n\n');
+
+      const detach = eventHub.addClient({
+        res,
+        topics,
+        clientId: rawClientId || undefined,
+        ip: clientIp,
+      });
+      req.on('close', detach);
+      res.on('close', detach);
+      res.on('error', detach);
       return;
     }
 
@@ -647,6 +823,11 @@ export function createServerApp(
 
     sendJson(res, 404, { error: 'NOT_FOUND' });
   });
+
+  server.on('close', () => {
+    eventHub.closeAll();
+  });
+  return server;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

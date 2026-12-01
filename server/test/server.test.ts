@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { formatHlc, type TaskItem } from '../../packages/core/src/index.ts';
+import { deriveSyncTopic, formatHlc, type TaskItem } from '../../packages/core/src/index.ts';
 import {
   EntitlementRequiredError,
   InMemorySyncRepository,
@@ -1002,6 +1002,244 @@ test('server enforces 2-device free cap with reinstall slot replacement, 1-share
     assert.equal(restoredList?.title, 'Private 2');
     assert.equal(restoredList?.deletedAt, null);
   } finally {
+    await new Promise<void>((resolve, reject) =>
+      server.close((err) => (err ? reject(err) : resolve())),
+    );
+    repo.close();
+  }
+});
+
+async function openSseReader(url: string): Promise<{
+  status: number;
+  headers: Headers;
+  nextChunk: (timeoutMs?: number) => Promise<string | null>;
+  close: () => Promise<void>;
+}> {
+  const controller = new AbortController();
+  const response = await fetch(url, { signal: controller.signal });
+  const reader = response.body ? response.body.getReader() : null;
+  const decoder = new TextDecoder();
+  let pendingRead: Promise<ReadableStreamReadResult<Uint8Array>> | null = null;
+
+  const nextChunk = async (timeoutMs = 1500): Promise<string | null> => {
+    if (!reader) return null;
+    if (!pendingRead) {
+      pendingRead = reader.read();
+    }
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const winner = await Promise.race([
+        pendingRead.then((res) => ({ kind: 'read' as const, res })),
+        new Promise<{ kind: 'timeout' }>((resolve) => {
+          timer = setTimeout(() => resolve({ kind: 'timeout' }), timeoutMs);
+        }),
+      ]);
+      if (winner.kind === 'timeout') {
+        return null;
+      }
+      pendingRead = null;
+      if (winner.res.done || !winner.res.value) return null;
+      return decoder.decode(winner.res.value, { stream: true });
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  };
+
+  const close = async (): Promise<void> => {
+    controller.abort();
+    try {
+      await reader?.cancel();
+    } catch {
+      // Ignore abort cancellation errors
+    }
+  };
+
+  return { status: response.status, headers: response.headers, nextChunk, close };
+}
+
+test('GET /api/v1/events validates topics, enforces per-IP stream cap, suppresses self-echo, and wakes paired & shared clients', async () => {
+  const repo = new SqliteSyncRepository(':memory:');
+  const server = createServerApp(loadServerConfig({ PORT: '0' }), repo);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+
+  const openStreams: Array<{ close: () => Promise<void> }> = [];
+  try {
+    const port = (server.address() as AddressInfo).port;
+    const baseUrl = `http://127.0.0.1:${port}`;
+
+    // 1. Validation checks
+    const missingTopics = await fetch(`${baseUrl}/api/v1/events`);
+    assert.equal(missingTopics.status, 400);
+    assert.equal(((await missingTopics.json()) as { error: string }).error, 'INVALID_EVENTS_REQUEST');
+
+    const badTopic = await fetch(`${baseUrl}/api/v1/events?topics=not-a-valid-hex-topic`);
+    assert.equal(badTopic.status, 400);
+
+    const tooManyTopics = Array.from({ length: 65 }, (_, i) =>
+      deriveSyncTopic('ws', `key-${i}`),
+    ).join(',');
+    const overflowTopics = await fetch(`${baseUrl}/api/v1/events?topics=${tooManyTopics}`);
+    assert.equal(overflowTopics.status, 400);
+
+    // 2. Paired workspace wakeup & self-echo suppression
+    const ownerKey = 'pling-sse-owner-111111-222222';
+    const ownerTopic = deriveSyncTopic('ws', ownerKey);
+    const editorToken = 'inv-sse-write-111111';
+    const roToken = 'inv-sse-ro-111111';
+    const editorTopic = deriveSyncTopic('inv', editorToken);
+    const roTopic = deriveSyncTopic('inv', roToken);
+
+    const streamDev1 = await openSseReader(
+      `${baseUrl}/api/v1/events?topics=${ownerTopic}&client=cli-dev-1`,
+    );
+    openStreams.push(streamDev1);
+    assert.equal(streamDev1.status, 200);
+    assert.match(streamDev1.headers.get('content-type') ?? '', /text\/event-stream/i);
+    assert.equal(streamDev1.headers.get('x-accel-buffering'), 'no');
+    assert.match(streamDev1.headers.get('cache-control') ?? '', /no-store/);
+    const hello1 = await streamDev1.nextChunk();
+    assert.match(hello1 ?? '', /: connected/);
+
+    const streamDev2 = await openSseReader(
+      `${baseUrl}/api/v1/events?topics=${ownerTopic}&client=cli-dev-2`,
+    );
+    openStreams.push(streamDev2);
+    await streamDev2.nextChunk();
+
+    const streamEditor = await openSseReader(
+      `${baseUrl}/api/v1/events?topics=${editorTopic}&client=cli-editor`,
+    );
+    openStreams.push(streamEditor);
+    await streamEditor.nextChunk();
+
+    const streamViewer = await openSseReader(
+      `${baseUrl}/api/v1/events?topics=${roTopic}&client=cli-viewer`,
+    );
+    openStreams.push(streamViewer);
+    await streamViewer.nextChunk();
+
+    const h1 = formatHlc(20_000, 0, 'dev-1');
+    const push1 = await fetch(`${baseUrl}/api/v1/sync`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        userId: 'dev-1',
+        syncKey: ownerKey,
+        clientId: 'cli-dev-1',
+        listIds: ['list-shared-sse'],
+        clientLists: [
+          makeList('list-shared-sse', h1, {
+            title: 'Groceries',
+            shared: true,
+            inviteToken: editorToken,
+            readonlyInviteToken: roToken,
+          }),
+        ],
+        clientTasks: [makeTask('task-sse-1', h1, { listId: 'list-shared-sse', title: 'Oat milk' })],
+      }),
+    });
+    assert.equal(push1.status, 200);
+
+    // dev-2, editor, and viewer wake up; dev-1 does NOT receive self-echo
+    const wakeDev2 = await streamDev2.nextChunk();
+    assert.match(wakeDev2 ?? '', /event: sync/);
+    const wakeEditor = await streamEditor.nextChunk();
+    assert.match(wakeEditor ?? '', /event: sync/);
+    const wakeViewer = await streamViewer.nextChunk();
+    assert.match(wakeViewer ?? '', /event: sync/);
+    const noEchoDev1 = await streamDev1.nextChunk(120);
+    assert.equal(noEchoDev1, null);
+
+    // Idle poll (no changes) emits no SSE event
+    const idlePoll = await fetch(`${baseUrl}/api/v1/sync`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        userId: 'dev-2',
+        syncKey: ownerKey,
+        clientId: 'cli-dev-2',
+        listIds: ['list-shared-sse'],
+        clientLists: [],
+        clientTasks: [],
+        sinceHlc: h1,
+      }),
+    });
+    assert.equal(idlePoll.status, 200);
+    assert.equal(await streamDev1.nextChunk(120), null);
+
+    // Editor completes task -> Owner (dev-1 & dev-2) + Viewer wake up
+    const h2 = formatHlc(21_000, 0, 'editor-1');
+    const editorPush = await fetch(`${baseUrl}/api/v1/sync`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        userId: 'editor-1',
+        syncKey: 'pling-editor-key-999999',
+        clientId: 'cli-editor',
+        inviteTokens: { 'list-shared-sse': editorToken },
+        listIds: ['list-shared-sse'],
+        clientLists: [],
+        clientTasks: [
+          makeTask('task-sse-1', h2, {
+            listId: 'list-shared-sse',
+            title: 'Oat milk',
+            completed: true,
+            completedAt: '2026-12-01T12:00:00Z',
+          }),
+        ],
+      }),
+    });
+    assert.equal(editorPush.status, 200);
+    assert.match((await streamDev1.nextChunk()) ?? '', /event: sync/);
+    assert.match((await streamDev2.nextChunk()) ?? '', /event: sync/);
+    assert.match((await streamViewer.nextChunk()) ?? '', /event: sync/);
+    assert.equal(await streamEditor.nextChunk(120), null);
+
+    // Owner unshares list -> Editor & Viewer still receive final revocation wakeup
+    const h3 = formatHlc(22_000, 0, 'dev-1');
+    const unsharePush = await fetch(`${baseUrl}/api/v1/sync`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        userId: 'dev-1',
+        syncKey: ownerKey,
+        clientId: 'cli-dev-1',
+        listIds: ['list-shared-sse'],
+        clientLists: [
+          makeList('list-shared-sse', h3, {
+            title: 'Groceries',
+            shared: false,
+            inviteToken: null,
+            readonlyInviteToken: null,
+          }),
+        ],
+        clientTasks: [],
+      }),
+    });
+    assert.equal(unsharePush.status, 200);
+    assert.match((await streamEditor.nextChunk()) ?? '', /event: sync/);
+    assert.match((await streamViewer.nextChunk()) ?? '', /event: sync/);
+
+    // 3. Per-IP concurrent stream cap (24 max; 4 already open -> open 20 more, 25th fails 429)
+    for (let i = 0; i < 20; i += 1) {
+      const extra = await openSseReader(
+        `${baseUrl}/api/v1/events?topics=${deriveSyncTopic('ws', `extra-${i}`)}`,
+      );
+      openStreams.push(extra);
+      assert.equal(extra.status, 200);
+    }
+    const capped = await fetch(`${baseUrl}/api/v1/events?topics=${ownerTopic}`);
+    assert.equal(capped.status, 429);
+
+    // Closing one stream frees a slot
+    const closedStream = openStreams.pop()!;
+    await closedStream.close();
+    await new Promise((r) => setTimeout(r, 30));
+    const reopened = await openSseReader(`${baseUrl}/api/v1/events?topics=${ownerTopic}`);
+    openStreams.push(reopened);
+    assert.equal(reopened.status, 200);
+  } finally {
+    await Promise.all(openStreams.map((s) => s.close()));
     await new Promise<void>((resolve, reject) =>
       server.close((err) => (err ? reject(err) : resolve())),
     );

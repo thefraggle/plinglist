@@ -6,6 +6,7 @@ import {
   PRO_SNAPSHOT_RETENTION_DAYS,
   HlcClock,
   compareHlc,
+  deriveSyncTopic,
   mergeListLww,
   mergeTaskLww,
   type HlcTimestamp,
@@ -39,6 +40,7 @@ export function isEntitlementActive(record: EntitlementRecord | null, nowMs = Da
 export interface SyncRequest {
   userId: string;
   syncKey?: string;
+  clientId?: string;
   inviteTokens?: Record<string, string>;
   listIds: string[];
   clientLists?: TaskList[];
@@ -46,6 +48,30 @@ export interface SyncRequest {
   sinceHlc?: HlcTimestamp | null;
   replaceOldestDevice?: boolean;
   leaveListIds?: string[];
+}
+
+export interface SyncChangeNotification {
+  topics: string[];
+  originClientId?: string;
+}
+
+export function collectListSyncTopics(
+  target: Set<string>,
+  ownerKey: string | null | undefined,
+  list?: { inviteToken?: string | null; readonlyInviteToken?: string | null } | null,
+): void {
+  if (ownerKey) {
+    const wsTopic = deriveSyncTopic('ws', ownerKey);
+    if (wsTopic) target.add(wsTopic);
+  }
+  if (list?.inviteToken) {
+    const invTopic = deriveSyncTopic('inv', list.inviteToken);
+    if (invTopic) target.add(invTopic);
+  }
+  if (list?.readonlyInviteToken) {
+    const roTopic = deriveSyncTopic('inv', list.readonlyInviteToken);
+    if (roTopic) target.add(roTopic);
+  }
 }
 
 export interface SyncResponse {
@@ -62,6 +88,7 @@ export interface SyncResponse {
 
 export interface SyncRepository {
   applyAndPullDeltas(request: SyncRequest): Promise<SyncResponse>;
+  setChangeListener?(listener: (event: SyncChangeNotification) => void): void;
   resolveInviteToken?(inviteToken: string): Promise<TaskList | null>;
   deleteWorkspace?(syncKey: string, userId?: string): Promise<number>;
   upsertEntitlement?(state: EntitlementRecord): void;
@@ -267,9 +294,22 @@ export class InMemorySyncRepository implements SyncRepository {
   private readonly snapshotsBySyncKey = new Map<string, Map<string, InMemorySnapshotRow>>();
   private readonly serverClock = new HlcClock('server');
   private readonly guard?: CloudEntitlementGuard;
+  private changeListener?: (event: SyncChangeNotification) => void;
 
   constructor(guard?: CloudEntitlementGuard) {
     this.guard = guard;
+  }
+
+  setChangeListener(listener: (event: SyncChangeNotification) => void): void {
+    this.changeListener = listener;
+  }
+
+  private emitChanges(topics: Set<string>, originClientId?: string): void {
+    if (topics.size === 0 || !this.changeListener) return;
+    this.changeListener({
+      topics: Array.from(topics),
+      ...(originClientId ? { originClientId } : {}),
+    });
   }
 
   upsertEntitlement(state: EntitlementRecord): void {
@@ -452,11 +492,16 @@ export class InMemorySyncRepository implements SyncRepository {
       );
     }
 
+    const changedTopics = new Set<string>();
+    const originClientId = request.clientId?.trim() || undefined;
+
     if (hasSyncKey && request.leaveListIds?.length) {
       const memberships = this.membershipsBySyncKey.get(callerKey);
       if (memberships) {
         for (const leaveId of request.leaveListIds) {
-          memberships.delete(leaveId);
+          if (memberships.delete(leaveId)) {
+            collectListSyncTopics(changedTopics, callerKey);
+          }
         }
       }
     }
@@ -515,6 +560,10 @@ export class InMemorySyncRepository implements SyncRepository {
       if (changed && nextOwner === callerKey) {
         ownedChanged = true;
       }
+      if (changed) {
+        collectListSyncTopics(changedTopics, existingOwner, existing);
+        collectListSyncTopics(changedTopics, nextOwner, merged);
+      }
       maxWatermarkHlc = pickHigherHlc(maxWatermarkHlc, merged.hlc);
       this.listsById.set(incomingList.id, merged);
       acceptedCount += 1;
@@ -555,6 +604,18 @@ export class InMemorySyncRepository implements SyncRepository {
         if (listOwner === callerKey) {
           ownedChanged = true;
         }
+        collectListSyncTopics(
+          changedTopics,
+          listOwner ?? callerKey,
+          this.listsById.get(incoming.listId),
+        );
+        if (existing && existing.listId !== incoming.listId) {
+          collectListSyncTopics(
+            changedTopics,
+            this.ownerByListId.get(existing.listId),
+            this.listsById.get(existing.listId),
+          );
+        }
       }
       maxWatermarkHlc = pickHigherHlc(maxWatermarkHlc, merged.hlc);
       this.tasksById.set(incoming.id, merged);
@@ -584,7 +645,10 @@ export class InMemorySyncRepository implements SyncRepository {
               memberships = new Map<string, string>();
               this.membershipsBySyncKey.set(callerKey, memberships);
             }
-            memberships.set(listId, token);
+            if (memberships.get(listId) !== token) {
+              memberships.set(listId, token);
+              collectListSyncTopics(changedTopics, callerKey);
+            }
           }
         }
       } else if (this.listsById.has(listId) && isGuestShareRequest(listId, request)) {
@@ -651,6 +715,7 @@ export class InMemorySyncRepository implements SyncRepository {
 
     serverLists.sort((a, b) => compareHlc(a.hlc, b.hlc));
     serverTasks.sort((a, b) => compareHlc(a.hlc, b.hlc));
+    this.emitChanges(changedTopics, originClientId);
 
     return {
       acceptedCount,
@@ -719,15 +784,18 @@ export class InMemorySyncRepository implements SyncRepository {
 
     const nowIso = new Date().toISOString();
     let maxHlc: HlcTimestamp | null = null;
+    const changedTopics = new Set<string>();
     for (const list of targetLists) {
       const hlc = this.serverClock.now();
-      this.listsById.set(list.id, {
+      const restoredList: TaskList = {
         ...list,
         deletedAt: null,
         updatedAt: nowIso,
         hlc,
-      });
+      };
+      this.listsById.set(list.id, restoredList);
       this.ownerByListId.set(list.id, cleanKey);
+      collectListSyncTopics(changedTopics, cleanKey, restoredList);
       maxHlc = pickHigherHlc(maxHlc, hlc);
     }
     for (const task of targetTasks) {
@@ -749,8 +817,10 @@ export class InMemorySyncRepository implements SyncRepository {
           deletedAt: hlc,
         },
       });
+      collectListSyncTopics(changedTopics, cleanKey, this.listsById.get(task.listId));
       maxHlc = pickHigherHlc(maxHlc, hlc);
     }
+    this.emitChanges(changedTopics);
     return {
       restoredLists: targetLists.length,
       restoredTasks: targetTasks.length,
@@ -763,10 +833,12 @@ export class InMemorySyncRepository implements SyncRepository {
     const cleanUserId = userId?.trim() || '';
     if (!cleanKey && !cleanUserId) return 0;
 
+    const changedTopics = new Set<string>();
     const ownedListIds = new Set<string>();
     for (const [listId, owner] of this.ownerByListId.entries()) {
       if ((cleanKey && owner === cleanKey) || (cleanUserId && owner === cleanUserId)) {
         ownedListIds.add(listId);
+        collectListSyncTopics(changedTopics, owner, this.listsById.get(listId));
       }
     }
 
@@ -785,6 +857,7 @@ export class InMemorySyncRepository implements SyncRepository {
       this.membershipsBySyncKey.delete(cleanKey);
       this.snapshotsBySyncKey.delete(cleanKey);
     }
+    this.emitChanges(changedTopics);
     return ownedListIds.size;
   }
 }

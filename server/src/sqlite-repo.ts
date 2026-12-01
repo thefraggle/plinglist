@@ -21,6 +21,7 @@ import {
   SharedListLimitError,
   advanceWatermarkIfNeeded,
   buildSnapshotPayloadBuffer,
+  collectListSyncTopics,
   getCallerAccessRole,
   getSnapshotCutoffDay,
   isEntitlementActive,
@@ -32,6 +33,7 @@ import {
   type EntitlementPlan,
   type EntitlementRecord,
   type EntitlementSource,
+  type SyncChangeNotification,
   type SyncRepository,
   type SyncRequest,
   type SyncResponse,
@@ -49,6 +51,7 @@ export class SqliteSyncRepository implements SyncRepository {
   private readonly db: DatabaseSync;
   private readonly serverClock = new HlcClock('server');
   private readonly guard?: CloudEntitlementGuard;
+  private changeListener?: (event: SyncChangeNotification) => void;
 
   constructor(sqlitePath: string, guard?: CloudEntitlementGuard) {
     this.guard = guard;
@@ -129,6 +132,18 @@ export class SqliteSyncRepository implements SyncRepository {
     this.db.exec(
       'CREATE INDEX IF NOT EXISTS idx_lists_readonly_invite ON lists(readonly_invite_token)',
     );
+  }
+
+  setChangeListener(listener: (event: SyncChangeNotification) => void): void {
+    this.changeListener = listener;
+  }
+
+  private emitChanges(topics: Set<string>, originClientId?: string): void {
+    if (topics.size === 0 || !this.changeListener) return;
+    this.changeListener({
+      topics: Array.from(topics),
+      ...(originClientId ? { originClientId } : {}),
+    });
   }
 
   private getListRowRole(
@@ -315,6 +330,8 @@ export class SqliteSyncRepository implements SyncRepository {
     let acceptedCount = 0;
     let deviceCount: number | undefined;
     let ownedChanged = false;
+    const changedTopics = new Set<string>();
+    const originClientId = request.clientId?.trim() || undefined;
 
     const selectListStmt = this.db.prepare(
       'SELECT id, owner_sync_key, invite_token, readonly_invite_token, payload_json FROM lists WHERE id = ?',
@@ -358,7 +375,10 @@ export class SqliteSyncRepository implements SyncRepository {
             'DELETE FROM workspace_memberships WHERE sync_key = ? AND list_id = ?',
           );
           for (const leaveId of request.leaveListIds) {
-            deleteMembershipStmt.run(callerKey, leaveId);
+            const info = deleteMembershipStmt.run(callerKey, leaveId);
+            if (info.changes > 0) {
+              collectListSyncTopics(changedTopics, callerKey);
+            }
           }
         }
       }
@@ -417,6 +437,10 @@ export class SqliteSyncRepository implements SyncRepository {
         if (changed && ownerKey === callerKey) {
           ownedChanged = true;
         }
+        if (changed) {
+          collectListSyncTopics(changedTopics, row?.owner_sync_key, existingList);
+          collectListSyncTopics(changedTopics, ownerKey, merged);
+        }
         maxWatermarkHlc = pickHigherHlc(maxWatermarkHlc, merged.hlc);
 
         upsertListStmt.run(
@@ -473,6 +497,21 @@ export class SqliteSyncRepository implements SyncRepository {
         if (changed && listRow?.owner_sync_key === callerKey) {
           ownedChanged = true;
         }
+        if (changed) {
+          const targetListObj = listRow
+            ? (JSON.parse(listRow.payload_json) as TaskList)
+            : null;
+          collectListSyncTopics(changedTopics, listRow?.owner_sync_key ?? callerKey, targetListObj);
+          if (existingTask && existingTask.listId !== incomingTask.listId) {
+            const existingListRow = selectListStmt.get(existingTask.listId) as
+              | StoredListRow
+              | undefined;
+            const existingListObj = existingListRow
+              ? (JSON.parse(existingListRow.payload_json) as TaskList)
+              : null;
+            collectListSyncTopics(changedTopics, existingListRow?.owner_sync_key, existingListObj);
+          }
+        }
         maxWatermarkHlc = pickHigherHlc(maxWatermarkHlc, merged.hlc);
 
         upsertTaskStmt.run(
@@ -496,6 +535,9 @@ export class SqliteSyncRepository implements SyncRepository {
 
     const pullRoleByListId = new Map<string, ListAccessRole>();
     const revokedListIds: string[] = [];
+    const selectMembershipStmt = this.db.prepare(
+      'SELECT invite_token FROM workspace_memberships WHERE sync_key = ? AND list_id = ?',
+    );
     const upsertMembershipStmt = this.db.prepare(`
       INSERT INTO workspace_memberships (sync_key, list_id, invite_token, updated_at)
       VALUES (?, ?, ?, ?)
@@ -515,6 +557,12 @@ export class SqliteSyncRepository implements SyncRepository {
         if (hasSyncKey && (role === 'editor' || role === 'viewer')) {
           const token = request.inviteTokens?.[listId];
           if (token) {
+            const existingMembership = selectMembershipStmt.get(callerKey, listId) as
+              | { invite_token: string }
+              | undefined;
+            if (!existingMembership || existingMembership.invite_token !== token) {
+              collectListSyncTopics(changedTopics, callerKey);
+            }
             upsertMembershipStmt.run(callerKey, listId, token, nowIso);
           }
         }
@@ -565,6 +613,7 @@ export class SqliteSyncRepository implements SyncRepository {
 
     const pullIds = Array.from(pullRoleByListId.keys());
     if (pullIds.length === 0) {
+      this.emitChanges(changedTopics, originClientId);
       return {
         acceptedCount,
         serverLists: [],
@@ -613,6 +662,7 @@ export class SqliteSyncRepository implements SyncRepository {
 
     serverLists.sort((a, b) => compareHlc(a.hlc, b.hlc));
     serverTasks.sort((a, b) => compareHlc(a.hlc, b.hlc));
+    this.emitChanges(changedTopics, originClientId);
 
     return {
       acceptedCount,
@@ -689,6 +739,9 @@ export class SqliteSyncRepository implements SyncRepository {
 
     const nowIso = new Date().toISOString();
     let maxHlc: HlcTimestamp | null = null;
+    const changedTopics = new Set<string>();
+    const listMap = new Map<string, TaskList>();
+    for (const l of targetLists) listMap.set(l.id, l);
     const upsertListStmt = this.db.prepare(`
       INSERT INTO lists (id, owner_sync_key, invite_token, readonly_invite_token, hlc, payload_json)
       VALUES (?, ?, ?, ?, ?, ?)
@@ -726,6 +779,7 @@ export class SqliteSyncRepository implements SyncRepository {
           restoredList.hlc,
           JSON.stringify(restoredList),
         );
+        collectListSyncTopics(changedTopics, cleanKey, restoredList);
         maxHlc = pickHigherHlc(maxHlc, hlc);
       }
 
@@ -754,6 +808,7 @@ export class SqliteSyncRepository implements SyncRepository {
           restoredTask.hlc,
           JSON.stringify(restoredTask),
         );
+        collectListSyncTopics(changedTopics, cleanKey, listMap.get(restoredTask.listId));
         maxHlc = pickHigherHlc(maxHlc, hlc);
       }
       this.db.exec('COMMIT');
@@ -762,6 +817,7 @@ export class SqliteSyncRepository implements SyncRepository {
       throw err;
     }
 
+    this.emitChanges(changedTopics);
     return {
       restoredLists: targetLists.length,
       restoredTasks: targetTasks.length,
@@ -774,12 +830,24 @@ export class SqliteSyncRepository implements SyncRepository {
     const cleanUserId = userId?.trim() || '';
     if (!cleanKey && !cleanUserId) return 0;
 
+    const changedTopics = new Set<string>();
     this.db.exec('BEGIN IMMEDIATE');
     try {
       const ownedRows = this.db
-        .prepare('SELECT id FROM lists WHERE owner_sync_key = ? OR (? != \'\' AND owner_sync_key = ?)')
-        .all(cleanKey, cleanUserId, cleanUserId) as Array<{ id: string }>;
+        .prepare('SELECT id, owner_sync_key, payload_json FROM lists WHERE owner_sync_key = ? OR (? != \'\' AND owner_sync_key = ?)')
+        .all(cleanKey, cleanUserId, cleanUserId) as Array<{
+        id: string;
+        owner_sync_key: string | null;
+        payload_json: string;
+      }>;
       const ownedIds = ownedRows.map((row) => row.id);
+      for (const row of ownedRows) {
+        collectListSyncTopics(
+          changedTopics,
+          row.owner_sync_key,
+          JSON.parse(row.payload_json) as TaskList,
+        );
+      }
       if (ownedIds.length > 0) {
         const placeholders = ownedIds.map(() => '?').join(', ');
         this.db.prepare(`DELETE FROM tasks WHERE list_id IN (${placeholders})`).run(...ownedIds);
@@ -792,6 +860,7 @@ export class SqliteSyncRepository implements SyncRepository {
         this.db.prepare('DELETE FROM workspace_snapshots WHERE owner_sync_key = ?').run(cleanKey);
       }
       this.db.exec('COMMIT');
+      this.emitChanges(changedTopics);
       return ownedIds.length;
     } catch (err) {
       this.db.exec('ROLLBACK');

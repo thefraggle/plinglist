@@ -43,6 +43,7 @@ import {
 import { t, type TranslationKey } from './i18n.ts';
 import {
   PlinglistStore,
+  RealtimeSyncBridge,
   SharedListLimitError,
   getLocalIsoDate,
   normalizeThemePreference,
@@ -221,10 +222,16 @@ const SAMPLE_WUNDERLIST_JSON = JSON.stringify(
 );
 
 function initApp(): void {
-  if (isNativeShellOrigin() && detectNativeOsInfo().osName === 'macOS') {
+  const isMacNative = isNativeShellOrigin() && detectNativeOsInfo().osName === 'macOS';
+  if (isMacNative) {
     document.documentElement.classList.add('is-mac-native');
   }
   let scheduleBackgroundSync = (): void => {};
+  let syncRealtimeSubscription = (): void => {};
+  let nativeAppActive = true;
+  let nativeInBackground = false;
+  let realtimeReady = false;
+  let lastSyncAttemptAt = 0;
   const browserLocale = navigator.language.toLowerCase().startsWith('de') ? 'de' : 'en';
   const startupParams = new URLSearchParams(window.location.search);
   const hadPersistedWorkspace = Boolean(window.localStorage.getItem('plinglist.local.v1'));
@@ -461,6 +468,7 @@ function initApp(): void {
       return;
     }
     syncInFlight = true;
+    lastSyncAttemptAt = Date.now();
     try {
       const result = await store.syncWithServer();
       if (result.synced) {
@@ -494,6 +502,7 @@ function initApp(): void {
       }
     } finally {
       syncInFlight = false;
+      syncRealtimeSubscription();
       if (syncQueued) {
         syncQueued = false;
         void runSyncNow();
@@ -501,7 +510,28 @@ function initApp(): void {
     }
   }
 
+  const realtimeBridge = new RealtimeSyncBridge({
+    onSyncSignal: () => {
+      void runSyncNow();
+    },
+  });
+
+  syncRealtimeSubscription = (): void => {
+    const active =
+      realtimeReady &&
+      navigator.onLine !== false &&
+      document.visibilityState !== 'hidden' &&
+      !nativeInBackground &&
+      (isMacNative || nativeAppActive) &&
+      store.preferences.syncEnabled;
+    realtimeBridge.update({
+      url: store.getRealtimeEventsUrl(),
+      active,
+    });
+  };
+
   scheduleBackgroundSync = (): void => {
+    syncRealtimeSubscription();
     window.clearTimeout(syncDebounceTimer);
     syncDebounceTimer = window.setTimeout(() => {
       void runSyncNow();
@@ -3041,6 +3071,7 @@ function initApp(): void {
         try {
           await store.deleteCloudAndResetLocal();
           hasSyncedOnce = false;
+          syncRealtimeSubscription();
           activeView = 'my-day';
           activeListId = store.getDefaultTasksListId();
           searchQuery = '';
@@ -3310,11 +3341,16 @@ function initApp(): void {
 
   window.addEventListener('online', () => {
     render();
+    syncRealtimeSubscription();
     void runSyncNow();
   });
-  window.addEventListener('offline', render);
+  window.addEventListener('offline', () => {
+    syncRealtimeSubscription();
+    render();
+  });
   window.addEventListener('focus', () => {
     checkDueReminders();
+    syncRealtimeSubscription();
     void runSyncNow();
   });
   window.addEventListener('storage', () => {
@@ -3323,12 +3359,40 @@ function initApp(): void {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
       checkDueReminders();
+      syncRealtimeSubscription();
+      void runSyncNow();
+    } else {
+      syncRealtimeSubscription();
+    }
+  });
+  window.addEventListener('pageshow', (event) => {
+    syncRealtimeSubscription();
+    if ((event as PageTransitionEvent).persisted) {
+      void runSyncNow();
+    }
+  });
+  window.addEventListener('pagehide', () => {
+    realtimeBridge.update({ url: store.getRealtimeEventsUrl(), active: false });
+  });
+  window.addEventListener('plinglist:native-lifecycle', (event) => {
+    const state = (event as CustomEvent<{ state?: string }>).detail?.state;
+    if (state === 'background') {
+      nativeInBackground = true;
+      syncRealtimeSubscription();
+    } else if (state === 'foreground') {
+      nativeInBackground = false;
+      checkDueReminders();
+      syncRealtimeSubscription();
       void runSyncNow();
     }
   });
   window.setInterval(() => {
     checkDueReminders();
-    if (document.visibilityState !== 'hidden') {
+    if (
+      document.visibilityState !== 'hidden' &&
+      !nativeInBackground &&
+      (!realtimeBridge.isConnected() || Date.now() - lastSyncAttemptAt >= 60_000)
+    ) {
       void runSyncNow();
     }
   }, 15_000);
@@ -3465,7 +3529,7 @@ function initApp(): void {
           App?: {
             addListener?: (
               eventName: string,
-              cb: (data: { url?: string }) => void,
+              cb: (data: { url?: string; isActive?: boolean }) => void,
             ) => void;
             getLaunchUrl?: () => Promise<{ url?: string } | null | undefined>;
             getInfo?: () => Promise<{ version?: string; build?: string } | null | undefined>;
@@ -3479,6 +3543,18 @@ function initApp(): void {
   capacitorAppPlugin?.addListener?.('appUrlOpen', (data) => {
     if (typeof data?.url === 'string') {
       void handleIncomingDeepLinkUrl(data.url);
+    }
+  });
+  capacitorAppPlugin?.addListener?.('appStateChange', (data) => {
+    const isActive = data?.isActive !== false;
+    nativeAppActive = isActive;
+    if (isActive) {
+      nativeInBackground = false;
+      checkDueReminders();
+      syncRealtimeSubscription();
+      void runSyncNow();
+    } else if (!isMacNative) {
+      syncRealtimeSubscription();
     }
   });
   capacitorAppPlugin?.addListener?.('backButton', () => {
@@ -3574,6 +3650,8 @@ function initApp(): void {
   syncTelemetryRuntime();
   checkDueReminders();
   void handleJoinParamOnStartup();
+  realtimeReady = true;
+  syncRealtimeSubscription();
 }
 
 initApp();

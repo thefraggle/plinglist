@@ -1,10 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import {
   HlcClock,
   SHARED_RECENTLY_COMPLETED_WINDOW_MS,
   compareHlc,
   computeNextDueDate,
+  deriveSyncTopic,
   extractHashtags,
   filterPlannedTasks,
   filterTasksByFolderFocus,
@@ -24,11 +26,13 @@ import {
   importWunderlistJson,
   isRecentlyCompletedTask,
   isTaskOverdue,
+  isValidSyncTopic,
   mergeListLww,
   mergeTaskLww,
   normalizeFolderFocusFilter,
   parseFolderFocusFilter,
   resolveQuickAddTargetListId,
+  sha256Hex,
   sortCompletedTasks,
   sortTasksForView,
   splitVisibleTasksForList,
@@ -586,4 +590,31 @@ test('folder focus filter supports all, only-folder, exclude-folder, auto-reset 
     }),
     'list-tasks',
   );
+});
+
+test('sha256Hex and deriveSyncTopic produce deterministic 32-char capability hashes', () => {
+  const vectors = [
+    '',
+    'abc',
+    'Plinglist ÄÖÜ 🛒',
+    'a'.repeat(120) + 'plinglist-multi-block-payload-check-0123456789',
+  ];
+  for (const input of vectors) {
+    const expected = crypto.createHash('sha256').update(input, 'utf8').digest('hex');
+    assert.equal(sha256Hex(input), expected);
+  }
+
+  const key = 'pling-111111-222222-333333-444444';
+  const wsTopic = deriveSyncTopic('ws', key);
+  const wsTrimmed = deriveSyncTopic('ws', `  ${key} \n`);
+  const invTopic = deriveSyncTopic('inv', key);
+
+  assert.equal(isValidSyncTopic(wsTopic), true);
+  assert.equal(wsTopic.length, 32);
+  assert.equal(wsTopic, wsTrimmed);
+  assert.notEqual(wsTopic, invTopic);
+  assert.equal(isValidSyncTopic(invTopic), true);
+  assert.equal(deriveSyncTopic('ws', '   '), '');
+  assert.equal(isValidSyncTopic('not-hex-!'), false);
+  assert.equal(isValidSyncTopic(wsTopic.slice(0, 31)), false);
 });

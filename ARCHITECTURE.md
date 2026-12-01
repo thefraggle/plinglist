@@ -36,7 +36,7 @@ flowchart TB
     end
 
     subgraph Server["Self-Hosted Sync Server (server/)"]
-        HTTP["Node 22 HTTP Server\n(/api/health, /api/v1/sync, /api/v1/invites, 404)"]
+        HTTP["Node 22 HTTP Server\n(/api/health, /api/v1/sync, /api/v1/events, /api/v1/invites, 404)"]
         Repo["SqliteSyncRepository\n(node:sqlite WAL Mode)"]
         HTTP --> Repo
         Repo --> HLC
@@ -48,7 +48,7 @@ flowchart TB
         Assets["Brand Overlay\n(Optional Release Assets)"]
     end
 
-    Store <-->|POST/DELETE /api/v1/sync + Invite Join| HTTP
+    Store <-->|POST/DELETE /api/v1/sync + GET /api/v1/events SSE| HTTP
     Guard -.->|Optional Pro Hook| Repo
     Assets -.->|Release Build Overlay| WebUI
 ```
@@ -66,7 +66,7 @@ Plinglist uses **Hybrid Logical Clocks** (`packages/core/src/hlc.ts`) formatted 
 - **Monotonicity:** `HlcClock.now(wallMs)` and `HlcClock.receive(remoteHlc, wallMs)` advance monotonically even when a device's system clock drifts backwards.
 - **Field-Level LWW (`mergeTaskLww`):** Each task stores `fieldHlcs` across 14 mergeable fields (`listId`, `title`, `completed`, `completedAt`, `starred`, `myDayDate`, `dueDate`, `reminderAt`, `recurrence`, `note`, `steps`, `assignee`, `position`, `deletedAt`). If Device A checks off a task offline while Device B updates its note offline, both changes survive cleanly on merge.
 - **List-Level LWW (`mergeListLww`):** Merges `title`, `folder`, `position`, `shared`, `inviteToken`, `readonlyInviteToken`, and soft-delete `deletedAt` by comparing record HLCs while retaining earliest `createdAt` and latest `updatedAt`.
-- **Delta-Push Optimization (`lastPushedHlc`):** After initial workspace sync, `PlinglistStore.syncWithServer()` pushes only lists and tasks whose HLC exceeds `lastPushedHlc`, turning idle 15-second background polls (paused while the tab is hidden) into empty-body delta pulls.
+- **Delta-Push Optimization (`lastPushedHlc`) & Real-Time SSE Wakeup (`GET /api/v1/events`):** After initial workspace sync, `PlinglistStore.syncWithServer()` pushes only lists and tasks whose HLC exceeds `lastPushedHlc`. Active foreground clients subscribe via `RealtimeSyncBridge` to `GET /api/v1/events` using 128-bit domain-separated SHA-256 topic hashes (`deriveSyncTopic`, so raw `syncKey` and `inviteToken` secrets never appear in URLs) and an in-memory `clientId` to suppress self-echoes. When a mutation commits, `RealtimeEventHub` sends a zero-payload `event: sync` poke (`< 1s` latency) that triggers an immediate delta pull, reducing the idle safety-net timer to `60 s` while connected (`15 s` fallback when disconnected) and pausing SSE streams in background/offline states (except unfocused Mac Catalyst desktop windows).
 - **7-Day Trash, Snapshots & GDPR Erasure:** Soft-deletions (`deleteTask`, `deleteList`) keep contents recoverable for 7 days (`FREE_TRASH_RETENTION_DAYS`) before `purgeExpiredTrash()` or `emptyTrash()` clears personal fields (`title`, `note`, `steps`, `dueDate`, `reminderAt`, `myDayDate`, `starred`, `assignee`). `SqliteSyncRepository` also stores daily gzipped `workspace_snapshots` (30-day retention), `workspace_devices` (2-device free cap with reinstall slot replacement), and `workspace_memberships`. Users can erase all local and server-stored workspace data anytime via `DELETE /api/v1/sync` or switch to local-only mode (`syncEnabled = false`).
 
 ---
@@ -95,6 +95,7 @@ PRAGMA busy_timeout = 5000;
 | :--- | :--- | :--- |
 | `GET /api/health` | Liveness & healthcheck | Returns `{ status: "ok", service: "plinglist-app", cloudExtensionEnabled }` |
 | `POST /api/v1/sync` | Idempotent HLC delta push & pull | Validates payload schema/bounds, enforces source/target list ownership on task moves, rate-limited (240 req/min/IP), returns `403 PRO_ENTITLEMENT_REQUIRED` when `CLOUD_ENFORCE_ENTITLEMENTS=true` without active entitlement |
+| `GET /api/v1/events` | Real-time SSE wakeup stream | Subscribes to 1..64 128-bit SHA-256 topic hashes (`ws` / `inv`) + optional `client` ID for self-echo suppression; streams zero task data (`event: sync` pokes + `25 s` `: ping` keepalive), `X-Accel-Buffering: no`, and 24 concurrent streams/IP cap |
 | `DELETE /api/v1/sync` | GDPR workspace erasure | Deletes all lists owned by `syncKey` / `userId`, their tasks, and entitlements, returning `{ ok: true, deletedLists }` |
 | `POST /api/v1/invites/:token/join` | Resolve shared list invite | Rate-limited (60 req/min/IP); returns `{ list }` or `404 INVITE_NOT_FOUND` |
 | `GET /join/:token` | Browser invite entry | `302` redirect to `${PUBLIC_BASE_URL}/?join=<token>` |
