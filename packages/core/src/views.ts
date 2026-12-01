@@ -333,10 +333,35 @@ export function splitVisibleTasksForList(
   };
 }
 
+const CORE_BCP47_BY_LOCALE: Record<string, string> = {
+  en: 'en-US',
+  de: 'de-DE',
+  pt: 'pt-BR',
+  es: 'es-419',
+  fr: 'fr-FR',
+  it: 'it-IT',
+  nl: 'nl-NL',
+  pl: 'pl-PL',
+  sv: 'sv-SE',
+  da: 'da-DK',
+  no: 'nb-NO',
+  tr: 'tr-TR',
+  uk: 'uk-UA',
+  ru: 'ru-RU',
+  ja: 'ja-JP',
+  ko: 'ko-KR',
+  'zh-CN': 'zh-CN',
+  id: 'id-ID',
+  vi: 'vi-VN',
+  hi: 'hi-IN',
+  bn: 'bn-BD',
+  mr: 'mr-IN',
+};
+
 export function formatCompletedRelativeLabel(
   completedAt: string | null,
   nowMs: number,
-  locale: 'de' | 'en',
+  locale: string = 'en',
 ): string | null {
   if (!completedAt) return null;
   const completedMs = Date.parse(completedAt);
@@ -344,21 +369,46 @@ export function formatCompletedRelativeLabel(
 
   const diffMs = Math.max(0, nowMs - completedMs);
   const diffMin = Math.floor(diffMs / 60_000);
+  const diffHours = Math.floor(diffMin / 60);
+
+  if (locale === 'de') {
+    if (diffMin < 1) return 'gerade erledigt';
+    if (diffMin < 60) return `vor ${diffMin} Min. erledigt`;
+    if (diffHours < 24) return `vor ${diffHours} Std. erledigt`;
+    const dateLabel = new Intl.DateTimeFormat('de-DE', {
+      day: 'numeric',
+      month: 'short',
+    }).format(new Date(completedMs));
+    return `erledigt am ${dateLabel}`;
+  }
+
+  if (locale === 'en') {
+    if (diffMin < 1) return 'done just now';
+    if (diffMin < 60) return `done ${diffMin}m ago`;
+    if (diffHours < 24) return `done ${diffHours}h ago`;
+    const dateLabel = new Intl.DateTimeFormat('en-US', {
+      day: 'numeric',
+      month: 'short',
+    }).format(new Date(completedMs));
+    return `done ${dateLabel}`;
+  }
+
+  const bcp47 = CORE_BCP47_BY_LOCALE[locale] ?? locale;
+  const rtf = new Intl.RelativeTimeFormat(bcp47, { numeric: 'auto', style: 'short' });
   if (diffMin < 1) {
-    return locale === 'de' ? 'gerade erledigt' : 'done just now';
+    return `✓ ${rtf.format(0, 'second')}`;
   }
   if (diffMin < 60) {
-    return locale === 'de' ? `vor ${diffMin} Min. erledigt` : `done ${diffMin}m ago`;
+    return `✓ ${rtf.format(-diffMin, 'minute')}`;
   }
-  const diffHours = Math.floor(diffMin / 60);
   if (diffHours < 24) {
-    return locale === 'de' ? `vor ${diffHours} Std. erledigt` : `done ${diffHours}h ago`;
+    return `✓ ${rtf.format(-diffHours, 'hour')}`;
   }
-  const dateLabel = new Intl.DateTimeFormat(locale === 'de' ? 'de-DE' : 'en-US', {
+  const dateLabel = new Intl.DateTimeFormat(bcp47, {
     day: 'numeric',
     month: 'short',
   }).format(new Date(completedMs));
-  return locale === 'de' ? `erledigt am ${dateLabel}` : `done ${dateLabel}`;
+  return `✓ ${dateLabel}`;
 }
 
 export type ParsedFolderFocus =

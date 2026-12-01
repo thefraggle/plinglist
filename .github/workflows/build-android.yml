@@ -212,6 +212,12 @@ jobs:
 
             const manifestPath = 'android/app/src/main/AndroidManifest.xml';
             let manifest = fs.readFileSync(manifestPath, 'utf8');
+            if (!manifest.includes('android:localeConfig')) {
+              manifest = manifest.replace(
+                /<application\b/,
+                '<application android:localeConfig="@xml/locales_config"',
+              );
+            }
             manifest = manifest.replace(
               /android:theme="@style\/AppTheme\.NoActionBarLaunch"/g,
               'android:theme="@style/AppTheme.NoActionBar"',
@@ -298,6 +304,21 @@ jobs:
 
             const resDir = 'android/app/src/main/res';
             if (fs.existsSync(resDir)) {
+              fs.mkdirSync(`${resDir}/xml`, { recursive: true });
+              const androidLocales = [
+                'en', 'de', 'pt', 'es', 'fr', 'it', 'nl', 'pl', 'sv', 'da',
+                'nb', 'tr', 'uk', 'ru', 'ja', 'ko', 'zh-CN', 'id', 'vi', 'hi', 'bn', 'mr',
+              ];
+              fs.writeFileSync(
+                `${resDir}/xml/locales_config.xml`,
+                [
+                  '<?xml version="1.0" encoding="utf-8"?>',
+                  '<locale-config xmlns:android="http://schemas.android.com/apk/res/android">',
+                  ...androidLocales.map((loc) => `    <locale android:name="${loc}" />`),
+                  '</locale-config>',
+                  '',
+                ].join('\n'),
+              );
               for (const entry of fs.readdirSync(resDir, { withFileTypes: true })) {
                 if (entry.isDirectory() && entry.name.startsWith('drawable')) {
                   const splashPng = `${resDir}/${entry.name}/splash.png`;

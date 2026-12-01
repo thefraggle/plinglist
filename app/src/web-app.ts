@@ -40,7 +40,15 @@ import {
   getShareBaseOrigin,
   isNativeShellOrigin,
 } from './config.ts';
-import { t, type TranslationKey } from './i18n.ts';
+import {
+  LOCALE_META,
+  ensureLocaleLoaded,
+  normalizeSupportedLocale,
+  resolvePreferredLocale,
+  t,
+  type SupportedLocale,
+  type TranslationKey,
+} from './i18n.ts';
 import {
   PlinglistStore,
   RealtimeSyncBridge,
@@ -221,7 +229,7 @@ const SAMPLE_WUNDERLIST_JSON = JSON.stringify(
   2,
 );
 
-function initApp(): void {
+function initApp(initialLocale: SupportedLocale): void {
   const isMacNative = isNativeShellOrigin() && detectNativeOsInfo().osName === 'macOS';
   if (isMacNative) {
     document.documentElement.classList.add('is-mac-native');
@@ -232,14 +240,13 @@ function initApp(): void {
   let nativeInBackground = false;
   let realtimeReady = false;
   let lastSyncAttemptAt = 0;
-  const browserLocale = navigator.language.toLowerCase().startsWith('de') ? 'de' : 'en';
   const startupParams = new URLSearchParams(window.location.search);
   const hadPersistedWorkspace = Boolean(window.localStorage.getItem('plinglist.local.v1'));
   const hasStartupDeepLink =
     startupParams.has('pair') || startupParams.has('join') || startupParams.has('key');
   const store = new PlinglistStore({
     storage: window.localStorage,
-    locale: browserLocale,
+    locale: initialLocale,
     onLocalMutation: () => scheduleBackgroundSync(),
   });
   if (!hadPersistedWorkspace && !hasStartupDeepLink && store.tasks.length === 0) {
@@ -813,7 +820,7 @@ function initApp(): void {
   function formatShortDate(rawDate: string): string {
     const parsed = new Date(`${rawDate}T12:00:00`);
     if (Number.isNaN(parsed.getTime())) return rawDate;
-    return new Intl.DateTimeFormat(store.locale === 'de' ? 'de-DE' : 'en-US', {
+    return new Intl.DateTimeFormat(LOCALE_META[store.locale]?.bcp47 ?? 'en-US', {
       day: 'numeric',
       month: 'short',
     }).format(parsed);
@@ -882,7 +889,7 @@ function initApp(): void {
       });
     }
 
-    const websiteUrl = store.locale === 'de' ? 'https://plinglist.de' : 'https://plinglist.com';
+    const websiteUrl = LOCALE_META[store.locale]?.websiteOriginUrl ?? 'https://plinglist.com';
     const aboutWebsiteLink = document.getElementById('aboutWebsiteLink') as HTMLAnchorElement | null;
     if (aboutWebsiteLink) aboutWebsiteLink.href = websiteUrl;
     const helpWebsiteLink = document.getElementById('helpWebsiteLink') as HTMLAnchorElement | null;
@@ -1764,7 +1771,7 @@ function initApp(): void {
     const folderFocusSubtitle = formatFolderFocusLabel();
     if (activeView === 'my-day') {
       viewTitle.textContent = t(store.locale, 'nav.myDay');
-      const dateStr = new Intl.DateTimeFormat(store.locale === 'de' ? 'de-DE' : 'en-US', {
+      const dateStr = new Intl.DateTimeFormat(LOCALE_META[store.locale]?.bcp47 ?? 'en-US', {
         weekday: 'long',
         day: 'numeric',
         month: 'long',
@@ -3092,8 +3099,11 @@ function initApp(): void {
   document.getElementById('settingsForm')?.addEventListener('submit', async (event) => {
     event.preventDefault();
     const errEl = document.getElementById('settingsErrorText') as HTMLElement;
-    const nextLocale = (document.getElementById('settingsLocaleSelect') as HTMLSelectElement)
-      .value as 'de' | 'en';
+    const nextLocale = normalizeSupportedLocale(
+      (document.getElementById('settingsLocaleSelect') as HTMLSelectElement).value,
+      store.locale,
+    );
+    await ensureLocaleLoaded(nextLocale);
     const nextTheme = normalizeThemePreference(
       (document.getElementById('settingsThemeSelect') as HTMLSelectElement | null)?.value,
     );
@@ -3654,4 +3664,19 @@ function initApp(): void {
   syncRealtimeSubscription();
 }
 
-initApp();
+async function bootstrapApp(): Promise<void> {
+  let initialLocale: SupportedLocale = resolvePreferredLocale();
+  try {
+    const raw = window.localStorage.getItem('plinglist.local.v1');
+    if (raw) {
+      const parsed = JSON.parse(raw) as { locale?: unknown };
+      initialLocale = normalizeSupportedLocale(parsed.locale, initialLocale);
+    }
+  } catch {
+    // Ignore storage read errors
+  }
+  await ensureLocaleLoaded(initialLocale);
+  initApp(initialLocale);
+}
+
+void bootstrapApp();

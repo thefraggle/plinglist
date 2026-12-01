@@ -26,7 +26,7 @@ import {
   isOfficialCloudOrigin,
   normalizeServerUrl,
 } from './config.ts';
-import type { SupportedLocale } from './i18n.ts';
+import { LOCALE_META, normalizeSupportedLocale, type SupportedLocale } from './i18n.ts';
 
 export interface StorageLike {
   getItem(key: string): string | null;
@@ -243,10 +243,11 @@ export class PlinglistStore {
         : new Date().toISOString();
     const hlc = hlcOverride ?? this.clock.now();
     const suffix = deriveWorkspaceSuffix(this.syncKey);
+    const localeMeta = LOCALE_META[this.locale] ?? LOCALE_META.en;
     this.lists = [
       {
         id: `list-tasks-${suffix}`,
-        title: this.locale === 'de' ? 'Aufgaben' : 'Tasks',
+        title: localeMeta.defaultTasksTitle,
         shared: false,
         inviteToken: null,
         createdAt: timestampIso,
@@ -256,7 +257,7 @@ export class PlinglistStore {
       },
       {
         id: `list-groceries-${suffix}`,
-        title: this.locale === 'de' ? 'Einkauf' : 'Groceries',
+        title: localeMeta.defaultGroceriesTitle,
         shared: false,
         inviteToken: null,
         createdAt: timestampIso,
@@ -374,7 +375,7 @@ export class PlinglistStore {
       this.leftListIds = Array.isArray(parsed.leftListIds)
         ? parsed.leftListIds.filter((id): id is string => typeof id === 'string')
         : [];
-      this.locale = parsed.locale === 'en' ? 'en' : 'de';
+      this.locale = normalizeSupportedLocale(parsed.locale, 'de');
       const loadedServerUrl = parsed.serverUrl
         ? normalizeServerUrl(parsed.serverUrl)
         : getDefaultServerUrl();
@@ -1412,7 +1413,7 @@ export class PlinglistStore {
   }
 
   setLocale(locale: SupportedLocale): void {
-    this.locale = locale;
+    this.locale = normalizeSupportedLocale(locale, this.locale);
     this.persist();
   }
 

@@ -1,4 +1,104 @@
-export type SupportedLocale = 'en' | 'de';
+export const SUPPORTED_LOCALES = [
+  'en',
+  'de',
+  'pt',
+  'es',
+  'fr',
+  'it',
+  'nl',
+  'pl',
+  'sv',
+  'da',
+  'no',
+  'tr',
+  'uk',
+  'ru',
+  'ja',
+  'ko',
+  'zh-CN',
+  'id',
+  'vi',
+  'hi',
+  'bn',
+  'mr',
+] as const;
+
+export type SupportedLocale = (typeof SUPPORTED_LOCALES)[number];
+
+export interface LocaleMeta {
+  label: string;
+  bcp47: string;
+  webPath: string;
+  websiteOriginUrl: string;
+  defaultTasksTitle: string;
+  defaultGroceriesTitle: string;
+}
+
+export const LOCALE_META: Record<SupportedLocale, LocaleMeta> = {
+  en: { label: 'English', bcp47: 'en-US', webPath: '/', websiteOriginUrl: 'https://plinglist.com', defaultTasksTitle: 'Tasks', defaultGroceriesTitle: 'Groceries' },
+  de: { label: 'Deutsch', bcp47: 'de-DE', webPath: '/de/', websiteOriginUrl: 'https://plinglist.de', defaultTasksTitle: 'Aufgaben', defaultGroceriesTitle: 'Einkauf' },
+  pt: { label: 'Português', bcp47: 'pt-BR', webPath: '/pt/', websiteOriginUrl: 'https://plinglist.com/pt/', defaultTasksTitle: 'Tarefas', defaultGroceriesTitle: 'Compras' },
+  es: { label: 'Español', bcp47: 'es-419', webPath: '/es/', websiteOriginUrl: 'https://plinglist.com/es/', defaultTasksTitle: 'Tareas', defaultGroceriesTitle: 'Compras' },
+  fr: { label: 'Français', bcp47: 'fr-FR', webPath: '/fr/', websiteOriginUrl: 'https://plinglist.com/fr/', defaultTasksTitle: 'Tâches', defaultGroceriesTitle: 'Courses' },
+  it: { label: 'Italiano', bcp47: 'it-IT', webPath: '/it/', websiteOriginUrl: 'https://plinglist.com/it/', defaultTasksTitle: 'Attività', defaultGroceriesTitle: 'Spesa' },
+  nl: { label: 'Nederlands', bcp47: 'nl-NL', webPath: '/nl/', websiteOriginUrl: 'https://plinglist.com/nl/', defaultTasksTitle: 'Taken', defaultGroceriesTitle: 'Boodschappen' },
+  pl: { label: 'Polski', bcp47: 'pl-PL', webPath: '/pl/', websiteOriginUrl: 'https://plinglist.com/pl/', defaultTasksTitle: 'Zadania', defaultGroceriesTitle: 'Zakupy' },
+  sv: { label: 'Svenska', bcp47: 'sv-SE', webPath: '/sv/', websiteOriginUrl: 'https://plinglist.com/sv/', defaultTasksTitle: 'Uppgifter', defaultGroceriesTitle: 'Inköp' },
+  da: { label: 'Dansk', bcp47: 'da-DK', webPath: '/da/', websiteOriginUrl: 'https://plinglist.com/da/', defaultTasksTitle: 'Opgaver', defaultGroceriesTitle: 'Indkøb' },
+  no: { label: 'Norsk', bcp47: 'nb-NO', webPath: '/no/', websiteOriginUrl: 'https://plinglist.com/no/', defaultTasksTitle: 'Oppgaver', defaultGroceriesTitle: 'Handleliste' },
+  tr: { label: 'Türkçe', bcp47: 'tr-TR', webPath: '/tr/', websiteOriginUrl: 'https://plinglist.com/tr/', defaultTasksTitle: 'Görevler', defaultGroceriesTitle: 'Alışveriş' },
+  uk: { label: 'Українська', bcp47: 'uk-UA', webPath: '/uk/', websiteOriginUrl: 'https://plinglist.com/uk/', defaultTasksTitle: 'Завдання', defaultGroceriesTitle: 'Покупки' },
+  ru: { label: 'Русский', bcp47: 'ru-RU', webPath: '/ru/', websiteOriginUrl: 'https://plinglist.com/ru/', defaultTasksTitle: 'Задачи', defaultGroceriesTitle: 'Покупки' },
+  ja: { label: '日本語', bcp47: 'ja-JP', webPath: '/ja/', websiteOriginUrl: 'https://plinglist.com/ja/', defaultTasksTitle: 'タスク', defaultGroceriesTitle: '買い物' },
+  ko: { label: '한국어', bcp47: 'ko-KR', webPath: '/ko/', websiteOriginUrl: 'https://plinglist.com/ko/', defaultTasksTitle: '할 일', defaultGroceriesTitle: '장보기' },
+  'zh-CN': { label: '简体中文', bcp47: 'zh-CN', webPath: '/zh-cn/', websiteOriginUrl: 'https://plinglist.com/zh-cn/', defaultTasksTitle: '任务', defaultGroceriesTitle: '购物' },
+  id: { label: 'Bahasa Indonesia', bcp47: 'id-ID', webPath: '/id/', websiteOriginUrl: 'https://plinglist.com/id/', defaultTasksTitle: 'Tugas', defaultGroceriesTitle: 'Belanja' },
+  vi: { label: 'Tiếng Việt', bcp47: 'vi-VN', webPath: '/vi/', websiteOriginUrl: 'https://plinglist.com/vi/', defaultTasksTitle: 'Việc cần làm', defaultGroceriesTitle: 'Mua sắm' },
+  hi: { label: 'हिन्दी', bcp47: 'hi-IN', webPath: '/hi/', websiteOriginUrl: 'https://plinglist.com/hi/', defaultTasksTitle: 'कार्य', defaultGroceriesTitle: 'खरीदारी' },
+  bn: { label: 'বাংলা', bcp47: 'bn-BD', webPath: '/bn/', websiteOriginUrl: 'https://plinglist.com/bn/', defaultTasksTitle: 'কাজ', defaultGroceriesTitle: 'কেনাকাটা' },
+  mr: { label: 'मराठी', bcp47: 'mr-IN', webPath: '/mr/', websiteOriginUrl: 'https://plinglist.com/mr/', defaultTasksTitle: 'कामे', defaultGroceriesTitle: 'खरेदी' },
+};
+
+const SUPPORTED_LOCALE_SET = new Set<string>(SUPPORTED_LOCALES);
+
+export function isSupportedLocale(value: unknown): value is SupportedLocale {
+  return typeof value === 'string' && SUPPORTED_LOCALE_SET.has(value);
+}
+
+export function normalizeSupportedLocale(
+  input: unknown,
+  fallback: SupportedLocale = 'en',
+): SupportedLocale {
+  if (typeof input !== 'string') return fallback;
+  const trimmed = input.trim();
+  if (!trimmed) return fallback;
+  if (isSupportedLocale(trimmed)) return trimmed;
+  const lower = trimmed.toLowerCase();
+  if (lower.startsWith('zh')) return 'zh-CN';
+  const prefix = lower.split(/[-_]/)[0];
+  if (prefix === 'nb' || prefix === 'nn' || prefix === 'no') return 'no';
+  if (prefix === 'in') return 'id';
+  if (isSupportedLocale(prefix)) return prefix;
+  return fallback;
+}
+
+export function resolvePreferredLocale(candidates?: readonly string[]): SupportedLocale {
+  const list =
+    candidates && candidates.length > 0
+      ? candidates
+      : typeof globalThis.navigator !== 'undefined'
+        ? globalThis.navigator.languages?.length
+          ? globalThis.navigator.languages
+          : [globalThis.navigator.language]
+        : ['en'];
+  for (const raw of list) {
+    const normalized = normalizeSupportedLocale(raw, '' as SupportedLocale);
+    if (normalized && isSupportedLocale(normalized)) {
+      return normalized;
+    }
+  }
+  return 'en';
+}
 
 export const TRANSLATIONS = {
   en: {
@@ -209,7 +309,7 @@ export const TRANSLATIONS = {
     'settings.aboutAppsLabel': 'Apps:',
     'settings.aboutMacSoon': 'macOS (coming soon)',
     'settings.aboutAndroidSoon': 'Android (Beta)',
-    'settings.aboutFooter': 'Plinglist v0.1.42',
+    'settings.aboutFooter': 'Plinglist v0.1.43',
     'settings.save': 'Save',
     'confirm.deleteTitle': 'Confirm deletion',
     'confirm.deleteTaskPrompt': 'Do you really want to delete this task?',
@@ -471,7 +571,7 @@ export const TRANSLATIONS = {
     'settings.aboutAppsLabel': 'Apps:',
     'settings.aboutMacSoon': 'macOS (bald)',
     'settings.aboutAndroidSoon': 'Android (Beta)',
-    'settings.aboutFooter': 'Plinglist v0.1.42',
+    'settings.aboutFooter': 'Plinglist v0.1.43',
     'settings.save': 'Speichern',
     'confirm.deleteTitle': 'Löschen bestätigen',
     'confirm.deleteTaskPrompt': 'Möchtest du diese Aufgabe wirklich löschen?',
@@ -527,7 +627,53 @@ export const TRANSLATIONS = {
 } as const;
 
 export type TranslationKey = keyof typeof TRANSLATIONS.en;
+export type TranslationDictionary = Record<TranslationKey, string>;
+
+const loadedDictionaries: Partial<Record<SupportedLocale, TranslationDictionary>> = {
+  en: TRANSLATIONS.en,
+  de: TRANSLATIONS.de,
+};
+
+const LOCALE_LOADERS: Partial<Record<SupportedLocale, () => Promise<{ default: TranslationDictionary }>>> = {
+  pt: () => import('./locales/pt.ts'),
+  es: () => import('./locales/es.ts'),
+  fr: () => import('./locales/fr.ts'),
+  it: () => import('./locales/it.ts'),
+  nl: () => import('./locales/nl.ts'),
+  pl: () => import('./locales/pl.ts'),
+  sv: () => import('./locales/sv.ts'),
+  da: () => import('./locales/da.ts'),
+  no: () => import('./locales/no.ts'),
+  tr: () => import('./locales/tr.ts'),
+  uk: () => import('./locales/uk.ts'),
+  ru: () => import('./locales/ru.ts'),
+  ja: () => import('./locales/ja.ts'),
+  ko: () => import('./locales/ko.ts'),
+  'zh-CN': () => import('./locales/zh-CN.ts'),
+  id: () => import('./locales/id.ts'),
+  vi: () => import('./locales/vi.ts'),
+  hi: () => import('./locales/hi.ts'),
+  bn: () => import('./locales/bn.ts'),
+  mr: () => import('./locales/mr.ts'),
+};
+
+export async function ensureLocaleLoaded(locale: SupportedLocale): Promise<TranslationDictionary> {
+  const existing = loadedDictionaries[locale];
+  if (existing) return existing;
+  const loader = LOCALE_LOADERS[locale];
+  if (!loader) return TRANSLATIONS.en;
+  try {
+    const mod = await loader();
+    if (mod?.default) {
+      loadedDictionaries[locale] = mod.default;
+      return mod.default;
+    }
+  } catch {
+    // Fallback to English if a lazy locale chunk fails to load offline before first cache
+  }
+  return TRANSLATIONS.en;
+}
 
 export function t(locale: SupportedLocale, key: TranslationKey): string {
-  return TRANSLATIONS[locale][key];
+  return loadedDictionaries[locale]?.[key] ?? TRANSLATIONS.en[key];
 }

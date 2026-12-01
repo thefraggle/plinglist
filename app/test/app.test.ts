@@ -16,7 +16,13 @@ import {
   isOfficialCloudOrigin,
   normalizeServerUrl,
 } from '../src/config.ts';
-import { TRANSLATIONS, t } from '../src/i18n.ts';
+import {
+  SUPPORTED_LOCALES,
+  TRANSLATIONS,
+  ensureLocaleLoaded,
+  resolvePreferredLocale,
+  t,
+} from '../src/i18n.ts';
 import { CHIME_MASTER_GAIN, resolveCompletionSoundSource } from '../src/audio.ts';
 import {
   PlinglistStore,
@@ -1768,4 +1774,45 @@ test('PlinglistStore derives hashed realtime topics and RealtimeSyncBridge handl
   );
   assert.match(androidWorkflow, /plinglist:native-lifecycle/);
   assert.match(androidWorkflow, /public void onStop\(\)/);
+});
+
+test('all 22 locales have 100% key and placeholder parity, browser detection, and built dist chunks', async () => {
+  assert.equal(SUPPORTED_LOCALES.length, 22);
+  const enKeys = Object.keys(TRANSLATIONS.en).sort();
+  const pkg = JSON.parse(fs.readFileSync(path.resolve('package.json'), 'utf8')) as {
+    version: string;
+  };
+
+  for (const locale of SUPPORTED_LOCALES) {
+    const dict = await ensureLocaleLoaded(locale);
+    assert.deepEqual(Object.keys(dict).sort(), enKeys, `Key parity failed for ${locale}`);
+    assert.match(dict['search.createFromQuery'], /\{query\}/, `${locale} missing {query}`);
+    assert.match(dict['focus.onlyPrefix'], /\{folder\}/, `${locale} missing {folder} in onlyPrefix`);
+    assert.match(
+      dict['focus.excludePrefix'],
+      /\{folder\}/,
+      `${locale} missing {folder} in excludePrefix`,
+    );
+    assert.equal(dict['toast.plingDone'], 'Pling. Done.', `${locale} toast.plingDone mismatch`);
+    assert.ok(
+      dict['settings.aboutFooter'].includes(`v${pkg.version}`),
+      `${locale} settings.aboutFooter missing v${pkg.version}`,
+    );
+  }
+
+  assert.equal(resolvePreferredLocale(['pt-BR']), 'pt');
+  assert.equal(resolvePreferredLocale(['es-MX']), 'es');
+  assert.equal(resolvePreferredLocale(['zh-SG']), 'zh-CN');
+  assert.equal(resolvePreferredLocale(['nb-NO']), 'no');
+  assert.equal(resolvePreferredLocale(['xx-YY']), 'en');
+
+  const distI18n = fs.readFileSync(path.resolve('app/dist/app/src/i18n.js'), 'utf8');
+  assert.match(distI18n, /import\(['"]\.\/locales\/pt\.js['"]\)/);
+  for (const locale of SUPPORTED_LOCALES) {
+    if (locale === 'en' || locale === 'de') continue;
+    assert.ok(
+      fs.existsSync(path.resolve(`app/dist/app/src/locales/${locale}.js`)),
+      `Missing built locale chunk: app/dist/app/src/locales/${locale}.js`,
+    );
+  }
 });

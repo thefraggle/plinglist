@@ -32,7 +32,7 @@ function compileTsDirectory(srcRelDir, outRelDir) {
     const stripped = stripTypeScriptTypes(tsSource, {
       mode: 'transform',
       sourceUrl: entry.name,
-    }).replace(/(from\s+['"][^'"]+)\.ts(['"])/g, '$1.js$2');
+    }).replace(/((?:from|import\s*\()\s*['"][^'"]+)\.ts(['"])/g, '$1.js$2');
 
     const jsName = entry.name.replace(/\.ts$/, '.js');
     fs.writeFileSync(path.join(outAbs, jsName), stripped, 'utf8');

@@ -299,14 +299,15 @@ function parseCsvRows(raw: string, delimiter: ',' | ';'): string[][] {
 
 function slugifyId(input: string): string {
   const slug = input
+    .normalize('NFKC')
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/[^\p{L}\p{N}]+/gu, '-')
     .replace(/^-+|-+$/g, '');
   return slug || 'default';
 }
 
 /**
- * Parses English or German Microsoft To Do / Outlook CSV exports (comma or semicolon delimited).
+ * Parses English, German, and localized Microsoft To Do / Outlook CSV exports (comma or semicolon delimited).
  */
 export function importMicrosoftToDoCsv(rawCsv: string, nowHlc: HlcTimestamp): ImportResult {
   const cleaned = rawCsv.replace(/^\uFEFF/, '').trim();
@@ -324,16 +325,173 @@ export function importMicrosoftToDoCsv(rawCsv: string, nowHlc: HlcTimestamp): Im
   const findCol = (candidates: readonly string[]): number =>
     headers.findIndex((h) => candidates.includes(h));
 
-  const titleIdx = findCol(['title', 'subject', 'betreff', 'aufgabe', 'task']);
+  const titleIdx = findCol([
+    'title',
+    'subject',
+    'betreff',
+    'aufgabe',
+    'task',
+    'assunto',
+    'título',
+    'tarefa',
+    'asunto',
+    'tarea',
+    'objet',
+    'tâche',
+    'oggetto',
+    'titolo',
+    'attività',
+    'onderwerp',
+    'taak',
+    'temat',
+    'tytuł',
+    'zadanie',
+    'ämne',
+    'emne',
+    'konu',
+    'тема',
+    'назва',
+    'задача',
+    '件名',
+    '제목',
+    '主题',
+    '标题',
+    'subjek',
+    'tiêu đề',
+    'विषय',
+  ]);
   if (titleIdx < 0) {
     throw new Error('CSV export is missing a title/subject column');
   }
 
-  const listIdx = findCol(['list', 'list name', 'folder', 'categories', 'liste', 'kategorie']);
-  const completedIdx = findCol(['status', 'completed', 'iscompleted', 'erledigt']);
-  const starredIdx = findCol(['importance', 'priority', 'starred', 'priorität', 'wichtigkeit']);
-  const dueDateIdx = findCol(['due date', 'duedate', 'duedatetime', 'fälligkeitsdatum', 'fällig am']);
-  const noteIdx = findCol(['notes', 'body', 'description', 'notizen', 'beschreibung']);
+  const listIdx = findCol([
+    'list',
+    'list name',
+    'folder',
+    'categories',
+    'liste',
+    'kategorie',
+    'lista',
+    'categorias',
+    'categorías',
+    'catégories',
+    'elenco',
+    'categorie',
+    'lijst',
+    'categorieën',
+    'kategorie',
+    'lista',
+    'kategori',
+    'список',
+    'категории',
+    'категорії',
+    'リスト',
+    '목록',
+    '列表',
+    'daftar',
+    'danh sách',
+    'सूची',
+  ]);
+  const completedIdx = findCol([
+    'status',
+    'completed',
+    'iscompleted',
+    'erledigt',
+    'concluída',
+    'concluído',
+    'estado',
+    'completado',
+    'état',
+    'terminé',
+    'stato',
+    'voltooid',
+    'stan',
+    'ukończone',
+    'durum',
+    'статус',
+    'стан',
+    '状態',
+    '상태',
+    '状态',
+    'trạng thái',
+    'स्थिति',
+  ]);
+  const starredIdx = findCol([
+    'importance',
+    'priority',
+    'starred',
+    'priorität',
+    'wichtigkeit',
+    'importância',
+    'prioridade',
+    'importancia',
+    'prioridad',
+    'priorité',
+    'priorità',
+    'prioriteit',
+    'ważność',
+    'priorytet',
+    'öncelik',
+    'важность',
+    'важливість',
+    '重要度',
+    '중요도',
+    '重要性',
+    'prioritas',
+    'ưu tiên',
+    'प्राथमिकता',
+  ]);
+  const dueDateIdx = findCol([
+    'due date',
+    'duedate',
+    'duedatetime',
+    'fälligkeitsdatum',
+    'fällig am',
+    'data de conclusão',
+    'data de vencimento',
+    'fecha de vencimiento',
+    'échéance',
+    "date d'échéance",
+    'scadenza',
+    'data di scadenza',
+    'einddatum',
+    'vervaldatum',
+    'termin',
+    'förfallodatum',
+    'forfaldsdato',
+    'forfallsdato',
+    'son tarih',
+    'срок',
+    'термін',
+    '期限',
+    '기한',
+    '截止日期',
+    'tenggat',
+    'ngày hết hạn',
+    'नियत तारीख',
+  ]);
+  const noteIdx = findCol([
+    'notes',
+    'body',
+    'description',
+    'notizen',
+    'beschreibung',
+    'notas',
+    'observações',
+    'remarques',
+    'note',
+    'notities',
+    'notatki',
+    'notlar',
+    'заметки',
+    'нотатки',
+    'メモ',
+    '메모',
+    '备注',
+    'catatan',
+    'ghi chú',
+    'नोट्स',
+  ]);
 
   const nowIso = new Date().toISOString();
   const listsByTitle = new Map<string, TaskList>();
@@ -361,12 +519,68 @@ export function importMicrosoftToDoCsv(rawCsv: string, nowHlc: HlcTimestamp): Im
     }
 
     const completedVal = (completedIdx >= 0 ? row[completedIdx] : '')?.trim().toLowerCase() ?? '';
-    const completed = ['completed', 'erledigt', 'abgeschlossen', 'true', '1', 'yes', 'ja'].includes(
-      completedVal,
-    );
+    const completed = [
+      'completed',
+      'done',
+      'erledigt',
+      'abgeschlossen',
+      'concluída',
+      'concluído',
+      'completada',
+      'completado',
+      'terminé',
+      'terminée',
+      'completata',
+      'voltooid',
+      'ukończone',
+      'slutförd',
+      'fuldført',
+      'fullført',
+      'tamamlandı',
+      'виконано',
+      'выполнено',
+      '完了',
+      '완료',
+      '已完成',
+      'selesai',
+      'hoàn thành',
+      'पूर्ण',
+      'true',
+      '1',
+      'yes',
+      'ja',
+      'sim',
+      'sí',
+      'oui',
+      'sì',
+    ].includes(completedVal);
 
     const starredVal = (starredIdx >= 0 ? row[starredIdx] : '')?.trim().toLowerCase() ?? '';
-    const starred = ['high', 'hoch', 'important', 'wichtig', 'true', '1'].includes(starredVal);
+    const starred = [
+      'high',
+      'hoch',
+      'important',
+      'wichtig',
+      'alta',
+      'alto',
+      'importante',
+      'haute',
+      'hoog',
+      'wysoki',
+      'hög',
+      'høj',
+      'høy',
+      'yüksek',
+      'високий',
+      'высокий',
+      '高',
+      '높음',
+      'tinggi',
+      'cao',
+      'उच्च',
+      'true',
+      '1',
+    ].includes(starredVal);
 
     const dueDate = dueDateIdx >= 0 ? normalizeCsvDate(row[dueDateIdx]) : null;
     const note = noteIdx >= 0 ? (row[noteIdx] ?? '').trim() : '';

@@ -618,3 +618,44 @@ test('sha256Hex and deriveSyncTopic produce deterministic 32-char capability has
   assert.equal(isValidSyncTopic('not-hex-!'), false);
   assert.equal(isValidSyncTopic(wsTopic.slice(0, 31)), false);
 });
+
+test('formatCompletedRelativeLabel supports additional locales via Intl and CSV importer handles PT/ES and Unicode lists', () => {
+  const nowMs = Date.parse('2026-12-01T12:00:00.000Z');
+  const fiveMinAgo = '2026-12-01T11:55:00.000Z';
+  const ptLabel = formatCompletedRelativeLabel(fiveMinAgo, nowMs, 'pt');
+  const esLabel = formatCompletedRelativeLabel(fiveMinAgo, nowMs, 'es');
+  const jaLabel = formatCompletedRelativeLabel(fiveMinAgo, nowMs, 'ja');
+  assert.ok(ptLabel && ptLabel.startsWith('✓ ') && ptLabel.includes('5'));
+  assert.ok(esLabel && esLabel.startsWith('✓ ') && esLabel.includes('5'));
+  assert.ok(jaLabel && jaLabel.startsWith('✓ ') && jaLabel.includes('5'));
+
+  const hlc = formatHlc(5000, 0, 'imp');
+  const ptCsv = [
+    'Assunto;Categorias;Data de conclusão;Prioridade;Status;Notas',
+    'Comprar leite;Mercado;2026-12-05;Alta;Concluída;Sem lactose',
+  ].join('\n');
+  const ptRes = importMicrosoftToDoCsv(ptCsv, hlc);
+  assert.equal(ptRes.lists[0].title, 'Mercado');
+  assert.equal(ptRes.tasks[0].title, 'Comprar leite');
+  assert.equal(ptRes.tasks[0].dueDate, '2026-12-05');
+  assert.equal(ptRes.tasks[0].starred, true);
+  assert.equal(ptRes.tasks[0].completed, true);
+  assert.equal(ptRes.tasks[0].note, 'Sem lactose');
+
+  const esCsv = [
+    'Asunto,Categorías,Fecha de vencimiento,Prioridad,Estado,Notas',
+    'Llamar al dentista,Salud,2026-12-06,Alta,Completada,Confirmar hora',
+  ].join('\n');
+  const esRes = importMicrosoftToDoCsv(esCsv, hlc);
+  assert.equal(esRes.lists[0].title, 'Salud');
+  assert.equal(esRes.tasks[0].completed, true);
+
+  const unicodeCsv = [
+    '件名,リスト',
+    '牛乳を買う,買い物',
+    '会議の準備,仕事',
+  ].join('\n');
+  const uniRes = importMicrosoftToDoCsv(unicodeCsv, hlc);
+  assert.equal(uniRes.lists.length, 2);
+  assert.notEqual(uniRes.lists[0].id, uniRes.lists[1].id);
+});

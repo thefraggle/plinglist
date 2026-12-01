@@ -206,8 +206,12 @@ jobs:
           const fs = require('node:fs');
           const path = require('node:path');
           const stringsContent = '"CFBundleDisplayName" = "Plinglist";\n"CFBundleName" = "Plinglist";\n';
-          for (const lproj of ['Base.lproj', 'en.lproj', 'de.lproj']) {
-            const dir = path.join('ios/App/App', lproj);
+          const regions = [
+            'Base', 'en', 'de', 'pt-BR', 'es', 'fr', 'it', 'nl', 'pl', 'sv', 'da',
+            'nb', 'tr', 'uk', 'ru', 'ja', 'ko', 'zh-Hans', 'id', 'vi', 'hi', 'bn', 'mr',
+          ];
+          for (const region of regions) {
+            const dir = path.join('ios/App/App', `${region}.lproj`);
             fs.mkdirSync(dir, { recursive: true });
             fs.writeFileSync(path.join(dir, 'InfoPlist.strings'), stringsContent);
           }
@@ -218,9 +222,10 @@ jobs:
             if (!pbx.includes('InfoPlist.strings')) {
               const buildFileId = 'A1B2C3D4E5F6000100000001';
               const variantGroupId = 'A1B2C3D4E5F6000100000002';
-              const baseRefId = 'A1B2C3D4E5F6000100000003';
-              const enRefId = 'A1B2C3D4E5F6000100000004';
-              const deRefId = 'A1B2C3D4E5F6000100000005';
+              const regionEntries = regions.map((region, idx) => ({
+                region,
+                refId: `A1B2C3D4E5F60001000000${String(idx + 3).padStart(2, '0')}`,
+              }));
 
               pbx = pbx.replace(
                 '/* End PBXBuildFile section */',
@@ -229,9 +234,10 @@ jobs:
               pbx = pbx.replace(
                 '/* End PBXFileReference section */',
                 [
-                  `\t\t${baseRefId} /* Base */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = Base; path = Base.lproj/InfoPlist.strings; sourceTree = "<group>"; };`,
-                  `\t\t${enRefId} /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };`,
-                  `\t\t${deRefId} /* de */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = de; path = de.lproj/InfoPlist.strings; sourceTree = "<group>"; };`,
+                  ...regionEntries.map(
+                    ({ region, refId }) =>
+                      `\t\t${refId} /* ${region} */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "${region}"; path = "${region}.lproj/InfoPlist.strings"; sourceTree = "<group>"; };`,
+                  ),
                   '/* End PBXFileReference section */',
                 ].join('\n'),
               );
@@ -241,9 +247,7 @@ jobs:
                   `\t\t${variantGroupId} /* InfoPlist.strings */ = {`,
                   '\t\t\tisa = PBXVariantGroup;',
                   '\t\t\tchildren = (',
-                  `\t\t\t\t${baseRefId} /* Base */,`,
-                  `\t\t\t\t${enRefId} /* en */,`,
-                  `\t\t\t\t${deRefId} /* de */,`,
+                  ...regionEntries.map(({ region, refId }) => `\t\t\t\t${refId} /* ${region} */,`),
                   '\t\t\t);',
                   '\t\t\tname = InfoPlist.strings;',
                   '\t\t\tsourceTree = "<group>";',
@@ -261,7 +265,8 @@ jobs:
               );
               pbx = pbx.replace(
                 /knownRegions = \(\s*([^)]*?)\);/,
-                (match, inner) => (inner.includes('de,') || inner.includes('de\n') ? match : `knownRegions = (\n\t\t\t\t${inner.trim()}\n\t\t\t\tde,\n\t\t\t);`),
+                () =>
+                  `knownRegions = (\n${regions.map((r) => `\t\t\t\t"${r}",`).join('\n')}\n\t\t\t);`,
               );
               fs.writeFileSync(pbxPath, pbx);
             }

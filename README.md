@@ -7,7 +7,7 @@
 [![Docker](https://img.shields.io/badge/Docker-Ready-2496ED.svg?logo=docker&logoColor=white)](docker-compose.yml)
 [![i18n](https://img.shields.io/badge/i18n-English%20%7C%20Deutsch-0d6b58.svg)](app/src/i18n.ts)
 
-Plinglist is a fast, local-first, bilingual (EN/DE) successor to **Wunderlist** and **Microsoft To Do** (ahead of the June 30, 2027 Microsoft To Do shutdown).
+Plinglist is a fast, local-first, 22-language successor to **Wunderlist** and **Microsoft To Do** (ahead of the June 30, 2027 Microsoft To Do shutdown).
 
 - **Local-First & Real-Time Sync:** Instant startup (`< 200 ms`), synchronous local writes (`localStorage`), deterministic field-level Last-Write-Wins (HLC) delta sync (`lastPushedHlc`), `< 1s` SSE live wakeup (`GET /api/v1/events` with SHA-256 capability topic hashing and self-echo suppression), and Network-First `Service Worker` offline support (`sw.js`).
 - **8 Smart & Custom Views (Strict YAGNI):** *My Day / Mein Tag* (midnight reset + smart suggestions), *Starred / Wichtig*, *Planned / Geplant* (with Overdue/Today/Tomorrow/Week/Later filters & recurrences), *All / Alle*, *Tasks / Aufgaben*, *Assigned to me / Mir zugewiesen*, *Custom & Shared Lists* (`?join=`, grouped in folders with per-device Work/Personal folder focus in smart views, 15-minute in-place recently-completed visibility on shared lists, newest-first completed sorting with relative timestamps, sortable & duplicable), and *7-Day Trash / Papierkorb*, plus `#hashtags`, debounced live search (`?q=`), and URL state (`?view=`).
@@ -91,7 +91,7 @@ docker compose up -d --build
 ## Documentation & Governance
 
 - [ARCHITECTURE.md](ARCHITECTURE.md) — System diagram, HLC conflict resolution, SQLite WAL schema, and API contract
-- [CHANGELOG.md](CHANGELOG.md) — Release history (`v0.1.0` – `v0.1.42`)
+- [CHANGELOG.md](CHANGELOG.md) — Release history (`v0.1.0` – `v0.1.43`)
 - [CONTRIBUTING.md](CONTRIBUTING.md) — Coding, TDD, and i18n guidelines
 - [SECURITY.md](SECURITY.md) — Vulnerability disclosure policy
 - [TRADEMARK.md](TRADEMARK.md) — Mandatory rebranding policy for forks and public deployments
