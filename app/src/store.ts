@@ -119,6 +119,14 @@ export interface AddTaskInput {
 
 const STORAGE_KEY = 'plinglist.local.v1';
 
+const DEFAULT_TASKS_TITLES = new Set(Object.values(LOCALE_META).map((m) => m.defaultTasksTitle));
+const DEFAULT_GROCERIES_TITLES = new Set(
+  Object.values(LOCALE_META).map((m) => m.defaultGroceriesTitle),
+);
+const STARTER_PLING_TITLES = new Set(Object.values(LOCALE_META).map((m) => m.starterPlingTitle));
+const STARTER_INFO_TITLES = new Set(Object.values(LOCALE_META).map((m) => m.starterInfoTitle));
+const STARTER_INFO_NOTES = new Set(Object.values(LOCALE_META).map((m) => m.websiteOriginUrl));
+
 function createId(prefix: string): string {
   if (typeof globalThis.crypto?.randomUUID === 'function') {
     return `${prefix}-${globalThis.crypto.randomUUID().slice(0, 8)}`;
@@ -353,6 +361,75 @@ export class PlinglistStore {
     return changed;
   }
 
+  /**
+   * Translates untouched default lists and starter tasks when the app locale changes
+   * (or heals stale persisted defaults on load), while preserving user-customized titles.
+   */
+  private localizeDefaultWorkspaceContent(): boolean {
+    const targetMeta = LOCALE_META[this.locale] ?? LOCALE_META.en;
+    const nowIso = new Date().toISOString();
+    let changed = false;
+
+    for (const list of this.lists) {
+      if (list.deletedAt !== null) continue;
+      if (list.id === 'list-tasks' || list.id.startsWith('list-tasks-')) {
+        if (DEFAULT_TASKS_TITLES.has(list.title) && list.title !== targetMeta.defaultTasksTitle) {
+          list.title = targetMeta.defaultTasksTitle;
+          list.updatedAt = nowIso;
+          list.hlc = this.clock.now();
+          changed = true;
+        }
+      } else if (
+        !list.shared &&
+        (list.id === 'list-groceries' || list.id.startsWith('list-groceries-')) &&
+        DEFAULT_GROCERIES_TITLES.has(list.title) &&
+        list.title !== targetMeta.defaultGroceriesTitle
+      ) {
+        list.title = targetMeta.defaultGroceriesTitle;
+        list.updatedAt = nowIso;
+        list.hlc = this.clock.now();
+        changed = true;
+      }
+    }
+
+    for (const task of this.tasks) {
+      if (task.deletedAt !== null) continue;
+      if (STARTER_PLING_TITLES.has(task.title) && task.title !== targetMeta.starterPlingTitle) {
+        const hlc = this.clock.now();
+        task.title = targetMeta.starterPlingTitle;
+        task.updatedAt = nowIso;
+        task.hlc = hlc;
+        task.fieldHlcs = { ...task.fieldHlcs, title: hlc };
+        changed = true;
+      } else if (STARTER_INFO_TITLES.has(task.title)) {
+        const titleNeedsUpdate = task.title !== targetMeta.starterInfoTitle;
+        const noteNeedsUpdate =
+          (task.note === '' || STARTER_INFO_NOTES.has(task.note)) &&
+          task.note !== targetMeta.websiteOriginUrl;
+        if (titleNeedsUpdate || noteNeedsUpdate) {
+          const nextFieldHlcs = { ...task.fieldHlcs };
+          if (titleNeedsUpdate) {
+            const titleHlc = this.clock.now();
+            task.title = targetMeta.starterInfoTitle;
+            task.hlc = titleHlc;
+            nextFieldHlcs.title = titleHlc;
+          }
+          if (noteNeedsUpdate) {
+            const noteHlc = this.clock.now();
+            task.note = targetMeta.websiteOriginUrl;
+            task.hlc = noteHlc;
+            nextFieldHlcs.note = noteHlc;
+          }
+          task.updatedAt = nowIso;
+          task.fieldHlcs = nextFieldHlcs;
+          changed = true;
+        }
+      }
+    }
+
+    return changed;
+  }
+
   private load(): boolean {
     if (!this.storage) return false;
     try {
@@ -405,8 +482,15 @@ export class PlinglistStore {
         this.clock.receive(task.hlc);
       }
       const consolidated = this.consolidateWorkspaceLists();
+      const localizedDefaults = this.localizeDefaultWorkspaceContent();
       const purgedCount = this.purgeExpiredTrash();
-      if (consolidated || migratedLegacyApiUrl || migratedLegacySyncKeyUrl || purgedCount > 0) {
+      if (
+        consolidated ||
+        localizedDefaults ||
+        migratedLegacyApiUrl ||
+        migratedLegacySyncKeyUrl ||
+        purgedCount > 0
+      ) {
         this.persist(true);
       }
       return this.lists.length > 0;
@@ -1414,6 +1498,7 @@ export class PlinglistStore {
 
   setLocale(locale: SupportedLocale): void {
     this.locale = normalizeSupportedLocale(locale, this.locale);
+    this.localizeDefaultWorkspaceContent();
     this.persist();
   }
 

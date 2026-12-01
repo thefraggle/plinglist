@@ -199,35 +199,38 @@ function playPlingChime(): void {
   playSynthChime(ctx);
 }
 
-const SAMPLE_WUNDERLIST_JSON = JSON.stringify(
-  {
-    data: {
-      lists: [{ id: 501, title: 'Wochenende / Weekend' }],
-      tasks: [
-        {
-          id: 9001,
-          list_id: 501,
-          title: 'Kaffeebohnen rösten lassen',
-          starred: true,
-          due_date: getLocalIsoDate(),
-          recurrence_type: 'week',
-        },
-        {
-          id: 9002,
-          list_id: 501,
-          title: 'MS To Do Export sichern',
-          starred: false,
-        },
-      ],
-      subtasks: [
-        { id: 1, task_id: 9001, title: 'Espresso-Mahlgrad prüfen', completed: false },
-      ],
-      notes: [{ task_id: 9001, content: 'Importiert per 1-Klick-Migration' }],
+function buildSampleWunderlistJson(locale: SupportedLocale): string {
+  const meta = LOCALE_META[locale] ?? LOCALE_META.en;
+  return JSON.stringify(
+    {
+      data: {
+        lists: [{ id: 501, title: meta.defaultGroceriesTitle }],
+        tasks: [
+          {
+            id: 9001,
+            list_id: 501,
+            title: t(locale, 'starter.plingTitle'),
+            starred: true,
+            due_date: getLocalIsoDate(),
+            recurrence_type: 'week',
+          },
+          {
+            id: 9002,
+            list_id: 501,
+            title: t(locale, 'starter.infoTitle'),
+            starred: false,
+          },
+        ],
+        subtasks: [
+          { id: 1, task_id: 9001, title: t(locale, 'task.steps'), completed: false },
+        ],
+        notes: [{ task_id: 9001, content: t(locale, 'starter.infoNote') }],
+      },
     },
-  },
-  null,
-  2,
-);
+    null,
+    2,
+  );
+}
 
 function initApp(initialLocale: SupportedLocale): void {
   const isMacNative = isNativeShellOrigin() && detectNativeOsInfo().osName === 'macOS';
@@ -2802,7 +2805,7 @@ function initApp(initialLocale: SupportedLocale): void {
 
   document.getElementById('loadSampleImportBtn')?.addEventListener('click', () => {
     (document.getElementById('importJsonInput') as HTMLTextAreaElement).value =
-      SAMPLE_WUNDERLIST_JSON;
+      buildSampleWunderlistJson(store.locale);
   });
 
   document.getElementById('importForm')?.addEventListener('submit', (event) => {

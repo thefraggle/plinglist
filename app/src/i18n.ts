@@ -32,31 +32,33 @@ export interface LocaleMeta {
   websiteOriginUrl: string;
   defaultTasksTitle: string;
   defaultGroceriesTitle: string;
+  starterPlingTitle: string;
+  starterInfoTitle: string;
 }
 
 export const LOCALE_META: Record<SupportedLocale, LocaleMeta> = {
-  en: { label: 'English', bcp47: 'en-US', webPath: '/', websiteOriginUrl: 'https://plinglist.com', defaultTasksTitle: 'Tasks', defaultGroceriesTitle: 'Groceries' },
-  de: { label: 'Deutsch', bcp47: 'de-DE', webPath: '/de/', websiteOriginUrl: 'https://plinglist.de', defaultTasksTitle: 'Aufgaben', defaultGroceriesTitle: 'Einkauf' },
-  pt: { label: 'Português', bcp47: 'pt-BR', webPath: '/pt/', websiteOriginUrl: 'https://plinglist.com/pt/', defaultTasksTitle: 'Tarefas', defaultGroceriesTitle: 'Compras' },
-  es: { label: 'Español', bcp47: 'es-419', webPath: '/es/', websiteOriginUrl: 'https://plinglist.com/es/', defaultTasksTitle: 'Tareas', defaultGroceriesTitle: 'Compras' },
-  fr: { label: 'Français', bcp47: 'fr-FR', webPath: '/fr/', websiteOriginUrl: 'https://plinglist.com/fr/', defaultTasksTitle: 'Tâches', defaultGroceriesTitle: 'Courses' },
-  it: { label: 'Italiano', bcp47: 'it-IT', webPath: '/it/', websiteOriginUrl: 'https://plinglist.com/it/', defaultTasksTitle: 'Attività', defaultGroceriesTitle: 'Spesa' },
-  nl: { label: 'Nederlands', bcp47: 'nl-NL', webPath: '/nl/', websiteOriginUrl: 'https://plinglist.com/nl/', defaultTasksTitle: 'Taken', defaultGroceriesTitle: 'Boodschappen' },
-  pl: { label: 'Polski', bcp47: 'pl-PL', webPath: '/pl/', websiteOriginUrl: 'https://plinglist.com/pl/', defaultTasksTitle: 'Zadania', defaultGroceriesTitle: 'Zakupy' },
-  sv: { label: 'Svenska', bcp47: 'sv-SE', webPath: '/sv/', websiteOriginUrl: 'https://plinglist.com/sv/', defaultTasksTitle: 'Uppgifter', defaultGroceriesTitle: 'Inköp' },
-  da: { label: 'Dansk', bcp47: 'da-DK', webPath: '/da/', websiteOriginUrl: 'https://plinglist.com/da/', defaultTasksTitle: 'Opgaver', defaultGroceriesTitle: 'Indkøb' },
-  no: { label: 'Norsk', bcp47: 'nb-NO', webPath: '/no/', websiteOriginUrl: 'https://plinglist.com/no/', defaultTasksTitle: 'Oppgaver', defaultGroceriesTitle: 'Handleliste' },
-  tr: { label: 'Türkçe', bcp47: 'tr-TR', webPath: '/tr/', websiteOriginUrl: 'https://plinglist.com/tr/', defaultTasksTitle: 'Görevler', defaultGroceriesTitle: 'Alışveriş' },
-  uk: { label: 'Українська', bcp47: 'uk-UA', webPath: '/uk/', websiteOriginUrl: 'https://plinglist.com/uk/', defaultTasksTitle: 'Завдання', defaultGroceriesTitle: 'Покупки' },
-  ru: { label: 'Русский', bcp47: 'ru-RU', webPath: '/ru/', websiteOriginUrl: 'https://plinglist.com/ru/', defaultTasksTitle: 'Задачи', defaultGroceriesTitle: 'Покупки' },
-  ja: { label: '日本語', bcp47: 'ja-JP', webPath: '/ja/', websiteOriginUrl: 'https://plinglist.com/ja/', defaultTasksTitle: 'タスク', defaultGroceriesTitle: '買い物' },
-  ko: { label: '한국어', bcp47: 'ko-KR', webPath: '/ko/', websiteOriginUrl: 'https://plinglist.com/ko/', defaultTasksTitle: '할 일', defaultGroceriesTitle: '장보기' },
-  'zh-CN': { label: '简体中文', bcp47: 'zh-CN', webPath: '/zh-cn/', websiteOriginUrl: 'https://plinglist.com/zh-cn/', defaultTasksTitle: '任务', defaultGroceriesTitle: '购物' },
-  id: { label: 'Bahasa Indonesia', bcp47: 'id-ID', webPath: '/id/', websiteOriginUrl: 'https://plinglist.com/id/', defaultTasksTitle: 'Tugas', defaultGroceriesTitle: 'Belanja' },
-  vi: { label: 'Tiếng Việt', bcp47: 'vi-VN', webPath: '/vi/', websiteOriginUrl: 'https://plinglist.com/vi/', defaultTasksTitle: 'Việc cần làm', defaultGroceriesTitle: 'Mua sắm' },
-  hi: { label: 'हिन्दी', bcp47: 'hi-IN', webPath: '/hi/', websiteOriginUrl: 'https://plinglist.com/hi/', defaultTasksTitle: 'कार्य', defaultGroceriesTitle: 'खरीदारी' },
-  bn: { label: 'বাংলা', bcp47: 'bn-BD', webPath: '/bn/', websiteOriginUrl: 'https://plinglist.com/bn/', defaultTasksTitle: 'কাজ', defaultGroceriesTitle: 'কেনাকাটা' },
-  mr: { label: 'मराठी', bcp47: 'mr-IN', webPath: '/mr/', websiteOriginUrl: 'https://plinglist.com/mr/', defaultTasksTitle: 'कामे', defaultGroceriesTitle: 'खरेदी' },
+  en: { label: 'English', bcp47: 'en-US', webPath: '/', websiteOriginUrl: 'https://plinglist.com', defaultTasksTitle: 'Tasks', defaultGroceriesTitle: 'Groceries', starterPlingTitle: 'Click me for the Pling sound', starterInfoTitle: 'More info at plinglist.com' },
+  de: { label: 'Deutsch', bcp47: 'de-DE', webPath: '/de/', websiteOriginUrl: 'https://plinglist.de', defaultTasksTitle: 'Aufgaben', defaultGroceriesTitle: 'Einkauf', starterPlingTitle: 'Klick mich für den Pling-Sound', starterInfoTitle: 'Mehr Infos auf plinglist.de' },
+  pt: { label: 'Português', bcp47: 'pt-BR', webPath: '/pt/', websiteOriginUrl: 'https://plinglist.com/pt/', defaultTasksTitle: 'Tarefas', defaultGroceriesTitle: 'Compras', starterPlingTitle: 'Toque em mim para ouvir o som Pling', starterInfoTitle: 'Mais informações em plinglist.com/pt/' },
+  es: { label: 'Español', bcp47: 'es-419', webPath: '/es/', websiteOriginUrl: 'https://plinglist.com/es/', defaultTasksTitle: 'Tareas', defaultGroceriesTitle: 'Compras', starterPlingTitle: 'Tócame para escuchar el sonido Pling', starterInfoTitle: 'Más info en plinglist.com/es/' },
+  fr: { label: 'Français', bcp47: 'fr-FR', webPath: '/fr/', websiteOriginUrl: 'https://plinglist.com/fr/', defaultTasksTitle: 'Tâches', defaultGroceriesTitle: 'Courses', starterPlingTitle: 'Cliquez-moi pour le son Pling', starterInfoTitle: 'Plus d’infos sur plinglist.com/fr/' },
+  it: { label: 'Italiano', bcp47: 'it-IT', webPath: '/it/', websiteOriginUrl: 'https://plinglist.com/it/', defaultTasksTitle: 'Attività', defaultGroceriesTitle: 'Spesa', starterPlingTitle: 'Clicca qui per il suono Pling', starterInfoTitle: 'Maggiori info su plinglist.com/it/' },
+  nl: { label: 'Nederlands', bcp47: 'nl-NL', webPath: '/nl/', websiteOriginUrl: 'https://plinglist.com/nl/', defaultTasksTitle: 'Taken', defaultGroceriesTitle: 'Boodschappen', starterPlingTitle: 'Klik mij voor het Pling-geluid', starterInfoTitle: 'Meer info op plinglist.com/nl/' },
+  pl: { label: 'Polski', bcp47: 'pl-PL', webPath: '/pl/', websiteOriginUrl: 'https://plinglist.com/pl/', defaultTasksTitle: 'Zadania', defaultGroceriesTitle: 'Zakupy', starterPlingTitle: 'Kliknij mnie, aby usłyszeć dźwięk Pling', starterInfoTitle: 'Więcej informacji na plinglist.com/pl/' },
+  sv: { label: 'Svenska', bcp47: 'sv-SE', webPath: '/sv/', websiteOriginUrl: 'https://plinglist.com/sv/', defaultTasksTitle: 'Uppgifter', defaultGroceriesTitle: 'Inköp', starterPlingTitle: 'Klicka på mig för Pling-ljudet', starterInfoTitle: 'Mer info på plinglist.com/sv/' },
+  da: { label: 'Dansk', bcp47: 'da-DK', webPath: '/da/', websiteOriginUrl: 'https://plinglist.com/da/', defaultTasksTitle: 'Opgaver', defaultGroceriesTitle: 'Indkøb', starterPlingTitle: 'Klik på mig for Pling-lyden', starterInfoTitle: 'Mere info på plinglist.com/da/' },
+  no: { label: 'Norsk', bcp47: 'nb-NO', webPath: '/no/', websiteOriginUrl: 'https://plinglist.com/no/', defaultTasksTitle: 'Oppgaver', defaultGroceriesTitle: 'Handleliste', starterPlingTitle: 'Klikk på meg for Pling-lyden', starterInfoTitle: 'Mer info på plinglist.com/no/' },
+  tr: { label: 'Türkçe', bcp47: 'tr-TR', webPath: '/tr/', websiteOriginUrl: 'https://plinglist.com/tr/', defaultTasksTitle: 'Görevler', defaultGroceriesTitle: 'Alışveriş', starterPlingTitle: 'Pling sesi için bana tıkla', starterInfoTitle: 'Daha fazla bilgi: plinglist.com/tr/' },
+  uk: { label: 'Українська', bcp47: 'uk-UA', webPath: '/uk/', websiteOriginUrl: 'https://plinglist.com/uk/', defaultTasksTitle: 'Завдання', defaultGroceriesTitle: 'Покупки', starterPlingTitle: 'Натисніть на мене для звуку Pling', starterInfoTitle: 'Докладніше на plinglist.com/uk/' },
+  ru: { label: 'Русский', bcp47: 'ru-RU', webPath: '/ru/', websiteOriginUrl: 'https://plinglist.com/ru/', defaultTasksTitle: 'Задачи', defaultGroceriesTitle: 'Покупки', starterPlingTitle: 'Нажмите на меня для звука Pling', starterInfoTitle: 'Подробнее на plinglist.com/ru/' },
+  ja: { label: '日本語', bcp47: 'ja-JP', webPath: '/ja/', websiteOriginUrl: 'https://plinglist.com/ja/', defaultTasksTitle: 'タスク', defaultGroceriesTitle: '買い物', starterPlingTitle: 'タップして Pling サウンドを再生', starterInfoTitle: '詳細は plinglist.com/ja/ へ' },
+  ko: { label: '한국어', bcp47: 'ko-KR', webPath: '/ko/', websiteOriginUrl: 'https://plinglist.com/ko/', defaultTasksTitle: '할 일', defaultGroceriesTitle: '장보기', starterPlingTitle: '눌러서 Pling 소리 듣기', starterInfoTitle: '자세한 정보: plinglist.com/ko/' },
+  'zh-CN': { label: '简体中文', bcp47: 'zh-CN', webPath: '/zh-cn/', websiteOriginUrl: 'https://plinglist.com/zh-cn/', defaultTasksTitle: '任务', defaultGroceriesTitle: '购物', starterPlingTitle: '点我试听 Pling 提示音', starterInfoTitle: '更多信息请访问 plinglist.com/zh-cn/' },
+  id: { label: 'Bahasa Indonesia', bcp47: 'id-ID', webPath: '/id/', websiteOriginUrl: 'https://plinglist.com/id/', defaultTasksTitle: 'Tugas', defaultGroceriesTitle: 'Belanja', starterPlingTitle: 'Ketuk saya untuk mendengar suara Pling', starterInfoTitle: 'Info lebih lanjut di plinglist.com/id/' },
+  vi: { label: 'Tiếng Việt', bcp47: 'vi-VN', webPath: '/vi/', websiteOriginUrl: 'https://plinglist.com/vi/', defaultTasksTitle: 'Việc cần làm', defaultGroceriesTitle: 'Mua sắm', starterPlingTitle: 'Nhấn vào đây để nghe âm thanh Pling', starterInfoTitle: 'Thông tin thêm tại plinglist.com/vi/' },
+  hi: { label: 'हिन्दी', bcp47: 'hi-IN', webPath: '/hi/', websiteOriginUrl: 'https://plinglist.com/hi/', defaultTasksTitle: 'कार्य', defaultGroceriesTitle: 'खरीदारी', starterPlingTitle: 'Pling ध्वनि के लिए मुझे क्लिक करें', starterInfoTitle: 'अधिक जानकारी plinglist.com/hi/ पर' },
+  bn: { label: 'বাংলা', bcp47: 'bn-BD', webPath: '/bn/', websiteOriginUrl: 'https://plinglist.com/bn/', defaultTasksTitle: 'কাজ', defaultGroceriesTitle: 'কেনাকাটা', starterPlingTitle: 'Pling শব্দের জন্য আমাকে ক্লিক করুন', starterInfoTitle: 'আরও তথ্য plinglist.com/bn/ এ' },
+  mr: { label: 'मराठी', bcp47: 'mr-IN', webPath: '/mr/', websiteOriginUrl: 'https://plinglist.com/mr/', defaultTasksTitle: 'कामे', defaultGroceriesTitle: 'खरेदी', starterPlingTitle: 'Pling ध्वनीसाठी मला क्लिक करा', starterInfoTitle: 'अधिक माहिती plinglist.com/mr/ वर' },
 };
 
 const SUPPORTED_LOCALE_SET = new Set<string>(SUPPORTED_LOCALES);

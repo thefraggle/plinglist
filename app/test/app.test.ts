@@ -17,6 +17,7 @@ import {
   normalizeServerUrl,
 } from '../src/config.ts';
 import {
+  LOCALE_META,
   SUPPORTED_LOCALES,
   TRANSLATIONS,
   ensureLocaleLoaded,
@@ -1798,6 +1799,16 @@ test('all 22 locales have 100% key and placeholder parity, browser detection, an
       dict['settings.aboutFooter'].includes(`v${pkg.version}`),
       `${locale} settings.aboutFooter missing v${pkg.version}`,
     );
+    assert.equal(
+      (LOCALE_META[locale] as { starterPlingTitle?: string }).starterPlingTitle,
+      t(locale, 'starter.plingTitle'),
+      `${locale} LOCALE_META.starterPlingTitle mismatch`,
+    );
+    assert.equal(
+      (LOCALE_META[locale] as { starterInfoTitle?: string }).starterInfoTitle,
+      t(locale, 'starter.infoTitle'),
+      `${locale} LOCALE_META.starterInfoTitle mismatch`,
+    );
   }
 
   assert.equal(resolvePreferredLocale(['pt-BR']), 'pt');
@@ -1815,4 +1826,111 @@ test('all 22 locales have 100% key and placeholder parity, browser detection, an
       `Missing built locale chunk: app/dist/app/src/locales/${locale}.js`,
     );
   }
+});
+
+test('setLocale and load translate untouched default lists and starter tasks while preserving custom names', () => {
+  const storage = createMemoryStorage();
+  const store = new PlinglistStore({ storage, locale: 'de' });
+  const defaultTasksId = store.getDefaultTasksListId();
+  const groceriesList = store.lists.find((l) => l.id.startsWith('list-groceries-'));
+  assert.ok(groceriesList);
+  assert.equal(store.lists.find((l) => l.id === defaultTasksId)?.title, 'Aufgaben');
+  assert.equal(groceriesList.title, 'Einkauf');
+
+  const plingTask = store.addTask({
+    listId: defaultTasksId,
+    title: 'Klick mich für den Pling-Sound',
+  });
+  const infoTask = store.addTask({
+    listId: defaultTasksId,
+    title: 'Mehr Infos auf plinglist.de',
+    note: 'https://plinglist.de',
+  });
+
+  // Switching to English translates untouched defaults & starter tasks
+  store.setLocale('en');
+  assert.equal(store.lists.find((l) => l.id === defaultTasksId)?.title, 'Tasks');
+  assert.equal(store.lists.find((l) => l.id === groceriesList.id)?.title, 'Groceries');
+  assert.equal(store.tasks.find((item) => item.id === plingTask.id)?.title, 'Click me for the Pling sound');
+  assert.equal(store.tasks.find((item) => item.id === infoTask.id)?.title, 'More info at plinglist.com');
+  assert.equal(store.tasks.find((item) => item.id === infoTask.id)?.note, 'https://plinglist.com');
+
+  // Switching to Swedish translates them further
+  store.setLocale('sv');
+  assert.equal(store.lists.find((l) => l.id === defaultTasksId)?.title, 'Uppgifter');
+  assert.equal(store.lists.find((l) => l.id === groceriesList.id)?.title, 'Inköp');
+  assert.equal(store.tasks.find((item) => item.id === plingTask.id)?.title, 'Klicka på mig för Pling-ljudet');
+  assert.equal(store.tasks.find((item) => item.id === infoTask.id)?.title, 'Mer info på plinglist.com/sv/');
+  assert.equal(store.tasks.find((item) => item.id === infoTask.id)?.note, 'https://plinglist.com/sv/');
+
+  // Customizing groceries list & starter task preserves user edits across future locale switches
+  store.renameList(groceriesList.id, 'Wocheneinkauf');
+  store.updateTask(plingTask.id, { title: 'Mein eigener Task' });
+  store.setLocale('pt');
+  assert.equal(store.lists.find((l) => l.id === defaultTasksId)?.title, 'Tarefas');
+  assert.equal(store.lists.find((l) => l.id === groceriesList.id)?.title, 'Wocheneinkauf');
+  assert.equal(store.tasks.find((item) => item.id === plingTask.id)?.title, 'Mein eigener Task');
+  assert.equal(store.tasks.find((item) => item.id === infoTask.id)?.title, 'Mais informações em plinglist.com/pt/');
+
+  // Persisted workspace with stale German defaults while locale='en' heals automatically on load()
+  const staleStorage = createMemoryStorage();
+  staleStorage.setItem(
+    'plinglist.local.v1',
+    JSON.stringify({
+      version: 1,
+      locale: 'en',
+      serverUrl: DEFAULT_SERVER_URL,
+      soundEnabled: true,
+      lists: [
+        {
+          id: 'list-tasks-xyz',
+          title: 'Aufgaben',
+          shared: false,
+          inviteToken: null,
+          createdAt: '2026-12-01T10:00:00.000Z',
+          updatedAt: '2026-12-01T10:00:00.000Z',
+          deletedAt: null,
+          hlc: '001796140000000:00000:web-local',
+        },
+        {
+          id: 'list-groceries-xyz',
+          title: 'Einkauf',
+          shared: false,
+          inviteToken: null,
+          createdAt: '2026-12-01T10:00:00.000Z',
+          updatedAt: '2026-12-01T10:00:00.000Z',
+          deletedAt: null,
+          hlc: '001796140000000:00000:web-local',
+        },
+      ],
+      tasks: [
+        {
+          id: 'task-starter-1',
+          listId: 'list-tasks-xyz',
+          title: 'Klick mich für den Pling-Sound',
+          completed: false,
+          completedAt: null,
+          starred: false,
+          myDayDate: '2026-12-01',
+          dueDate: null,
+          reminderAt: null,
+          recurrence: null,
+          note: '',
+          assignee: null,
+          steps: [],
+          createdAt: '2026-12-01T10:00:00.000Z',
+          updatedAt: '2026-12-01T10:00:00.000Z',
+          deletedAt: null,
+          hlc: '001796140000000:00001:web-local',
+        },
+      ],
+    }),
+  );
+  const healedStore = new PlinglistStore({ storage: staleStorage });
+  assert.equal(healedStore.lists.find((l) => l.id.startsWith('list-tasks-'))?.title, 'Tasks');
+  assert.equal(healedStore.lists.find((l) => l.id.startsWith('list-groceries-'))?.title, 'Groceries');
+  assert.equal(
+    healedStore.tasks.find((item) => item.id === 'task-starter-1')?.title,
+    'Click me for the Pling sound',
+  );
 });
