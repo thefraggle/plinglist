@@ -1,6 +1,7 @@
 import {
   computeNextDueDate,
   extractHashtags,
+  extractInlineAssignee,
   filterPlannedTasks,
   filterTasksByFolderFocus,
   filterTasksByQuery,
@@ -17,6 +18,7 @@ import {
   isTaskOverdue,
   normalizeFolderFocusFilter,
   parseFolderFocusFilter,
+  parseMultilineTaskLines,
   resolveQuickAddTargetListId,
   sortTasksForView,
   splitVisibleTasksForList,
@@ -1868,8 +1870,52 @@ function initApp(initialLocale: SupportedLocale): void {
     const openTaskIds = openTasks.map((item) => item.id);
 
     const activeListEl = document.getElementById('activeTasksList') as HTMLUListElement;
+    const renderOpenTasksNodes = (): HTMLLIElement[] => {
+      if (
+        activeView === 'planned' &&
+        activePlannedFilter === 'all' &&
+        activeSortMode === 'default' &&
+        !hasSearch &&
+        openTasks.length > 0
+      ) {
+        const tomorrowIso = computeNextDueDate(today, 'daily');
+        const weekEndIso = computeNextDueDate(today, 'weekly');
+        const buckets: Array<{ key: TranslationKey; items: TaskItem[] }> = [
+          { key: 'planned.filterOverdue', items: [] },
+          { key: 'planned.filterToday', items: [] },
+          { key: 'planned.filterTomorrow', items: [] },
+          { key: 'planned.filterThisWeek', items: [] },
+          { key: 'planned.filterLater', items: [] },
+        ];
+        for (const item of openTasks) {
+          const due = item.dueDate ?? '';
+          if (due < today) buckets[0].items.push(item);
+          else if (due === today) buckets[1].items.push(item);
+          else if (due === tomorrowIso) buckets[2].items.push(item);
+          else if (due <= weekEndIso) buckets[3].items.push(item);
+          else buckets[4].items.push(item);
+        }
+        const nodes: HTMLLIElement[] = [];
+        for (const bucket of buckets) {
+          if (bucket.items.length === 0) continue;
+          const headerLi = document.createElement('li');
+          headerLi.className = 'planned-group-header';
+          headerLi.setAttribute('role', 'presentation');
+          const heading = document.createElement('h2');
+          heading.className = 'planned-group-title';
+          heading.textContent = t(store.locale, bucket.key);
+          headerLi.appendChild(heading);
+          nodes.push(headerLi);
+          nodes.push(
+            ...bucket.items.map((item) => createTaskElement(item, false, listTitleById, openTaskIds)),
+          );
+        }
+        return nodes;
+      }
+      return openTasks.map((item) => createTaskElement(item, false, listTitleById, openTaskIds));
+    };
     activeListEl.replaceChildren(
-      ...openTasks.map((item) => createTaskElement(item, false, listTitleById, openTaskIds)),
+      ...renderOpenTasksNodes(),
       ...recentCompletedTasks.map((item) => createTaskElement(item, false, listTitleById)),
     );
 
@@ -2009,14 +2055,37 @@ function initApp(initialLocale: SupportedLocale): void {
         render();
       });
 
-      const title = document.createElement('span');
-      title.className = step.completed ? 'step-title is-completed' : 'step-title';
-      title.textContent = step.title;
+      const stepInput = document.createElement('input');
+      stepInput.type = 'text';
+      stepInput.className = step.completed ? 'step-title-input is-completed' : 'step-title-input';
+      stepInput.value = step.title;
+      stepInput.dataset.stepId = step.id;
+      stepInput.disabled = readOnly;
+      stepInput.setAttribute('aria-label', `${t(store.locale, 'task.steps')}: ${step.title}`);
+      stepInput.addEventListener('change', () => {
+        const nextTitle = stepInput.value.trim();
+        if (!nextTitle) {
+          stepInput.value = step.title;
+          return;
+        }
+        if (nextTitle !== step.title) {
+          store.updateTaskStepTitle(task.id, step.id, nextTitle);
+          step.title = nextTitle;
+          render();
+        }
+      });
+      stepInput.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          stepInput.blur();
+        }
+      });
 
       const removeBtn = document.createElement('button');
       removeBtn.type = 'button';
       removeBtn.className = 'btn-ghost btn-compact';
       removeBtn.textContent = '×';
+      removeBtn.disabled = readOnly;
       removeBtn.setAttribute(
         'aria-label',
         `${t(store.locale, 'task.stepDeleteAria')}: ${step.title}`,
@@ -2027,7 +2096,7 @@ function initApp(initialLocale: SupportedLocale): void {
         render();
       });
 
-      li.append(toggleBtn, title, removeBtn);
+      li.append(toggleBtn, stepInput, removeBtn);
       stepsList.appendChild(li);
     }
   }
@@ -2176,12 +2245,14 @@ function initApp(initialLocale: SupportedLocale): void {
       lists: store.getActiveLists(),
       folderFocus: store.preferences.folderFocus,
     });
+    const parsed = extractInlineAssignee(title);
     store.addTask({
-      title,
+      title: parsed.title,
       listId: targetListId,
       starred: activeView === 'starred',
       myDayDate: activeView === 'my-day' ? getLocalIsoDate() : null,
       dueDate: activeView === 'planned' ? getLocalIsoDate() : null,
+      assignee: parsed.assignee,
     });
     window.clearTimeout(searchDebounceTimer);
     searchQuery = '';
@@ -2192,21 +2263,46 @@ function initApp(initialLocale: SupportedLocale): void {
   });
 
   window.addEventListener('keydown', (event) => {
-    if (activeView === 'trash') return;
     if (document.querySelector('dialog[open]')) return;
-    const isCmdK = (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k';
     const activeEl = document.activeElement;
     const isTypingInField =
       activeEl instanceof HTMLInputElement ||
       activeEl instanceof HTMLTextAreaElement ||
       activeEl instanceof HTMLSelectElement ||
       (activeEl instanceof HTMLElement && activeEl.isContentEditable);
-    const isSlash =
-      event.key === '/' &&
-      !isTypingInField &&
-      !event.metaKey &&
-      !event.ctrlKey &&
-      !event.altKey;
+    const hasModifier = event.metaKey || event.ctrlKey || event.altKey;
+
+    if (!isTypingInField && !hasModifier) {
+      const viewByDigit: Record<string, SmartViewId> = {
+        '1': 'my-day',
+        '2': 'starred',
+        '3': 'planned',
+        '4': 'tasks',
+        '5': 'trash',
+      };
+      if (event.key in viewByDigit) {
+        event.preventDefault();
+        activeView = viewByDigit[event.key];
+        closeMobileDrawer();
+        render();
+        return;
+      }
+      if (event.key === '?') {
+        event.preventDefault();
+        helpDialog.showModal();
+        return;
+      }
+      if (event.key.toLowerCase() === 'n' && activeView !== 'trash') {
+        event.preventDefault();
+        const titleInput = document.getElementById('newTaskTitle') as HTMLInputElement | null;
+        titleInput?.focus();
+        return;
+      }
+    }
+
+    if (activeView === 'trash') return;
+    const isCmdK = (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k';
+    const isSlash = event.key === '/' && !isTypingInField && !hasModifier;
     if (isCmdK || isSlash) {
       event.preventDefault();
       searchExpanded = true;
@@ -2314,12 +2410,14 @@ function initApp(initialLocale: SupportedLocale): void {
       folderFocus: store.preferences.folderFocus,
     });
 
+    const parsed = extractInlineAssignee(titleInput.value);
     store.addTask({
-      title: titleInput.value,
+      title: parsed.title,
       listId: targetListId,
       starred: quickAddStarred || activeView === 'starred',
       myDayDate: activeView === 'my-day' ? getLocalIsoDate() : null,
       dueDate: dueInput.value || (activeView === 'planned' ? getLocalIsoDate() : null),
+      assignee: parsed.assignee,
     });
 
     titleInput.value = '';
@@ -2328,6 +2426,43 @@ function initApp(initialLocale: SupportedLocale): void {
     quickAddStarred = false;
     setStarButtonState(newTaskStarBtn, false);
     trackDiagnostic('task_created');
+    render();
+  });
+
+  document.getElementById('newTaskTitle')?.addEventListener('paste', (event) => {
+    const text = event.clipboardData?.getData('text/plain') ?? '';
+    const lines = parseMultilineTaskLines(text);
+    if (lines.length < 2) return;
+    event.preventDefault();
+    const targetListId = resolveQuickAddTargetListId({
+      activeView,
+      activeListId,
+      defaultTasksListId: store.getDefaultTasksListId(),
+      lists: store.getActiveLists(),
+      folderFocus: store.preferences.folderFocus,
+    });
+    const dueInput = document.getElementById('newTaskDueDate') as HTMLInputElement;
+    const todayIso = getLocalIsoDate();
+    const orderedLines = store.preferences.addNewTasksOnTop ? [...lines].reverse() : lines;
+    for (const entry of orderedLines) {
+      const parsed = extractInlineAssignee(entry.title);
+      const created = store.addTask({
+        title: parsed.title,
+        listId: targetListId,
+        starred: quickAddStarred || activeView === 'starred',
+        myDayDate: activeView === 'my-day' ? todayIso : null,
+        dueDate: dueInput.value || (activeView === 'planned' ? todayIso : null),
+        assignee: parsed.assignee,
+      });
+      if (entry.completed) {
+        store.toggleTaskCompleted(created.id, todayIso);
+      }
+      trackDiagnostic('task_created');
+    }
+    dueInput.value = '';
+    updateQuickAddDateChip();
+    quickAddStarred = false;
+    setStarButtonState(newTaskStarBtn, false);
     render();
   });
 
@@ -2721,6 +2856,18 @@ function initApp(initialLocale: SupportedLocale): void {
     if (!editingTaskId) return;
     const currentTask = store.tasks.find((item) => item.id === editingTaskId);
     if (!currentTask || store.isReadOnlyList(currentTask.listId)) return;
+    document
+      .querySelectorAll<HTMLInputElement>('#detailStepsList .step-title-input')
+      .forEach((stepInput) => {
+        const stepId = stepInput.dataset.stepId;
+        const nextTitle = stepInput.value.trim();
+        if (stepId && nextTitle) {
+          const existing = currentTask.steps.find((s) => s.id === stepId);
+          if (existing && existing.title !== nextTitle) {
+            store.updateTaskStepTitle(currentTask.id, stepId, nextTitle);
+          }
+        }
+      });
     addPendingStepFromDetailInput();
     const recurrenceVal = (
       document.getElementById('detailRecurrenceSelect') as HTMLSelectElement
@@ -2806,6 +2953,34 @@ function initApp(initialLocale: SupportedLocale): void {
     commitTaskDetailEdits();
     editingTaskId = null;
     render();
+  });
+
+  function triggerLocalBackupDownload(filename: string, content: string, mimeType: string): void {
+    const blob = new Blob([content], { type: mimeType });
+    const objectUrl = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = objectUrl;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+  }
+
+  document.getElementById('exportBackupJsonBtn')?.addEventListener('click', () => {
+    triggerLocalBackupDownload(
+      `plinglist-backup-${getLocalIsoDate()}.json`,
+      store.exportBackupJson(),
+      'application/json;charset=utf-8',
+    );
+  });
+
+  document.getElementById('exportBackupCsvBtn')?.addEventListener('click', () => {
+    triggerLocalBackupDownload(
+      `plinglist-backup-${getLocalIsoDate()}.csv`,
+      store.exportBackupCsv(),
+      'text/csv;charset=utf-8',
+    );
   });
 
   document.getElementById('openImportBtn')?.addEventListener('click', () => {

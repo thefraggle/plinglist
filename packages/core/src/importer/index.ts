@@ -610,3 +610,148 @@ export function importMicrosoftToDoCsv(rawCsv: string, nowHlc: HlcTimestamp): Im
     tasks,
   };
 }
+
+export interface PlinglistBackupPayload {
+  format: 'plinglist-backup-v1';
+  exportedAt: string;
+  lists: TaskList[];
+  tasks: TaskItem[];
+}
+
+/**
+ * Exports all active lists and tasks as a portable, lossless JSON backup
+ * while stripping sharing/invite secrets.
+ */
+export function exportPlinglistBackupJson(lists: TaskList[], tasks: TaskItem[]): string {
+  const activeLists = lists
+    .filter((list) => list.deletedAt === null)
+    .map((list) => ({
+      ...list,
+      shared: false,
+      inviteToken: null,
+      readonlyInviteToken: null,
+      accessRole: undefined,
+    }));
+  const activeListIds = new Set(activeLists.map((list) => list.id));
+  const activeTasks = tasks
+    .filter((task) => task.deletedAt === null && activeListIds.has(task.listId))
+    .map((task) => ({
+      ...task,
+      steps: task.steps.map((step) => ({ ...step })),
+      fieldHlcs: task.fieldHlcs ? { ...task.fieldHlcs } : undefined,
+    }));
+
+  const payload: PlinglistBackupPayload = {
+    format: 'plinglist-backup-v1',
+    exportedAt: new Date().toISOString(),
+    lists: activeLists,
+    tasks: activeTasks,
+  };
+  return JSON.stringify(payload, null, 2);
+}
+
+/**
+ * Restores a `plinglist-backup-v1` JSON export with fresh HLC timestamps.
+ */
+export function importPlinglistBackupJson(
+  rawJson: string,
+  nowHlc: HlcTimestamp,
+): ImportResult {
+  const parsed = JSON.parse(rawJson) as Partial<PlinglistBackupPayload>;
+  if (
+    parsed.format !== 'plinglist-backup-v1' ||
+    !Array.isArray(parsed.lists) ||
+    !Array.isArray(parsed.tasks)
+  ) {
+    throw new Error('Invalid Plinglist backup format');
+  }
+  const nowIso = new Date().toISOString();
+  const lists: TaskList[] = parsed.lists
+    .filter(
+      (list): list is TaskList =>
+        Boolean(list && typeof list.id === 'string' && typeof list.title === 'string'),
+    )
+    .map((list, idx) => ({
+      id: list.id,
+      title: list.title.trim() || 'Tasks',
+      folder: list.folder?.trim() ? list.folder.trim() : null,
+      position: typeof list.position === 'number' ? list.position : idx,
+      shared: false,
+      inviteToken: null,
+      readonlyInviteToken: null,
+      createdAt: list.createdAt || nowIso,
+      updatedAt: nowIso,
+      deletedAt: null,
+      hlc: nowHlc,
+    }));
+
+  const tasks: TaskItem[] = parsed.tasks
+    .filter(
+      (task): task is TaskItem =>
+        Boolean(
+          task &&
+            typeof task.id === 'string' &&
+            typeof task.listId === 'string' &&
+            typeof task.title === 'string',
+        ),
+    )
+    .map((task) => ({
+      id: task.id,
+      listId: task.listId,
+      title: task.title.trim() || 'Task',
+      completed: Boolean(task.completed),
+      completedAt: task.completed ? (task.completedAt ?? nowIso) : null,
+      starred: Boolean(task.starred),
+      myDayDate: task.myDayDate ?? null,
+      dueDate: task.dueDate ?? null,
+      reminderAt: task.reminderAt ?? null,
+      recurrence: task.recurrence ?? null,
+      note: typeof task.note === 'string' ? task.note : '',
+      steps: Array.isArray(task.steps)
+        ? task.steps.map((step, idx) => ({
+            id: typeof step.id === 'string' ? step.id : `step-${idx}`,
+            title: String(step.title ?? '').trim(),
+            completed: Boolean(step.completed),
+            position: typeof step.position === 'number' ? step.position : idx,
+          }))
+        : [],
+      assignee: task.assignee ?? null,
+      position: typeof task.position === 'number' ? task.position : undefined,
+      createdAt: task.createdAt || nowIso,
+      updatedAt: nowIso,
+      deletedAt: null,
+      hlc: nowHlc,
+    }));
+
+  return { lists, tasks };
+}
+
+function escapeCsvCell(value: string): string {
+  if (/[",\r\n;]/.test(value)) {
+    return `"${value.replace(/"/g, '""')}"`;
+  }
+  return value;
+}
+
+/**
+ * Exports active tasks as UTF-8 CSV compatible with spreadsheets and `importMicrosoftToDoCsv`.
+ */
+export function exportPlinglistCsv(lists: TaskList[], tasks: TaskItem[]): string {
+  const listTitleById = new Map(
+    lists.filter((list) => list.deletedAt === null).map((list) => [list.id, list.title]),
+  );
+  const header = ['Subject', 'Categories', 'Due Date', 'Priority', 'Status', 'Notes'].join(',');
+  const rows = tasks
+    .filter((task) => task.deletedAt === null && listTitleById.has(task.listId))
+    .map((task) =>
+      [
+        escapeCsvCell(task.title),
+        escapeCsvCell(listTitleById.get(task.listId) ?? 'Tasks'),
+        escapeCsvCell(task.dueDate ?? ''),
+        escapeCsvCell(task.starred ? 'High' : 'Normal'),
+        escapeCsvCell(task.completed ? 'Completed' : 'Not Started'),
+        escapeCsvCell(task.note ?? ''),
+      ].join(','),
+    );
+  return `\uFEFF${[header, ...rows].join('\r\n')}\r\n`;
+}

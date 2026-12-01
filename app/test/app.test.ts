@@ -1963,3 +1963,77 @@ test('suggestions add button is a 44x44 square SVG and planned filter chips disp
     );
   }
 });
+
+test('store supports updateTaskStepTitle and lossless JSON/CSV backup export & re-import', () => {
+  const storageA = createMemoryStorage();
+  const storeA = new PlinglistStore({ storage: storageA, locale: 'de' });
+  const customList = storeA.addList('Projekt X', 'Arbeit');
+  const task = storeA.addTask({
+    listId: storeA.getDefaultTasksListId(),
+    title: 'Backup testen',
+    note: 'Wichtige Notiz',
+    assignee: 'Daniel',
+    dueDate: '2026-12-10',
+    recurrence: 'weekly',
+  });
+  storeA.addTaskStep(task.id, 'Erster Schrit');
+  const stepId = storeA.tasks.find((t) => t.id === task.id)!.steps[0].id;
+  storeA.updateTaskStepTitle(task.id, stepId, 'Erster Schritt');
+  assert.equal(storeA.tasks.find((t) => t.id === task.id)!.steps[0].title, 'Erster Schritt');
+  assert.throws(() => storeA.updateTaskStepTitle(task.id, stepId, '   '));
+
+  storeA.addTask({ listId: customList.id, title: 'Sub-Projekt' });
+
+  const jsonBackup = storeA.exportBackupJson();
+  const csvBackup = storeA.exportBackupCsv();
+
+  // Re-importing into the same workspace is idempotent without creating duplicate lists
+  const sameRes = storeA.importJson(jsonBackup);
+  assert.equal(sameRes.importedLists, 0);
+  assert.equal(
+    storeA.lists.filter((l) => l.deletedAt === null && l.id.startsWith('list-tasks-')).length,
+    1,
+  );
+
+  // Importing into a fresh workspace restores custom lists, folders, steps, assignees, and system tasks
+  const storeB = new PlinglistStore({ storage: createMemoryStorage(), locale: 'en' });
+  const restoreRes = storeB.importJson(jsonBackup);
+  assert.equal(restoreRes.importedLists, 1);
+  assert.equal(restoreRes.importedTasks, 2);
+  assert.equal(
+    storeB.lists.filter((l) => l.deletedAt === null && l.id.startsWith('list-tasks-')).length,
+    1,
+  );
+  const restoredTask = storeB.tasks.find((t) => t.title === 'Backup testen');
+  assert.ok(restoredTask);
+  assert.equal(restoredTask.listId, storeB.getDefaultTasksListId());
+  assert.equal(restoredTask.steps[0].title, 'Erster Schritt');
+  assert.equal(restoredTask.assignee, 'Daniel');
+  assert.equal(restoredTask.recurrence, 'weekly');
+
+  const storeC = new PlinglistStore({ storage: createMemoryStorage(), locale: 'en' });
+  const csvRes = storeC.importJson(csvBackup);
+  assert.equal(csvRes.importedTasks, 2);
+});
+
+test('web-app wires planned group headers, step inline editing, keyboard shortcuts, backup buttons, bulk paste, and @assignee', () => {
+  const webAppTs = fs.readFileSync(path.resolve('app/src/web-app.ts'), 'utf8');
+  assert.match(webAppTs, /planned-group-header/);
+  assert.match(webAppTs, /planned-group-title/);
+  assert.match(webAppTs, /step-title-input/);
+  assert.match(webAppTs, /updateTaskStepTitle/);
+  assert.match(webAppTs, /event\.key\.toLowerCase\(\)\s*===\s*'n'/);
+  assert.match(webAppTs, /event\.key\s*===\s*'\?'/);
+  assert.match(webAppTs, /exportBackupJsonBtn/);
+  assert.match(webAppTs, /exportBackupCsvBtn/);
+  assert.match(webAppTs, /parseMultilineTaskLines/);
+  assert.match(webAppTs, /extractInlineAssignee/);
+
+  const indexHtml = fs.readFileSync(path.resolve('app/index.html'), 'utf8');
+  assert.match(indexHtml, /id="exportBackupJsonBtn"/);
+  assert.match(indexHtml, /id="exportBackupCsvBtn"/);
+
+  const stylesCss = fs.readFileSync(path.resolve('app/styles.css'), 'utf8');
+  assert.match(stylesCss, /\.planned-group-header/);
+  assert.match(stylesCss, /\.step-title-input/);
+});

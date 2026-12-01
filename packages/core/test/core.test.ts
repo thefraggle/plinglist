@@ -7,7 +7,10 @@ import {
   compareHlc,
   computeNextDueDate,
   deriveSyncTopic,
+  exportPlinglistBackupJson,
+  exportPlinglistCsv,
   extractHashtags,
+  extractInlineAssignee,
   filterPlannedTasks,
   filterTasksByFolderFocus,
   filterTasksByQuery,
@@ -23,6 +26,7 @@ import {
   getStarredTasks,
   importMicrosoftToDoCsv,
   importMicrosoftToDoJson,
+  importPlinglistBackupJson,
   importWunderlistJson,
   isRecentlyCompletedTask,
   isTaskOverdue,
@@ -31,6 +35,7 @@ import {
   mergeTaskLww,
   normalizeFolderFocusFilter,
   parseFolderFocusFilter,
+  parseMultilineTaskLines,
   resolveQuickAddTargetListId,
   sha256Hex,
   sortCompletedTasks,
@@ -658,4 +663,118 @@ test('formatCompletedRelativeLabel supports additional locales via Intl and CSV 
   const uniRes = importMicrosoftToDoCsv(unicodeCsv, hlc);
   assert.equal(uniRes.lists.length, 2);
   assert.notEqual(uniRes.lists[0].id, uniRes.lists[1].id);
+});
+
+test('extractInlineAssignee extracts @name without matching emails and preserves solo @name', () => {
+  assert.deepEqual(extractInlineAssignee('Kaffee mitbringen @Daniel'), {
+    title: 'Kaffee mitbringen',
+    assignee: 'Daniel',
+  });
+  assert.deepEqual(extractInlineAssignee('@Дмитро Купити хліб'), {
+    title: 'Купити хліб',
+    assignee: 'Дмитро',
+  });
+  assert.deepEqual(extractInlineAssignee('牛乳を買う @田中 今日'), {
+    title: '牛乳を買う 今日',
+    assignee: '田中',
+  });
+  assert.deepEqual(extractInlineAssignee('Mail an info@example.com senden'), {
+    title: 'Mail an info@example.com senden',
+    assignee: null,
+  });
+  assert.deepEqual(extractInlineAssignee('@Daniel'), {
+    title: '@Daniel',
+    assignee: 'Daniel',
+  });
+});
+
+test('parseMultilineTaskLines parses bullets, numbered items, and markdown checkboxes', () => {
+  const parsed = parseMultilineTaskLines(
+    [
+      '- [ ] Hafermilch',
+      '- [x] Kaffeebohnen',
+      '* Brot',
+      '1. Äpfel',
+      '2) Birnen',
+      '   ',
+      '✓ Joghurt',
+    ].join('\r\n'),
+  );
+  assert.deepEqual(parsed, [
+    { title: 'Hafermilch', completed: false },
+    { title: 'Kaffeebohnen', completed: true },
+    { title: 'Brot', completed: false },
+    { title: 'Äpfel', completed: false },
+    { title: 'Birnen', completed: false },
+    { title: 'Joghurt', completed: true },
+  ]);
+  assert.equal(parseMultilineTaskLines('Single line only').length, 1);
+});
+
+test('exportPlinglistBackupJson, importPlinglistBackupJson, and exportPlinglistCsv preserve workspace data without invite secrets', () => {
+  const hlc = formatHlc(9000, 0, 'bak');
+  const lists: TaskList[] = [
+    {
+      id: 'list-tasks-abc',
+      title: 'Aufgaben',
+      folder: null,
+      position: 0,
+      shared: false,
+      inviteToken: null,
+      createdAt: '2026-12-01T10:00:00.000Z',
+      updatedAt: '2026-12-01T10:00:00.000Z',
+      deletedAt: null,
+      hlc,
+    },
+    {
+      id: 'list-work-1',
+      title: 'Projekt, Q4',
+      folder: 'Arbeit',
+      position: 1,
+      shared: true,
+      inviteToken: 'inv-secret-123',
+      readonlyInviteToken: 'inv-ro-456',
+      createdAt: '2026-12-01T10:00:00.000Z',
+      updatedAt: '2026-12-01T10:00:00.000Z',
+      deletedAt: null,
+      hlc,
+    },
+  ];
+  const tasks: TaskItem[] = [
+    makeTask({
+      id: 'task-bak-1',
+      listId: 'list-work-1',
+      title: 'Release vorbereiten',
+      starred: true,
+      myDayDate: '2026-12-01',
+      dueDate: '2026-12-05',
+      reminderAt: '2026-12-05T09:00',
+      recurrence: 'weekly',
+      note: 'Notiz mit "Anführungszeichen"\nund Zeilenumbruch',
+      assignee: 'Daniel',
+      steps: [{ id: 'step-1', title: 'Changelog prüfen', completed: true, position: 0 }],
+    }),
+  ];
+
+  const json = exportPlinglistBackupJson(lists, tasks);
+  const parsed = JSON.parse(json) as { format: string; lists: TaskList[]; tasks: TaskItem[] };
+  assert.equal(parsed.format, 'plinglist-backup-v1');
+  assert.equal(parsed.lists[1].shared, false);
+  assert.equal(parsed.lists[1].inviteToken, null);
+  assert.equal(parsed.lists[1].readonlyInviteToken ?? null, null);
+
+  const restored = importPlinglistBackupJson(json, formatHlc(9500, 0, 'res'));
+  assert.equal(restored.lists.length, 2);
+  assert.equal(restored.lists[1].folder, 'Arbeit');
+  assert.equal(restored.tasks[0].steps[0].title, 'Changelog prüfen');
+  assert.equal(restored.tasks[0].assignee, 'Daniel');
+  assert.equal(restored.tasks[0].recurrence, 'weekly');
+
+  const csv = exportPlinglistCsv(lists, tasks);
+  const csvRestored = importMicrosoftToDoCsv(csv, formatHlc(9600, 0, 'csv'));
+  assert.equal(csvRestored.lists[0].title, 'Projekt, Q4');
+  assert.equal(csvRestored.tasks[0].title, 'Release vorbereiten');
+  assert.equal(csvRestored.tasks[0].dueDate, '2026-12-05');
+  assert.equal(csvRestored.tasks[0].starred, true);
+  assert.match(csvRestored.tasks[0].note, /Notiz mit "Anführungszeichen"/);
 });

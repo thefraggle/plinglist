@@ -521,3 +521,65 @@ export function getDueReminderTasks(
     return Number.isFinite(dueMs) && dueMs <= nowMs;
   });
 }
+
+/**
+ * Extracts a standalone @name assignee token from quick-add input without
+ * matching email addresses like user@example.com.
+ */
+export function extractInlineAssignee(rawTitle: string): {
+  title: string;
+  assignee: string | null;
+} {
+  const trimmed = rawTitle.trim();
+  if (!trimmed) {
+    return { title: '', assignee: null };
+  }
+  const match = trimmed.match(/(?:^|\s)@([\p{L}\p{N}_-]{1,32})(?=\s|$)/u);
+  if (!match) {
+    return { title: trimmed, assignee: null };
+  }
+  const assignee = match[1];
+  const stripped = trimmed
+    .replace(match[0], match[0].startsWith(' ') ? ' ' : '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+  return {
+    title: stripped || trimmed,
+    assignee,
+  };
+}
+
+/**
+ * Parses pasted multi-line checklists (bullets, numbered lists, Markdown [ ] / [x])
+ * into individual task entries while ignoring blank lines.
+ */
+export function parseMultilineTaskLines(
+  rawText: string,
+): Array<{ title: string; completed: boolean }> {
+  const results: Array<{ title: string; completed: boolean }> = [];
+  for (const rawLine of rawText.split(/\r?\n/)) {
+    let line = rawLine.trim();
+    if (!line) continue;
+
+    let completed = false;
+    // Strip optional list bullet or numbering first (e.g. "- ", "* ", "• ", "1. ", "1) ")
+    line = line.replace(/^(?:[-*•]|\d+[.)])\s+/, '').trim();
+
+    // Detect & strip Markdown / Unicode checkbox markers
+    const checkedMatch = line.match(/^(?:\[[xX]\]|[✓✔☑])\s*(.*)$/);
+    if (checkedMatch) {
+      completed = true;
+      line = checkedMatch[1].trim();
+    } else {
+      const uncheckedMatch = line.match(/^(?:\[\s?\]|[☐○])\s*(.*)$/);
+      if (uncheckedMatch) {
+        line = uncheckedMatch[1].trim();
+      }
+    }
+
+    if (line) {
+      results.push({ title: line, completed });
+    }
+  }
+  return results;
+}

@@ -5,8 +5,11 @@ import {
   compareHlc,
   computeNextDueDate,
   deriveSyncTopic,
+  exportPlinglistBackupJson,
+  exportPlinglistCsv,
   importMicrosoftToDoCsv,
   importMicrosoftToDoJson,
+  importPlinglistBackupJson,
   importWunderlistJson,
   mergeListLww,
   mergeTaskLww,
@@ -1242,6 +1245,28 @@ export class PlinglistStore {
     return task;
   }
 
+  updateTaskStepTitle(taskId: string, stepId: string, nextTitle: string): TaskItem {
+    const clean = nextTitle.trim();
+    if (!clean) {
+      throw new Error('Step title must not be empty');
+    }
+    const task = this.requireWritableTask(taskId);
+    const step = task.steps.find((s) => s.id === stepId);
+    if (!step) {
+      throw new Error(`Step not found: ${stepId}`);
+    }
+    if (step.title === clean) {
+      return task;
+    }
+    const hlc = this.clock.now();
+    step.title = clean;
+    task.updatedAt = new Date().toISOString();
+    task.hlc = hlc;
+    task.fieldHlcs = { ...task.fieldHlcs, steps: hlc };
+    this.persist();
+    return task;
+  }
+
   deleteTaskStep(taskId: string, stepId: string): TaskItem {
     const task = this.requireWritableTask(taskId);
     const hlc = this.clock.now();
@@ -1440,14 +1465,26 @@ export class PlinglistStore {
     return purged;
   }
 
+  exportBackupJson(): string {
+    return exportPlinglistBackupJson(this.lists, this.tasks);
+  }
+
+  exportBackupCsv(): string {
+    return exportPlinglistCsv(this.lists, this.tasks);
+  }
+
   importJson(rawInput: string): { importedLists: number; importedTasks: number } {
     const trimmed = rawInput.replace(/^\uFEFF/, '').trim();
     const hlc = this.clock.now();
 
     let result;
+    let isPlinglistBackup = false;
     if (trimmed.startsWith('{')) {
       const parsed = JSON.parse(trimmed) as Record<string, unknown>;
-      if (parsed && typeof parsed === 'object' && 'data' in parsed) {
+      if (parsed && typeof parsed === 'object' && parsed.format === 'plinglist-backup-v1') {
+        result = importPlinglistBackupJson(trimmed, hlc);
+        isPlinglistBackup = true;
+      } else if (parsed && typeof parsed === 'object' && 'data' in parsed) {
         result = importWunderlistJson(trimmed, hlc);
       } else if (parsed && typeof parsed === 'object' && Array.isArray(parsed.lists)) {
         result = importMicrosoftToDoJson(trimmed, hlc);
@@ -1459,12 +1496,36 @@ export class PlinglistStore {
     }
 
     const suffix = deriveWorkspaceSuffix(this.syncKey);
+    const scopeId = (id: string): string => (id.endsWith(`-${suffix}`) ? id : `${id}-${suffix}`);
+    const defaultTasksId = this.getDefaultTasksListId();
+    const existingGroceriesList = this.lists.find(
+      (l) => l.deletedAt === null && (l.id === 'list-groceries' || l.id.startsWith('list-groceries-')),
+    );
+    const remappedListIds = new Map<string, string>();
     const existingListIds = new Set(this.lists.map((l) => l.id));
     let importedLists = 0;
     for (const rawList of result.lists) {
+      if (
+        isPlinglistBackup &&
+        (rawList.id === 'list-tasks' || rawList.id.startsWith('list-tasks-'))
+      ) {
+        remappedListIds.set(rawList.id, defaultTasksId);
+        continue;
+      }
+      if (
+        isPlinglistBackup &&
+        existingGroceriesList &&
+        (rawList.id === 'list-groceries' || rawList.id.startsWith('list-groceries-'))
+      ) {
+        remappedListIds.set(rawList.id, existingGroceriesList.id);
+        continue;
+      }
+      const scopedId =
+        isPlinglistBackup && existingListIds.has(rawList.id) ? rawList.id : scopeId(rawList.id);
+      remappedListIds.set(rawList.id, scopedId);
       const list: TaskList = {
         ...rawList,
-        id: `${rawList.id}-${suffix}`,
+        id: scopedId,
       };
       if (!existingListIds.has(list.id)) {
         this.lists.push(list);
@@ -1476,10 +1537,15 @@ export class PlinglistStore {
     const existingTasksById = new Map(this.tasks.map((task) => [task.id, task]));
     let importedTasks = 0;
     for (const rawTask of result.tasks) {
+      const targetListId = remappedListIds.get(rawTask.listId) ?? scopeId(rawTask.listId);
+      const scopedTaskId =
+        isPlinglistBackup && existingTasksById.has(rawTask.id)
+          ? rawTask.id
+          : scopeId(rawTask.id);
       const task: TaskItem = {
         ...rawTask,
-        id: `${rawTask.id}-${suffix}`,
-        listId: `${rawTask.listId}-${suffix}`,
+        id: scopedTaskId,
+        listId: targetListId,
       };
       const existing = existingTasksById.get(task.id);
       if (existing) {
