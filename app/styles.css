@@ -1022,7 +1022,9 @@ textarea:disabled {
   color: var(--text-muted);
   display: flex;
   flex-wrap: wrap;
-  gap: 0.55rem;
+  align-items: center;
+  gap: 0.35rem 0.5rem;
+  padding: 0 0.15rem;
 }
 
 .task-star-btn {
@@ -1846,20 +1848,48 @@ a.link-inline:hover {
   font-weight: 600;
 }
 
-.task-tag-chip {
-  padding: 0 0.35rem;
+.task-tag-chip,
+.task-link-chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 0;
+  height: auto;
+  padding: 0.08rem 0.42rem;
+  border: 1px solid transparent;
   border-radius: 0.35rem;
+  box-shadow: none;
   background-color: var(--bg-subtle);
   color: var(--brand);
+  font-size: 0.78rem;
   font-weight: 500;
+  line-height: 1.35;
+}
+
+/* Expand touch target slightly without inflating visual row height */
+.task-tag-chip:not([data-loading="true"])::after,
+.task-link-chip::after {
+  content: "";
+  position: absolute;
+  inset: -0.2rem -0.15rem;
+}
+
+.task-tag-chip:hover:not(:disabled),
+.task-link-chip:hover {
+  border-color: var(--brand);
+}
+
+.task-tag-chip:active:not(:disabled),
+.task-link-chip:active {
+  opacity: 0.8;
+}
+
+.task-link-chip:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
 }
 
 .task-link-chip {
-  padding: 0 0.35rem;
-  border-radius: 0.35rem;
-  background-color: var(--bg-subtle);
-  color: var(--brand);
-  font-weight: 500;
   text-decoration: underline;
   text-underline-offset: 2px;
 }

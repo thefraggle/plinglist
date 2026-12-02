@@ -2041,3 +2041,12 @@ test('web-app wires planned group headers, step inline editing, keyboard shortcu
   assert.match(stylesCss, /\.planned-group-header/);
   assert.match(stylesCss, /\.step-title-input/);
 });
+
+test('task-tag-chip overrides global 44px button height and aligns inline inside task-meta', () => {
+  const stylesCss = fs.readFileSync(path.resolve('app/styles.css'), 'utf8');
+  assert.match(stylesCss, /\.task-meta\s*\{[^}]*align-items:\s*center;/s);
+  assert.match(
+    stylesCss,
+    /\.task-tag-chip,\s*\.task-link-chip\s*\{[^}]*min-height:\s*0;[^}]*box-shadow:\s*none;/s,
+  );
+});
