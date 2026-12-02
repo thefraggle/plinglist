@@ -10,14 +10,14 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Plinglist" />
-    <title>Plinglist — Pling. Done.</title>
+    <title>Plinglist · Pling. Done.</title>
     <meta
       name="description"
       content="Pling. Done. – Die einfache To-Do- & Einkaufsliste, die bleibt. Sofort lokal speichern, offline nutzen und ohne Account per Link synchronisieren."
     />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Plinglist" />
-    <meta property="og:title" content="Plinglist — Pling. Done." />
+    <meta property="og:title" content="Plinglist · Pling. Done." />
     <meta
       property="og:description"
       content="Pling. Done. – Die einfache To-Do- & Einkaufsliste, die bleibt. Sofort lokal speichern, offline nutzen und ohne Account per Link synchronisieren."
@@ -27,7 +27,7 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Plinglist — Pling. Done." />
+    <meta name="twitter:title" content="Plinglist · Pling. Done." />
     <meta
       name="twitter:description"
       content="Pling. Done. – Die einfache To-Do- & Einkaufsliste, die bleibt. Sofort lokal speichern, offline nutzen und ohne Account per Link synchronisieren."
@@ -614,7 +614,7 @@
     <dialog id="taskDetailDialog" closedby="any" aria-labelledby="taskDetailDialogTitle">
       <div class="dialog-shell">
         <div class="dialog-header">
-          <h2 id="taskDetailDialogTitle" data-i18n="task.steps">Details</h2>
+          <h2 id="taskDetailDialogTitle" data-i18n="task.detailTitle">Aufgabendetails</h2>
           <button type="button" class="btn-ghost btn-compact" data-close-dialog="taskDetailDialog" data-i18n="dialog.close">
             Schließen
           </button>
@@ -1011,6 +1011,35 @@
               <span data-i18n="settings.aboutMacSoon">macOS (bald)</span>
               <span aria-hidden="true">·</span>
               <span data-i18n="settings.aboutAndroidSoon">Android (Beta)</span>
+            </div>
+            <div class="settings-about-actions">
+              <button
+                type="button"
+                id="aboutShareAppBtn"
+                class="btn-secondary btn-compact"
+                data-i18n="settings.shareAppBtn"
+              >
+                Plinglist empfehlen
+              </button>
+              <a
+                id="aboutRateAppLink"
+                href="https://apps.apple.com/app/id6839056838?action=write-review"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="btn-secondary btn-compact link-btn"
+                data-i18n="settings.rateAppBtn"
+                hidden
+              >
+                App bewerten
+              </a>
+              <a
+                id="aboutFeedbackLink"
+                href="mailto:hey@goork.de?subject=Plinglist%20Feedback"
+                class="btn-secondary btn-compact link-btn"
+                data-i18n="settings.feedbackBtn"
+              >
+                Feedback senden
+              </a>
             </div>
             <div class="settings-about-footer">
               <p data-i18n="settings.aboutFooter"></p>

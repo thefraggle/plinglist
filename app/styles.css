@@ -1432,6 +1432,24 @@ dialog::backdrop {
   flex-wrap: wrap;
 }
 
+#detailStarBtn,
+#detailMyDayBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+}
+
+#detailMyDayBtn[aria-pressed="true"] {
+  border-color: var(--brand);
+  color: var(--brand);
+}
+
+#detailStarBtn[aria-pressed="true"] {
+  border-color: var(--star-color);
+  color: var(--star-color);
+}
+
 .field-group {
   display: flex;
   flex-direction: column;
@@ -1626,6 +1644,33 @@ input[type="text"].step-title-input:focus-visible {
 
 .settings-about-apps {
   margin-bottom: 1rem;
+}
+
+.settings-about-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.link-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  border-radius: 0.6rem;
+  border: 1px solid var(--border-color);
+  box-shadow: var(--shadow-xs);
+  font-weight: 500;
+  text-decoration: none;
+  color: var(--text-primary);
+  cursor: pointer;
+  user-select: none;
+}
+
+.link-btn:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
 }
 
 .settings-about-footer {

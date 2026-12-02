@@ -53,7 +53,7 @@ npx cap add ios && npx cap sync ios
 npx cap add android && npx cap sync android
 ```
 
-All native WebView integration code (`isNativeShellOrigin()`, `getShareBaseOrigin()`, `extractSyncKeyFromInput()`, `extractInviteTokenFromInput()`, `detectNativeOsInfo()`, `@capacitor/app` deep-link & back-gesture handling, `@capacitor/local-notifications` reminder scheduling, and `plinglist://` deep-link handling) is part of the public `app/` codebase. For public forks or redistributed binaries, follow [TRADEMARK.md](TRADEMARK.md) and choose your own app ID, icons, and branding.
+All native WebView integration code (`isNativeShellOrigin()`, `getShareBaseOrigin()`, `getStoreRateUrl()`, `extractSyncKeyFromInput()`, `extractInviteTokenFromInput()`, `detectNativeOsInfo()`, `@capacitor/app` deep-link & stepped back-gesture navigation `dialog -> drawer -> search -> My Day -> double-back exit`, `@capacitor/local-notifications` reminder scheduling, and `plinglist://` deep-link handling) is part of the public `app/` codebase. For public forks or redistributed binaries, follow [TRADEMARK.md](TRADEMARK.md) and choose your own app ID, icons, and branding.
 
 ---
 
@@ -62,7 +62,7 @@ All native WebView integration code (`isNativeShellOrigin()`, `getShareBaseOrigi
 Requires **Node.js 22+**.
 
 ```bash
-# Run the test suite across core, server, and app (64 tests)
+# Run the test suite across core, server, and app (66 tests)
 npm test
 
 # Build the browser bundle into app/dist/
@@ -88,7 +88,7 @@ docker compose up -d --build
 
 ### Syncing Away from Home (No Public Port Forwarding Needed)
 
-- **Home Wi-Fi / LAN only (0 open ports):** Plinglist is local-first with field-level HLC merge — add and check off tasks offline on the go, and changes merge automatically once your device reconnects to home Wi-Fi.
+- **Home Wi-Fi / LAN only (0 open ports):** Plinglist is local-first with field-level HLC merge: add and check off tasks offline on the go, and changes merge automatically once your device reconnects to home Wi-Fi.
 - **Tailscale / WireGuard (0 open ports):** Run `tailscale serve` for automatic `https://<node>.<tailnet>.ts.net` TLS (satisfying iOS App Transport Security & browser HTTPS rules) and enter that URL under *Settings → Sync & Import → Server URL* for live sync anywhere.
 - **Reverse proxy / tunnel (external guests only):** Expose via Caddy, Traefik, or Cloudflare Tunnel only if you share `?join=` invite links with people outside your private VPN/Tailnet.
 
@@ -97,7 +97,7 @@ docker compose up -d --build
 ## Documentation & Governance
 
 - [ARCHITECTURE.md](ARCHITECTURE.md) — System diagram, HLC conflict resolution, SQLite WAL schema, and API contract
-- [CHANGELOG.md](CHANGELOG.md) — Release history (`v0.1.0` – `v0.1.45`)
+- [CHANGELOG.md](CHANGELOG.md) — Release history (`v0.1.0` – `v0.1.46`)
 - [CONTRIBUTING.md](CONTRIBUTING.md) — Coding, TDD, and i18n guidelines
 - [SECURITY.md](SECURITY.md) — Vulnerability disclosure policy
 - [TRADEMARK.md](TRADEMARK.md) — Mandatory rebranding policy for forks and public deployments

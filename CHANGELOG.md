@@ -2,6 +2,18 @@
 
 All notable changes to **Plinglist** are documented in this file.
 
+## [0.1.46] - 2026-12-02
+
+### Deutsch
+- Überarbeitete Aufgabendetails mit klarer Kopfzeile, eindeutigem Wichtig-Button und kompakten #Tag-Pills in der Aufgabenliste.
+- Flüssigere Zurück-Navigation über Suche und Unteransichten sowie direkte Optionen zum Empfehlen, Bewerten und Feedback-Senden unter „Über“.
+- Gruppierte Zeitabschnitte in „Geplant“, mehrzeiliges Einfügen und 1-Klick-Export als JSON- oder CSV-Backup.
+
+### English
+- Refined task details with a clear header, unambiguous Starred toggle, and compact inline #tag pills in task lists.
+- Smoother Back navigation across search and sub-views, plus quick Share, Rate, and Feedback actions in About.
+- Grouped time sections in Planned, multi-line checklist paste, and 1-click local JSON & CSV backup export.
+
 ## [0.1.45] - 2026-12-01
 
 ### Deutsch

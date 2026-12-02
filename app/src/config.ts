@@ -4,7 +4,11 @@ export const UMAMI_SCRIPT_URL = 'https://telemetry.goork.de/analytics.js';
 export const UMAMI_APP_WEBSITE_ID = '6d1cc9ed-af01-4760-8f34-6e2c20a80f72';
 export const APTABASE_HOST = 'https://telemetry-apps.goork.de';
 export const APTABASE_APP_KEY = 'A-SH-5202606573';
-export const APP_VERSION = '0.1.45';
+export const APP_VERSION = '0.1.46';
+export const IOS_APP_STORE_REVIEW_URL =
+  'https://apps.apple.com/app/id6839056838?action=write-review';
+export const ANDROID_PLAY_STORE_URL =
+  'https://play.google.com/store/apps/details?id=de.goork.plinglist';
 
 /**
  * Diagnostic telemetry is strictly limited to the official hosted plinglist.app instance.
@@ -227,4 +231,24 @@ export function detectNativeOsInfo(
   }
 
   return { osName: 'Web', osVersion: 'unknown' };
+}
+
+/**
+ * Resolves the platform-appropriate store review URL for iOS, iPadOS, macOS, and Android.
+ * Returns null on desktop web browsers where no native app store applies.
+ */
+export function getStoreRateUrl(osName?: string, nativeShell?: boolean): string | null {
+  const resolvedOs = osName ?? detectNativeOsInfo().osName;
+  const isNative = nativeShell ?? isNativeShellOrigin();
+  if (resolvedOs === 'Android' && isNative) {
+    return ANDROID_PLAY_STORE_URL;
+  }
+  if (
+    resolvedOs === 'iOS' ||
+    resolvedOs === 'iPadOS' ||
+    (resolvedOs === 'macOS' && isNative)
+  ) {
+    return IOS_APP_STORE_REVIEW_URL;
+  }
+  return null;
 }

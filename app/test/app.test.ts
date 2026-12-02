@@ -4,7 +4,9 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
+  ANDROID_PLAY_STORE_URL,
   DEFAULT_SERVER_URL,
+  IOS_APP_STORE_REVIEW_URL,
   OFFICIAL_APP_ORIGIN,
   UMAMI_APP_WEBSITE_ID,
   detectNativeOsInfo,
@@ -12,6 +14,7 @@ import {
   extractSyncKeyFromInput,
   getDefaultServerUrl,
   getShareBaseOrigin,
+  getStoreRateUrl,
   isNativeShellOrigin,
   isOfficialCloudOrigin,
   normalizeServerUrl,
@@ -56,11 +59,11 @@ test('i18n dictionaries have 100% key parity between en and de', () => {
   assert.equal(t('en', 'toast.plingDone'), 'Pling. Done.');
   assert.equal(
     t('de', 'task.emptyView'),
-    'Pling. Done. — Alles erledigt. Bereit für neue Aufgaben.',
+    'Pling. Done. Alles erledigt. Bereit für neue Aufgaben.',
   );
   assert.equal(
     t('en', 'task.emptyView'),
-    'Pling. Done. — Nothing open here. Ready when you are.',
+    'Pling. Done. Nothing open here. Ready when you are.',
   );
   assert.match(t('de', 'legal.copyrightBody'), /Microsoft Corporation/i);
   assert.match(t('en', 'legal.copyrightBody'), /Microsoft Corporation/i);
@@ -2049,4 +2052,37 @@ test('task-tag-chip overrides global 44px button height and aligns inline inside
     stylesCss,
     /\.task-tag-chip,\s*\.task-link-chip\s*\{[^}]*min-height:\s*0;[^}]*box-shadow:\s*none;/s,
   );
+});
+
+test('task detail title, dynamic SVG star button, stepped back navigation, about actions, and zero em-dashes', () => {
+  assert.equal(getStoreRateUrl('Android', true), ANDROID_PLAY_STORE_URL);
+  assert.equal(getStoreRateUrl('Android', false), null);
+  assert.equal(getStoreRateUrl('iOS', true), IOS_APP_STORE_REVIEW_URL);
+  assert.equal(getStoreRateUrl('iPadOS', false), IOS_APP_STORE_REVIEW_URL);
+  assert.equal(getStoreRateUrl('macOS', true), IOS_APP_STORE_REVIEW_URL);
+  assert.equal(getStoreRateUrl('macOS', false), null);
+  assert.equal(getStoreRateUrl('Web', false), null);
+
+  const indexHtml = fs.readFileSync(path.resolve('app/index.html'), 'utf8');
+  assert.match(indexHtml, /id="taskDetailDialogTitle"\s+data-i18n="task\.detailTitle"/);
+  assert.match(indexHtml, /id="aboutShareAppBtn"/);
+  assert.match(indexHtml, /id="aboutRateAppLink"/);
+  assert.match(indexHtml, /id="aboutFeedbackLink"/);
+  assert.doesNotMatch(indexHtml, /\u2014/);
+
+  const webAppTs = fs.readFileSync(path.resolve('app/src/web-app.ts'), 'utf8');
+  assert.match(webAppTs, /setDetailStarButtonState\(starBtn, task\.starred, store\.locale\)/);
+  assert.match(webAppTs, /task\.starAdd/);
+  assert.match(webAppTs, /task\.starRemove/);
+  assert.doesNotMatch(webAppTs, /`[^`]*☆[^`]*nav\.starred/);
+  assert.match(webAppTs, /toast\.pressBackToExit/);
+  assert.match(webAppTs, /activeView !== 'my-day'/);
+
+  const i18nTs = fs.readFileSync(path.resolve('app/src/i18n.ts'), 'utf8');
+  assert.doesNotMatch(i18nTs, /\u2014/);
+  for (const locale of SUPPORTED_LOCALES) {
+    if (locale === 'en' || locale === 'de') continue;
+    const locSrc = fs.readFileSync(path.resolve(`app/src/locales/${locale}.ts`), 'utf8');
+    assert.doesNotMatch(locSrc, /\u2014/, `${locale}.ts must not contain em-dashes`);
+  }
 });

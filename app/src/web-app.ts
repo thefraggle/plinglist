@@ -40,6 +40,7 @@ import {
   extractInviteTokenFromInput,
   extractSyncKeyFromInput,
   getShareBaseOrigin,
+  getStoreRateUrl,
   isNativeShellOrigin,
 } from './config.ts';
 import {
@@ -243,6 +244,7 @@ function initApp(initialLocale: SupportedLocale): void {
   let syncRealtimeSubscription = (): void => {};
   let nativeAppActive = true;
   let nativeInBackground = false;
+  let lastNativeBackPressAt = 0;
   let realtimeReady = false;
   let lastSyncAttemptAt = 0;
   const startupParams = new URLSearchParams(window.location.search);
@@ -857,6 +859,42 @@ function initApp(initialLocale: SupportedLocale): void {
     svg.setAttribute('fill', starred ? 'currentColor' : 'none');
   }
 
+  function setDetailStarButtonState(
+    btn: HTMLButtonElement,
+    starred: boolean,
+    locale: SupportedLocale,
+  ): void {
+    btn.setAttribute('aria-pressed', String(starred));
+    let svg = btn.querySelector<SVGSVGElement>('svg.star-icon');
+    let labelSpan = btn.querySelector<HTMLSpanElement>('span.detail-star-label');
+    if (!svg || !labelSpan) {
+      const svgNs = 'http://www.w3.org/2000/svg';
+      svg = document.createElementNS(svgNs, 'svg');
+      svg.setAttribute('class', 'star-icon');
+      svg.setAttribute('width', '16');
+      svg.setAttribute('height', '16');
+      svg.setAttribute('viewBox', '0 0 24 24');
+      svg.setAttribute('stroke', 'currentColor');
+      svg.setAttribute('stroke-width', '2');
+      svg.setAttribute('stroke-linecap', 'round');
+      svg.setAttribute('stroke-linejoin', 'round');
+      svg.setAttribute('aria-hidden', 'true');
+      const polygon = document.createElementNS(svgNs, 'polygon');
+      polygon.setAttribute(
+        'points',
+        '12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2',
+      );
+      svg.appendChild(polygon);
+      labelSpan = document.createElement('span');
+      labelSpan.className = 'detail-star-label';
+      btn.replaceChildren(svg, labelSpan);
+    }
+    svg.setAttribute('fill', starred ? 'currentColor' : 'none');
+    labelSpan.textContent = starred
+      ? t(locale, 'task.starRemove')
+      : t(locale, 'task.starAdd');
+  }
+
   function updateQuickAddDateChip(): void {
     const dueInput = document.getElementById('newTaskDueDate') as HTMLInputElement | null;
     const dueLabel = document.getElementById('newTaskDueDateLabel') as HTMLElement | null;
@@ -899,6 +937,20 @@ function initApp(initialLocale: SupportedLocale): void {
     if (aboutWebsiteLink) aboutWebsiteLink.href = websiteUrl;
     const helpWebsiteLink = document.getElementById('helpWebsiteLink') as HTMLAnchorElement | null;
     if (helpWebsiteLink) helpWebsiteLink.href = websiteUrl;
+    const aboutRateAppLink = document.getElementById('aboutRateAppLink') as HTMLAnchorElement | null;
+    if (aboutRateAppLink) {
+      const rateUrl = getStoreRateUrl();
+      if (rateUrl) {
+        aboutRateAppLink.href = rateUrl;
+        aboutRateAppLink.hidden = false;
+      } else {
+        aboutRateAppLink.hidden = true;
+      }
+    }
+    const aboutFeedbackLink = document.getElementById('aboutFeedbackLink') as HTMLAnchorElement | null;
+    if (aboutFeedbackLink) {
+      aboutFeedbackLink.href = `mailto:hey@goork.de?subject=${encodeURIComponent(`Plinglist v${APP_VERSION} Feedback`)}`;
+    }
 
     updateQuickAddDateChip();
     updateSyncLabels();
@@ -2142,8 +2194,7 @@ function initApp(initialLocale: SupportedLocale): void {
       : t(store.locale, 'myDay.addToMyDay');
 
     const starBtn = document.getElementById('detailStarBtn') as HTMLButtonElement;
-    starBtn.setAttribute('aria-pressed', String(task.starred));
-    starBtn.textContent = `${task.starred ? '★' : '☆'} ${t(store.locale, 'nav.starred')}`;
+    setDetailStarButtonState(starBtn, task.starred, store.locale);
 
     const isReadOnly = store.isReadOnlyList(task.listId);
     const detailControls: Array<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | HTMLButtonElement | null> = [
@@ -2819,6 +2870,21 @@ function initApp(initialLocale: SupportedLocale): void {
     store.toggleTaskStarred(editingTaskId);
     openTaskDetail(editingTaskId);
     render();
+  });
+
+  document.getElementById('aboutShareAppBtn')?.addEventListener('click', async () => {
+    const websiteUrl = LOCALE_META[store.locale]?.websiteOriginUrl ?? 'https://plinglist.com';
+    if (typeof navigator.share === 'function') {
+      try {
+        await navigator.share({ title: 'Plinglist', url: websiteUrl });
+        trackDiagnostic('app_shared');
+        return;
+      } catch (err) {
+        if (err instanceof Error && err.name === 'AbortError') return;
+      }
+    }
+    await copyToClipboardOrSelect(websiteUrl, null, 'list.inviteCopied');
+    trackDiagnostic('app_shared');
   });
 
   function addPendingStepFromDetailInput(): void {
@@ -3729,7 +3795,27 @@ function initApp(initialLocale: SupportedLocale): void {
       closeMobileDrawer();
       return true;
     }
-    return false;
+    if (searchExpanded || searchQuery.trim().length > 0) {
+      searchQuery = '';
+      searchExpanded = false;
+      if (searchInput) searchInput.value = '';
+      render();
+      return true;
+    }
+    if (activeView !== 'my-day') {
+      activeView = 'my-day';
+      syncUrlFromViewState();
+      render();
+      return true;
+    }
+    const now = Date.now();
+    if (now - lastNativeBackPressAt < 2200) {
+      lastNativeBackPressAt = 0;
+      return false;
+    }
+    lastNativeBackPressAt = now;
+    showToast(t(store.locale, 'toast.pressBackToExit'));
+    return true;
   }
 
   const capacitorAppPlugin = (
