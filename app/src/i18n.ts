@@ -142,7 +142,7 @@ export const TRANSLATIONS = {
       'Switch seamlessly from Wunderlist or Microsoft To Do via JSON or CSV import under Settings → Sync & Import (export CSV via outlook.live.com → To Do or JSON via account.microsoft.com/privacy), or export a local JSON/CSV backup anytime in one click. Deleted tasks and lists remain recoverable in Trash for 7 days.',
     'help.tipsTitle': 'Tips, Shortcuts, #Tags & Folders',
     'help.tipsBody':
-      'Type #tags or @name in quick-add · Paste multi-line checklists to create multiple tasks at once · Tap any task to edit steps inline, reminder, recurrence & notes · Assign lists to folders to focus My Day per device · Shortcuts: n (new task), 1–5 (views), / (search), ? (help).',
+      'Type #tags, @name, or a trailing due date (today, tomorrow, YYYY-MM-DD) in quick-add · Paste multi-line checklists to create multiple tasks at once · Tap any task to edit steps inline, reminder, recurrence & notes · Assign lists to folders to focus My Day per device · Shortcuts: n (new task), 1–5 (views), / (search), ? (help).',
     'legal.title': 'Legal & Privacy Policy',
     'legal.tabImprint': 'Imprint',
     'legal.tabPrivacy': 'Privacy',
@@ -415,7 +415,7 @@ export const TRANSLATIONS = {
       'Importiere Wunderlist- oder Microsoft-To-Do-Exporte (JSON/CSV) unter Einstellungen → Sync & Import (CSV über outlook.live.com → To Do oder JSON über account.microsoft.com/privacy) oder exportiere jederzeit dein lokales JSON-/CSV-Backup mit einem Klick. Gelöschte Aufgaben und Listen bleiben 7 Tage im Papierkorb.',
     'help.tipsTitle': 'Tipps, Tastenkürzel, #Tags & Ordner',
     'help.tipsBody':
-      'Tippe #tags oder @Name in die Schnelleingabe · Mehrzeilige Checklisten einfügen für Bulk-Aufgaben · Teilschritte im Detailfenster direkt umbenennen · Listen Ordnern zuweisen für den Geräte-Fokus · Kürzel: n (neue Aufgabe), 1–5 (Ansichten), / (Suche), ? (Hilfe).',
+      'Tippe #tags, @Name oder ein Datum am Ende (heute, morgen, YYYY-MM-DD) in die Schnelleingabe · Mehrzeilige Checklisten einfügen für Bulk-Aufgaben · Teilschritte im Detailfenster direkt umbenennen · Listen Ordnern zuweisen für den Geräte-Fokus · Kürzel: n (neue Aufgabe), 1–5 (Ansichten), / (Suche), ? (Hilfe).',
     'legal.title': 'Rechtliches & Datenschutz',
     'legal.tabImprint': 'Impressum',
     'legal.tabPrivacy': 'Datenschutz',
