@@ -33,6 +33,7 @@ import {
   RealtimeSyncBridge,
   SharedListLimitError,
   generateSyncKey,
+  getLocalIsoDate,
   type EventSourceLike,
   type StorageLike,
 } from '../src/store.ts';
@@ -2167,4 +2168,483 @@ test('All view grouping, checklist copy, folder optgroups, quick actions, and re
   assert.match(iosYml, /UIApplicationShortcutItems/);
   assert.match(iosYml, /ShortcutNewTask/);
   assert.match(iosYml, /performActionFor shortcutItem/);
+});
+
+test('initApp renders My Day, Trash -> My Day transitions, All grouping, copy actions, quick actions, and back navigation without ReferenceError', async () => {
+  const indexHtml = fs.readFileSync(path.resolve('app/index.html'), 'utf8');
+
+  class MockClassList {
+    private readonly tokens = new Set<string>();
+    add(...items: string[]): void {
+      for (const item of items) if (item) this.tokens.add(item);
+    }
+    remove(...items: string[]): void {
+      for (const item of items) this.tokens.delete(item);
+    }
+    toggle(item: string, force?: boolean): boolean {
+      if (force === true) {
+        this.tokens.add(item);
+        return true;
+      }
+      if (force === false) {
+        this.tokens.delete(item);
+        return false;
+      }
+      if (this.tokens.has(item)) {
+        this.tokens.delete(item);
+        return false;
+      }
+      this.tokens.add(item);
+      return true;
+    }
+    contains(item: string): boolean {
+      return this.tokens.has(item);
+    }
+  }
+
+  class MockElement {
+    tagName: string;
+    id = '';
+    className = '';
+    hidden = false;
+    disabled = false;
+    open = false;
+    value = '';
+    checked = false;
+    readOnly = false;
+    type = '';
+    href = '';
+    title = '';
+    placeholder = '';
+    min = '';
+    max = '';
+    step = '';
+    name = '';
+    tabIndex = 0;
+    children: MockElement[] = [];
+    parentElement: MockElement | null = null;
+    classList = new MockClassList();
+    dataset: Record<string, string> = {};
+    style: Record<string, string> = {};
+    attributes = new Map<string, string>();
+    listeners = new Map<string, Array<(event: any) => unknown>>();
+    focusCount = 0;
+    private _textContent = '';
+
+    constructor(tagName = 'DIV') {
+      this.tagName = tagName.toUpperCase();
+    }
+
+    get childNodes(): MockElement[] {
+      return this.children;
+    }
+
+    get textContent(): string {
+      if (this.children.length === 0) return this._textContent;
+      return `${this._textContent}${this.children.map((c) => c.textContent).join(' ')}`;
+    }
+    set textContent(val: string | null) {
+      this._textContent = val == null ? '' : String(val);
+      this.children = [];
+    }
+
+    get innerHTML(): string {
+      return this.textContent;
+    }
+    set innerHTML(val: string) {
+      this._textContent = val;
+      this.children = [];
+    }
+
+    get options(): MockElement[] {
+      const result: MockElement[] = [];
+      const walk = (node: MockElement): void => {
+        for (const child of node.children) {
+          if (child.tagName === 'OPTION') result.push(child);
+          walk(child);
+        }
+      };
+      walk(this);
+      return result;
+    }
+
+    setAttribute(name: string, value: string): void {
+      const strVal = String(value);
+      this.attributes.set(name, strVal);
+      if (name === 'id') this.id = strVal;
+      if (name === 'class') this.className = strVal;
+      if (name === 'hidden') this.hidden = true;
+      if (name.startsWith('data-')) {
+        const camel = name
+          .slice(5)
+          .replace(/-([a-z])/g, (_, ch: string) => ch.toUpperCase());
+        this.dataset[camel] = strVal;
+      }
+    }
+    getAttribute(name: string): string | null {
+      return this.attributes.get(name) ?? null;
+    }
+    removeAttribute(name: string): void {
+      this.attributes.delete(name);
+      if (name === 'hidden') this.hidden = false;
+    }
+    hasAttribute(name: string): boolean {
+      return this.attributes.has(name);
+    }
+
+    appendChild(child: MockElement): MockElement {
+      child.parentElement = this;
+      this.children.push(child);
+      return child;
+    }
+    append(...nodes: Array<MockElement | string>): void {
+      for (const node of nodes) {
+        if (typeof node === 'string') {
+          this._textContent += node;
+        } else {
+          this.appendChild(node);
+        }
+      }
+    }
+    replaceChildren(...nodes: Array<MockElement | string>): void {
+      this.children = [];
+      this._textContent = '';
+      this.append(...nodes);
+    }
+    remove(): void {
+      if (!this.parentElement) return;
+      this.parentElement.children = this.parentElement.children.filter((c) => c !== this);
+      this.parentElement = null;
+    }
+
+    addEventListener(type: string, fn: (event: any) => unknown): void {
+      const list = this.listeners.get(type) ?? [];
+      list.push(fn);
+      this.listeners.set(type, list);
+    }
+    removeEventListener(type: string, fn: (event: any) => unknown): void {
+      const list = this.listeners.get(type) ?? [];
+      this.listeners.set(
+        type,
+        list.filter((entry) => entry !== fn),
+      );
+    }
+    dispatchEvent(event: Record<string, any>): boolean {
+      const ev = {
+        target: this,
+        currentTarget: this,
+        preventDefault: () => {},
+        stopPropagation: () => {},
+        ...event,
+      };
+      for (const fn of this.listeners.get(ev.type) ?? []) {
+        fn(ev);
+      }
+      return true;
+    }
+    click(): void {
+      this.dispatchEvent({ type: 'click', target: this });
+    }
+    focus(): void {
+      this.focusCount += 1;
+    }
+    select(): void {}
+    showModal(): void {
+      this.open = true;
+    }
+    close(): void {
+      this.open = false;
+      this.dispatchEvent({ type: 'close' });
+    }
+    showPicker(): void {}
+    scrollIntoView(): void {}
+
+    matchesSelector(selector: string): boolean {
+      if (selector.startsWith('#')) return this.id === selector.slice(1);
+      if (selector.startsWith('.')) {
+        const cls = selector.slice(1);
+        return this.className.split(/\s+/).includes(cls) || this.classList.contains(cls);
+      }
+      const attrMatch = selector.match(/^\[([^=\]]+)(?:="([^"]*)")?\]$/);
+      if (attrMatch) {
+        const actual = this.getAttribute(attrMatch[1]);
+        return attrMatch[2] === undefined ? actual !== null : actual === attrMatch[2];
+      }
+      return this.tagName === selector.toUpperCase();
+    }
+    querySelector(selector: string): MockElement | null {
+      return this.querySelectorAll(selector)[0] ?? null;
+    }
+    querySelectorAll(selector: string): MockElement[] {
+      const out: MockElement[] = [];
+      const parts = selector.split(',').map((s) => s.trim());
+      const walk = (node: MockElement): void => {
+        for (const child of node.children) {
+          if (parts.some((part) => child.matchesSelector(part))) out.push(child);
+          walk(child);
+        }
+      };
+      walk(this);
+      return out;
+    }
+    closest(selector: string): MockElement | null {
+      let cur: MockElement | null = this;
+      while (cur) {
+        if (cur.matchesSelector(selector)) return cur;
+        cur = cur.parentElement;
+      }
+      return null;
+    }
+  }
+
+  const setupDom = (initialSearch: string) => {
+    const elementsById = new Map<string, MockElement>();
+    const root = new MockElement('BODY');
+
+    for (const match of indexHtml.matchAll(/<([a-zA-Z0-9-]+)\b([^>]*)\bid="([^"]+)"([^>]*)>/g)) {
+      const [, tag, beforeId, id, afterId] = match;
+      const el = new MockElement(tag);
+      el.setAttribute('id', id);
+      const attrs = `${beforeId} ${afterId}`;
+      const dataViewMatch = attrs.match(/\bdata-view="([^"]+)"/);
+      if (dataViewMatch) el.setAttribute('data-view', dataViewMatch[1]);
+      if (/\bhidden\b/.test(attrs)) el.hidden = true;
+      elementsById.set(id, el);
+      root.appendChild(el);
+    }
+
+    const myDayBtn = new MockElement('BUTTON');
+    myDayBtn.setAttribute('data-view', 'my-day');
+    myDayBtn.className = 'nav-item';
+    root.appendChild(myDayBtn);
+
+    const viewButtons = [
+      myDayBtn,
+      elementsById.get('navSmartStarred')!,
+      elementsById.get('navSmartPlanned')!,
+      elementsById.get('navSmartAll')!,
+      elementsById.get('navSmartTasks')!,
+      elementsById.get('navSmartAssigned')!,
+      elementsById.get('navSmartTrash')!,
+    ].filter(Boolean);
+
+    const mockDoc = {
+      documentElement: new MockElement('HTML'),
+      head: new MockElement('HEAD'),
+      body: root,
+      visibilityState: 'visible',
+      createElement: (tag: string) => new MockElement(tag),
+      createElementNS: (_ns: string, tag: string) => new MockElement(tag),
+      getElementById: (id: string) => elementsById.get(id) ?? null,
+      querySelector: (selector: string) => {
+        if (selector === '.app-shell') return root;
+        for (const btn of viewButtons) {
+          if (btn.matchesSelector(selector)) return btn;
+        }
+        return root.querySelector(selector);
+      },
+      querySelectorAll: (selector: string) => {
+        if (selector.includes('[data-view]')) return viewButtons;
+        if (selector.includes('[data-mobile-view]')) return [];
+        if (selector === 'dialog[open]') return [];
+        return root.querySelectorAll(selector);
+      },
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    };
+
+    const storageMap = new Map<string, string>();
+    const localStorageMock: StorageLike = {
+      getItem: (key) => storageMap.get(key) ?? null,
+      setItem: (key, value) => {
+        storageMap.set(key, value);
+      },
+    };
+
+    const clipboardWrites: string[] = [];
+    const windowListeners = new Map<string, Array<(ev: any) => unknown>>();
+    const locationMock = {
+      origin: 'https://plinglist.app',
+      pathname: '/',
+      search: initialSearch,
+      hash: '',
+      href: `https://plinglist.app/${initialSearch}`,
+    };
+
+    const windowMock = {
+      location: locationMock,
+      localStorage: localStorageMock,
+      history: {
+        replaceState: (_state: unknown, _title: string, url: string) => {
+          const [pathPart, queryPart = ''] = url.split('?');
+          locationMock.pathname = pathPart || '/';
+          locationMock.search = queryPart ? `?${queryPart}` : '';
+          locationMock.href = `https://plinglist.app${locationMock.pathname}${locationMock.search}`;
+        },
+      },
+      matchMedia: () => ({ matches: false, addEventListener: () => {} }),
+      addEventListener: (type: string, fn: (ev: any) => unknown) => {
+        const list = windowListeners.get(type) ?? [];
+        list.push(fn);
+        windowListeners.set(type, list);
+      },
+      removeEventListener: () => {},
+      setTimeout: () => 1,
+      clearTimeout: () => {},
+      setInterval: () => 1,
+      clearInterval: () => {},
+      requestAnimationFrame: (fn: () => void) => {
+        fn();
+        return 1;
+      },
+      innerWidth: 1280,
+    };
+
+    const navigatorMock = {
+      language: 'de-DE',
+      languages: ['de-DE'],
+      userAgent: 'Mozilla/5.0 (Macintosh)',
+      maxTouchPoints: 0,
+      clipboard: {
+        writeText: async (text: string) => {
+          clipboardWrites.push(text);
+        },
+      },
+    };
+
+    return {
+      elementsById,
+      myDayBtn,
+      mockDoc,
+      windowMock,
+      windowListeners,
+      localStorageMock,
+      navigatorMock,
+      clipboardWrites,
+      locationMock,
+    };
+  };
+
+  const prevNavigatorDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  const setNavigator = (value: unknown): void => {
+    Object.defineProperty(globalThis, 'navigator', {
+      configurable: true,
+      writable: true,
+      value,
+    });
+  };
+  const prevGlobals = {
+    window: (globalThis as any).window,
+    document: (globalThis as any).document,
+    HTMLElement: (globalThis as any).HTMLElement,
+    HTMLDialogElement: (globalThis as any).HTMLDialogElement,
+    HTMLInputElement: (globalThis as any).HTMLInputElement,
+    HTMLSelectElement: (globalThis as any).HTMLSelectElement,
+    HTMLButtonElement: (globalThis as any).HTMLButtonElement,
+    HTMLTextAreaElement: (globalThis as any).HTMLTextAreaElement,
+    HTMLFormElement: (globalThis as any).HTMLFormElement,
+    Node: (globalThis as any).Node,
+    Event: (globalThis as any).Event,
+    EventSource: (globalThis as any).EventSource,
+    fetch: globalThis.fetch,
+  };
+
+  try {
+    // 1) Normal startup on My Day -> Trash -> My Day -> All + copy & share actions
+    const dom = setupDom('');
+    const seedStore = new PlinglistStore({ storage: dom.localStorageMock, locale: 'de' });
+    const opmList = seedStore.addList('Projekte', 'OPM');
+    const zebraList = seedStore.addList('ZEBRA', 'OPM');
+    seedStore.addTask({ listId: opmList.id, title: 'Mail Spennemann #iram', myDayDate: getLocalIsoDate() });
+    seedStore.addTask({ listId: zebraList.id, title: 'Status Kundenbefragung', myDayDate: getLocalIsoDate() });
+    const toDelete = seedStore.addTask({ listId: zebraList.id, title: 'Geloeschte Aufgabe' });
+    seedStore.deleteTask(toDelete.id);
+
+    (globalThis as any).window = dom.windowMock;
+    (globalThis as any).document = dom.mockDoc;
+    setNavigator(dom.navigatorMock);
+    (globalThis as any).HTMLElement = MockElement;
+    (globalThis as any).HTMLDialogElement = MockElement;
+    (globalThis as any).HTMLInputElement = MockElement;
+    (globalThis as any).HTMLSelectElement = MockElement;
+    (globalThis as any).HTMLButtonElement = MockElement;
+    (globalThis as any).HTMLTextAreaElement = MockElement;
+    (globalThis as any).HTMLFormElement = MockElement;
+    (globalThis as any).Node = MockElement;
+    (globalThis as any).EventSource = undefined;
+    (globalThis as any).fetch = async () => new Response(JSON.stringify({ ok: false }), { status: 503 });
+    (globalThis as any).Event = class MockEvent {
+      type: string;
+      constructor(type: string) {
+        this.type = type;
+      }
+    };
+
+    const { initApp } = await import('../src/web-app.ts');
+    initApp('de');
+
+    const activeList = dom.elementsById.get('activeTasksList')!;
+    const copyChecklistBtn = dom.elementsById.get('copyChecklistBtn')!;
+    const trashBtn = dom.elementsById.get('navSmartTrash')!;
+    const allBtn = dom.elementsById.get('navSmartAll')!;
+    const aboutShareBtn = dom.elementsById.get('aboutShareAppBtn')!;
+
+    assert.equal(activeList.children.length, 2, 'My Day must render both open tasks on initial load');
+    assert.equal(copyChecklistBtn.hidden, false);
+
+    trashBtn.click();
+    assert.equal(copyChecklistBtn.hidden, true, 'Trash view must hide copyChecklistBtn');
+    assert.match(activeList.textContent, /Geloeschte Aufgabe/);
+
+    dom.myDayBtn.click();
+    assert.equal(activeList.children.length, 2, 'Switching Trash -> My Day must replace trash rows with 2 tasks');
+    assert.doesNotMatch(activeList.textContent, /Geloeschte Aufgabe/);
+
+    allBtn.click();
+    assert.ok(activeList.querySelectorAll('.planned-group-header').length >= 2, 'All view must render list headers');
+
+    copyChecklistBtn.click();
+    await Promise.resolve();
+    assert.ok(
+      dom.clipboardWrites.some((entry) => entry.includes('- [ ] Mail Spennemann #iram')),
+      'copyChecklistBtn must copy markdown checklist via copyWithFeedback',
+    );
+
+    aboutShareBtn.click();
+    await Promise.resolve();
+    assert.ok(
+      dom.clipboardWrites.some((entry) => entry === 'https://plinglist.de'),
+      'aboutShareAppBtn must copy website URL via copyWithFeedback',
+    );
+
+    // 2) Deep-link startup on ?view=trash&action=new must switch to My Day, clean URL, and focus #newTaskTitle
+    const quickDom = setupDom('?view=trash&action=new');
+    (globalThis as any).window = quickDom.windowMock;
+    (globalThis as any).document = quickDom.mockDoc;
+    setNavigator(quickDom.navigatorMock);
+
+    initApp('de');
+    assert.equal(quickDom.elementsById.get('newTaskTitle')!.focusCount > 0, true);
+    assert.equal(quickDom.locationMock.search, '');
+    for (const fn of dom.windowListeners.get('pagehide') ?? []) fn({});
+    for (const fn of quickDom.windowListeners.get('pagehide') ?? []) fn({});
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  } finally {
+    (globalThis as any).window = prevGlobals.window;
+    (globalThis as any).document = prevGlobals.document;
+    if (prevNavigatorDescriptor) {
+      Object.defineProperty(globalThis, 'navigator', prevNavigatorDescriptor);
+    }
+    (globalThis as any).HTMLElement = prevGlobals.HTMLElement;
+    (globalThis as any).HTMLDialogElement = prevGlobals.HTMLDialogElement;
+    (globalThis as any).HTMLInputElement = prevGlobals.HTMLInputElement;
+    (globalThis as any).HTMLSelectElement = prevGlobals.HTMLSelectElement;
+    (globalThis as any).HTMLButtonElement = prevGlobals.HTMLButtonElement;
+    (globalThis as any).HTMLTextAreaElement = prevGlobals.HTMLTextAreaElement;
+    (globalThis as any).HTMLFormElement = prevGlobals.HTMLFormElement;
+    (globalThis as any).Node = prevGlobals.Node;
+    (globalThis as any).Event = prevGlobals.Event;
+    (globalThis as any).EventSource = prevGlobals.EventSource;
+    globalThis.fetch = prevGlobals.fetch;
+  }
 });

@@ -2,7 +2,7 @@
 
 All notable changes to **Plinglist** are documented in this file.
 
-## [0.1.47] - 2026-12-02
+## [0.1.48] - 2026-12-02
 
 ### Deutsch
 - Ansicht „Alle“ gruppiert Aufgaben übersichtlich nach Listen, und jede Liste lässt sich per Klick als Markdown-Checkliste kopieren.

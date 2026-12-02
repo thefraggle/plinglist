@@ -1866,8 +1866,11 @@ function initApp(initialLocale: SupportedLocale): void {
 
     if (activeView === 'trash') {
       if (toggleSearchBtn) toggleSearchBtn.hidden = true;
+      if (copyChecklistBtn) copyChecklistBtn.hidden = true;
       if (searchRowEl) searchRowEl.hidden = true;
       if (emptySearchRescueRow) emptySearchRescueRow.hidden = true;
+      lastRenderedOpenTasks = [];
+      lastRenderedCompletedTasks = [];
       viewTitle.textContent = t(store.locale, 'nav.trash');
       viewSubtitle.textContent = t(store.locale, 'trash.subtitle');
       viewSubtitle.hidden = false;
@@ -2044,11 +2047,11 @@ function initApp(initialLocale: SupportedLocale): void {
       }
       return nodes;
     };
+    const allCompletedTasks = [...recentCompletedTasks, ...archivedCompletedTasks];
     lastRenderedOpenTasks = openTasks;
-    lastRenderedCompletedTasks = completedTasks;
+    lastRenderedCompletedTasks = allCompletedTasks;
     if (copyChecklistBtn) {
-      copyChecklistBtn.hidden =
-        activeView === 'trash' || (openTasks.length === 0 && completedTasks.length === 0);
+      copyChecklistBtn.hidden = openTasks.length === 0 && allCompletedTasks.length === 0;
     }
     const openNodes =
       activeView === 'all' &&
@@ -2705,7 +2708,7 @@ function initApp(initialLocale: SupportedLocale): void {
       lastRenderedOpenTasks,
       lastRenderedOpenTasks.length === 0 ? lastRenderedCompletedTasks : [],
     );
-    void copyToClipboardOrSelect(md, null, 'list.checklistCopied');
+    void copyWithFeedback(md, null, 'list.checklistCopied');
   });
 
   document.getElementById('duplicateListBtn')?.addEventListener('click', () => {
@@ -3012,7 +3015,7 @@ function initApp(initialLocale: SupportedLocale): void {
         if (err instanceof Error && err.name === 'AbortError') return;
       }
     }
-    await copyToClipboardOrSelect(websiteUrl, null, 'list.inviteCopied');
+    await copyWithFeedback(websiteUrl, null, 'list.inviteCopied');
     trackDiagnostic('app_shared');
   });
 
@@ -3852,7 +3855,7 @@ function initApp(initialLocale: SupportedLocale): void {
     }
     if (activeView === 'trash') {
       activeView = 'my-day';
-      syncUrlFromViewState();
+      syncUrlState();
     }
     if (action === 'search') {
       searchExpanded = true;
@@ -3860,7 +3863,7 @@ function initApp(initialLocale: SupportedLocale): void {
       searchInput?.focus();
     } else {
       render();
-      newTaskInput?.focus();
+      (document.getElementById('newTaskTitle') as HTMLInputElement | null)?.focus();
     }
     return true;
   }
@@ -3970,7 +3973,7 @@ function initApp(initialLocale: SupportedLocale): void {
     }
     if (activeView !== 'my-day') {
       activeView = 'my-day';
-      syncUrlFromViewState();
+      syncUrlState();
       render();
       return true;
     }
@@ -4139,4 +4142,8 @@ async function bootstrapApp(): Promise<void> {
   initApp(initialLocale);
 }
 
-void bootstrapApp();
+export { initApp };
+
+if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+  void bootstrapApp();
+}
