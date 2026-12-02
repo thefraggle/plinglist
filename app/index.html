@@ -287,6 +287,20 @@
             </select>
             <button
               type="button"
+              id="copyChecklistBtn"
+              class="btn-icon"
+              data-i18n-aria="list.copyChecklist"
+              title="Als Checkliste kopieren"
+              hidden
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect width="8" height="4" x="8" y="2" rx="1" ry="1" />
+                <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
+                <path d="m9 14 2 2 4-4" />
+              </svg>
+            </button>
+            <button
+              type="button"
               id="renameListBtn"
               class="btn-icon"
               data-i18n-aria="list.rename"
@@ -668,6 +682,7 @@
               <label for="detailReminderInput" data-i18n="task.reminder">Erinnerung</label>
               <input id="detailReminderInput" type="datetime-local" />
               <div class="preset-pills">
+                <button type="button" id="presetRemPlus1hBtn" class="preset-pill" data-i18n="preset.inOneHour">+1 Std.</button>
                 <button type="button" id="presetRemTodayBtn" class="preset-pill" data-i18n="preset.laterToday">Heute 18:00</button>
                 <button type="button" id="presetRemTomorrowBtn" class="preset-pill" data-i18n="preset.tomorrowMorning">Morgen 09:00</button>
               </div>

@@ -583,3 +583,44 @@ export function parseMultilineTaskLines(
   }
   return results;
 }
+
+/**
+ * Formats a list view as a portable Markdown checklist for quick clipboard sharing.
+ */
+export function formatTasksAsMarkdownChecklist(
+  title: string,
+  openTasks: readonly TaskItem[],
+  completedTasks: readonly TaskItem[] = [],
+): string {
+  const lines: string[] = [`# ${title.trim() || 'Plinglist'}`, ''];
+  const appendTask = (task: TaskItem, checked: boolean): void => {
+    const meta: string[] = [];
+    if (task.assignee?.trim()) meta.push(`@${task.assignee.trim()}`);
+    if (task.dueDate) meta.push(task.dueDate);
+    const suffix = meta.length > 0 ? ` (${meta.join(', ')})` : '';
+    lines.push(`- [${checked ? 'x' : ' '}] ${task.title}${suffix}`);
+    for (const step of task.steps) {
+      lines.push(`  - [${step.completed ? 'x' : ' '}] ${step.title}`);
+    }
+  };
+  for (const task of openTasks) appendTask(task, false);
+  for (const task of completedTasks) appendTask(task, true);
+  return lines.join('\n');
+}
+
+/**
+ * Computes a local YYYY-MM-DDTHH:mm reminder timestamp for snooze presets.
+ */
+export function computeSnoozedReminderIso(
+  nowMs: number,
+  mode: 'plus-1h' | 'tomorrow-9am',
+): string {
+  const pad2 = (n: number): string => String(n).padStart(2, '0');
+  const target = new Date(nowMs);
+  if (mode === 'plus-1h') {
+    target.setTime(nowMs + 60 * 60 * 1000);
+    return `${target.getFullYear()}-${pad2(target.getMonth() + 1)}-${pad2(target.getDate())}T${pad2(target.getHours())}:${pad2(target.getMinutes())}`;
+  }
+  target.setDate(target.getDate() + 1);
+  return `${target.getFullYear()}-${pad2(target.getMonth() + 1)}-${pad2(target.getDate())}T09:00`;
+}

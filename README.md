@@ -10,7 +10,7 @@
 Plinglist is a fast, local-first, 22-language successor to **Wunderlist** and **Microsoft To Do** (ahead of the June 30, 2027 Microsoft To Do shutdown).
 
 - **Local-First & Real-Time Sync:** Instant startup (`< 200 ms`), synchronous local writes (`localStorage`), deterministic field-level Last-Write-Wins (HLC) delta sync (`lastPushedHlc`), `< 1s` SSE live wakeup (`GET /api/v1/events` with SHA-256 capability topic hashing and self-echo suppression), and Network-First `Service Worker` offline support (`sw.js`).
-- **8 Smart & Custom Views (Strict YAGNI):** *My Day / Mein Tag* (midnight reset + smart suggestions), *Starred / Wichtig*, *Planned / Geplant* (grouped Overdue/Today/Tomorrow/Week/Later sections with count badges & recurrences), *All / Alle*, *Tasks / Aufgaben*, *Assigned to me / Mir zugewiesen* (incl. inline `@name` quick-add), *Custom & Shared Lists* (`?join=`, grouped in folders with per-device Work/Personal folder focus in smart views, 15-minute in-place recently-completed visibility on shared lists, newest-first completed sorting with relative timestamps, sortable & duplicable), and *7-Day Trash / Papierkorb*, plus inline step editing, multi-line checklist paste, `#hashtags`, debounced live search (`?q=`), desktop shortcuts (`n`, `1`–`5`, `?`, `/`, `Cmd/Ctrl+K`), and URL state (`?view=`).
+- **8 Smart & Custom Views (Strict YAGNI):** *My Day / Mein Tag* (midnight reset + smart suggestions), *Starred / Wichtig*, *Planned / Geplant* (grouped Overdue/Today/Tomorrow/Week/Later sections with count badges & recurrences), *All / Alle* (grouped by list), *Tasks / Aufgaben*, *Assigned to me / Mir zugewiesen* (incl. inline `@name` quick-add), *Custom & Shared Lists* (`?join=`, grouped in folders with per-device Work/Personal folder focus in smart views, 1-click Markdown checklist copy, 15-minute in-place recently-completed visibility on shared lists, newest-first completed sorting with relative timestamps, sortable & duplicable), and *7-Day Trash / Papierkorb*, plus inline step editing, multi-line checklist paste, reminder snooze (`+1h`, `Tomorrow 09:00`), `#hashtags`, debounced live search (`?q=`), Home-screen/PWA quick actions (`?action=new`, `?action=search`), desktop shortcuts (`n`, `1`–`5`, `?`, `/`, `Cmd/Ctrl+K`), and URL state (`?view=`).
 - **Zero-Auth Device Pairing & GDPR Privacy:** Pair devices via Sync-Key (`?pair=`), toggleable Cloud Sync (optional `Local-Only` mode), 7-day trash before automatic GDPR tombstone content scrubbing (or immediate empty/delete), and 1-click workspace erasure (`DELETE /api/v1/sync`).
 - **1-Click Migration & Zero Lock-In Backup:** Built-in importers for **Wunderlist (JSON, incl. folders)** and **Microsoft To Do (JSON & CSV)**, plus **1-click local JSON & CSV backup export** with lossless re-import.
 - **Open Core, Web/PWA & Native Apple / Android Ready:** Defaults to same-origin sync (`getDefaultServerUrl()`) or a configurable custom `Server URL` via `docker compose` (SQLite WAL), plus Capacitor 7 packaging (`de.goork.plinglist`), local background reminder notifications, Universal Links / Android App Links (`/.well-known/`), and automated `v*` tag workflows for iOS, iPadOS, macOS (Mac Catalyst), and Android. Live on the [Apple App Store for iOS & iPadOS](https://apps.apple.com/us/app/plinglist-to-do-checklist/id6839056838) (macOS in review; Android in closed beta).
@@ -62,7 +62,7 @@ All native WebView integration code (`isNativeShellOrigin()`, `getShareBaseOrigi
 Requires **Node.js 22+**.
 
 ```bash
-# Run the test suite across core, server, and app (66 tests)
+# Run the test suite across core, server, and app (69 tests)
 npm test
 
 # Build the browser bundle into app/dist/
@@ -97,7 +97,7 @@ docker compose up -d --build
 ## Documentation & Governance
 
 - [ARCHITECTURE.md](ARCHITECTURE.md) — System diagram, HLC conflict resolution, SQLite WAL schema, and API contract
-- [CHANGELOG.md](CHANGELOG.md) — Release history (`v0.1.0` – `v0.1.46`)
+- [CHANGELOG.md](CHANGELOG.md) — Release history (`v0.1.0` – `v0.1.47`)
 - [CONTRIBUTING.md](CONTRIBUTING.md) — Coding, TDD, and i18n guidelines
 - [SECURITY.md](SECURITY.md) — Vulnerability disclosure policy
 - [TRADEMARK.md](TRADEMARK.md) — Mandatory rebranding policy for forks and public deployments

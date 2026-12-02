@@ -2,6 +2,18 @@
 
 All notable changes to **Plinglist** are documented in this file.
 
+## [0.1.47] - 2026-12-02
+
+### Deutsch
+- Ansicht „Alle“ gruppiert Aufgaben übersichtlich nach Listen, und jede Liste lässt sich per Klick als Markdown-Checkliste kopieren.
+- Listenauswahl im Detailfenster nach Ordnern gruppiert, präziserer Sync ohne Überschreiben unveränderter Felder sowie Snooze-Schnellwahl (+1 Std., Morgen 09:00) bei Erinnerungen.
+- Schnellaktionen für „Neue Aufgabe“ und „Suche“ direkt über das App-Icon.
+
+### English
+- All view groups tasks cleanly by list, and any list can be copied as a Markdown checklist in one click.
+- Folder-grouped list picker in task details, conflict-safe field-level sync for unchanged fields, and quick reminder snooze (+1h, Tomorrow 09:00).
+- Home-screen quick actions for New task and Search.
+
 ## [0.1.46] - 2026-12-02
 
 ### Deutsch

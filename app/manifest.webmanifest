@@ -1,11 +1,25 @@
 {
   "name": "Plinglist",
   "short_name": "Plinglist",
-  "description": "Pling. Done. – The simple to-do list that stays.",
+  "description": "Pling. Done. The simple to-do list that stays.",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#f2f5f4",
   "theme_color": "#f2f5f4",
+  "shortcuts": [
+    {
+      "name": "New task",
+      "short_name": "New task",
+      "url": "./?action=new",
+      "icons": [{ "src": "./favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
+    },
+    {
+      "name": "Search",
+      "short_name": "Search",
+      "url": "./?action=search",
+      "icons": [{ "src": "./favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
+    }
+  ],
   "icons": [
     {
       "src": "./favicon.svg",

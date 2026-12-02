@@ -2086,3 +2086,85 @@ test('task detail title, dynamic SVG star button, stepped back navigation, about
     assert.doesNotMatch(locSrc, /\u2014/, `${locale}.ts must not contain em-dashes`);
   }
 });
+
+test('updateTask preserves unchanged fieldHlcs so concurrent note edits are never overwritten', () => {
+  let mutations = 0;
+  const storeA = new PlinglistStore({
+    storage: createMemoryStorage(),
+    locale: 'de',
+    onLocalMutation: () => {
+      mutations += 1;
+    },
+  });
+  const listId = storeA.getDefaultTasksListId();
+  const task = storeA.addTask({
+    listId,
+    title: 'Sync testen',
+    note: 'Basisnotiz',
+    dueDate: '2026-12-02',
+  });
+  const beforeHlc = task.hlc;
+  const beforeUpdatedAt = task.updatedAt;
+  const beforeFieldHlcs = { ...task.fieldHlcs };
+  mutations = 0;
+
+  // No-op update with identical values must not bump HLC or trigger mutation callback
+  const untouched = storeA.updateTask(task.id, {
+    title: 'Sync testen',
+    dueDate: '2026-12-02',
+    reminderAt: null,
+    recurrence: null,
+    note: 'Basisnotiz',
+    listId,
+    assignee: null,
+  });
+  assert.equal(mutations, 0);
+  assert.equal(untouched.hlc, beforeHlc);
+  assert.equal(untouched.updatedAt, beforeUpdatedAt);
+  assert.deepEqual(untouched.fieldHlcs, beforeFieldHlcs);
+
+  // Updating only dueDate must NOT advance fieldHlcs.note
+  const updated = storeA.updateTask(task.id, {
+    title: 'Sync testen',
+    dueDate: '2026-12-05',
+    reminderAt: null,
+    recurrence: null,
+    note: 'Basisnotiz',
+    listId,
+    assignee: null,
+  });
+  assert.equal(mutations, 1);
+  assert.notEqual(updated.fieldHlcs.dueDate, beforeFieldHlcs.dueDate);
+  assert.equal(updated.fieldHlcs.note, beforeFieldHlcs.note);
+});
+
+test('All view grouping, checklist copy, folder optgroups, quick actions, and reminder snooze are wired across app & CI', () => {
+  const indexHtml = fs.readFileSync(path.resolve('app/index.html'), 'utf8');
+  assert.match(indexHtml, /id="copyChecklistBtn"/);
+  assert.match(indexHtml, /id="presetRemPlus1hBtn"/);
+
+  const webAppTs = fs.readFileSync(path.resolve('app/src/web-app.ts'), 'utf8');
+  assert.match(webAppTs, /activeView === 'all'/);
+  assert.match(webAppTs, /formatTasksAsMarkdownChecklist/);
+  assert.match(webAppTs, /createElement\('optgroup'\)/);
+  assert.match(webAppTs, /applyQuickActionParam/);
+  assert.match(webAppTs, /computeSnoozedReminderIso/);
+  assert.match(webAppTs, /showReminderToast/);
+
+  const manifest = JSON.parse(fs.readFileSync(path.resolve('app/manifest.webmanifest'), 'utf8')) as {
+    shortcuts?: Array<{ url?: string }>;
+  };
+  assert.ok(Array.isArray(manifest.shortcuts) && manifest.shortcuts.length >= 2);
+  assert.ok(manifest.shortcuts.some((s) => s.url === './?action=new'));
+  assert.ok(manifest.shortcuts.some((s) => s.url === './?action=search'));
+
+  const androidYml = fs.readFileSync(path.resolve('.github/workflows/build-android.yml'), 'utf8');
+  assert.match(androidYml, /shortcuts\.xml/);
+  assert.match(androidYml, /android\.app\.shortcuts/);
+  assert.match(androidYml, /plinglist:\/\/open\?action=new/);
+
+  const iosYml = fs.readFileSync(path.resolve('.github/workflows/build-ios-macos.yml'), 'utf8');
+  assert.match(iosYml, /UIApplicationShortcutItems/);
+  assert.match(iosYml, /ShortcutNewTask/);
+  assert.match(iosYml, /performActionFor shortcutItem/);
+});

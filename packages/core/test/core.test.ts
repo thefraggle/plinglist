@@ -6,6 +6,7 @@ import {
   SHARED_RECENTLY_COMPLETED_WINDOW_MS,
   compareHlc,
   computeNextDueDate,
+  computeSnoozedReminderIso,
   deriveSyncTopic,
   exportPlinglistBackupJson,
   exportPlinglistCsv,
@@ -16,6 +17,7 @@ import {
   filterTasksByQuery,
   formatCompletedRelativeLabel,
   formatHlc,
+  formatTasksAsMarkdownChecklist,
   getAllOpenTasks,
   getAssignedTasks,
   getDueReminderTasks,
@@ -777,4 +779,36 @@ test('exportPlinglistBackupJson, importPlinglistBackupJson, and exportPlinglistC
   assert.equal(csvRestored.tasks[0].dueDate, '2026-12-05');
   assert.equal(csvRestored.tasks[0].starred, true);
   assert.match(csvRestored.tasks[0].note, /Notiz mit "Anführungszeichen"/);
+});
+
+test('formatTasksAsMarkdownChecklist and computeSnoozedReminderIso work cleanly', () => {
+  const open = [
+    makeTask({
+      id: 't1',
+      title: 'Hafermilch',
+      dueDate: '2026-12-03',
+      assignee: 'Daniel',
+      steps: [
+        { id: 's1', title: 'Barista-Edition', completed: true, position: 0 },
+        { id: 's2', title: '2 Liter', completed: false, position: 1 },
+      ],
+    }),
+  ];
+  const done = [makeTask({ id: 't2', title: 'Kaffeebohnen', completed: true })];
+  const md = formatTasksAsMarkdownChecklist('Einkauf', open, done);
+  assert.equal(
+    md,
+    [
+      '# Einkauf',
+      '',
+      '- [ ] Hafermilch (@Daniel, 2026-12-03)',
+      '  - [x] Barista-Edition',
+      '  - [ ] 2 Liter',
+      '- [x] Kaffeebohnen',
+    ].join('\n'),
+  );
+
+  const base = new Date(2026, 11, 2, 23, 30, 0, 0).getTime();
+  assert.equal(computeSnoozedReminderIso(base, 'plus-1h'), '2026-12-03T00:30');
+  assert.equal(computeSnoozedReminderIso(base, 'tomorrow-9am'), '2026-12-03T09:00');
 });

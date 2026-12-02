@@ -249,6 +249,12 @@ jobs:
             </intent-filter>`;
               manifest = manifest.replace('</activity>', `${deepLinkFilters}\n        </activity>`);
             }
+            if (!manifest.includes('android.app.shortcuts')) {
+              manifest = manifest.replace(
+                '</activity>',
+                '            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />\n        </activity>',
+              );
+            }
             fs.writeFileSync(manifestPath, manifest);
 
             const lightStylesPath = 'android/app/src/main/res/values/styles.xml';
@@ -330,6 +336,33 @@ jobs:
                 `${resDir}/drawable/splash.xml`,
                 '<?xml version="1.0" encoding="utf-8"?>\n<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">\n    <solid android:color="#F2F5F4" />\n</shape>\n',
               );
+              fs.writeFileSync(
+                `${resDir}/xml/shortcuts.xml`,
+                [
+                  '<?xml version="1.0" encoding="utf-8"?>',
+                  '<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">',
+                  '    <shortcut android:shortcutId="new_task" android:enabled="true" android:icon="@drawable/ic_todo_24" android:shortcutShortLabel="@string/shortcut_new_task">',
+                  '        <intent android:action="android.intent.action.VIEW" android:data="plinglist://open?action=new" android:targetPackage="de.goork.plinglist" android:targetClass="de.goork.plinglist.MainActivity" />',
+                  '    </shortcut>',
+                  '    <shortcut android:shortcutId="search_tasks" android:enabled="true" android:icon="@drawable/ic_todo_24" android:shortcutShortLabel="@string/shortcut_search">',
+                  '        <intent android:action="android.intent.action.VIEW" android:data="plinglist://open?action=search" android:targetPackage="de.goork.plinglist" android:targetClass="de.goork.plinglist.MainActivity" />',
+                  '    </shortcut>',
+                  '</shortcuts>',
+                  '',
+                ].join('\n'),
+              );
+              fs.mkdirSync(`${resDir}/values-de`, { recursive: true });
+              fs.writeFileSync(
+                `${resDir}/values-de/strings.xml`,
+                [
+                  '<?xml version="1.0" encoding="utf-8"?>',
+                  '<resources>',
+                  '    <string name="shortcut_new_task">Neue Aufgabe</string>',
+                  '    <string name="shortcut_search">Suche</string>',
+                  '</resources>',
+                  '',
+                ].join('\n'),
+              );
             }
 
             const stringsPath = 'android/app/src/main/res/values/strings.xml';
@@ -337,6 +370,12 @@ jobs:
               let stringsXml = fs.readFileSync(stringsPath, 'utf8');
               stringsXml = stringsXml.replace(/<string name="app_name">[^<]*<\/string>/, '<string name="app_name">Plinglist</string>');
               stringsXml = stringsXml.replace(/<string name="title_activity_main">[^<]*<\/string>/, '<string name="title_activity_main">Plinglist</string>');
+              if (!stringsXml.includes('shortcut_new_task')) {
+                stringsXml = stringsXml.replace(
+                  '</resources>',
+                  '    <string name="shortcut_new_task">New task</string>\n    <string name="shortcut_search">Search</string>\n</resources>',
+                );
+              }
               fs.writeFileSync(stringsPath, stringsXml);
             }
 
@@ -441,6 +480,7 @@ jobs:
                 '        if (url == null || url.isEmpty()) return;',
                 '        boolean matches =',
                 '            url.startsWith("plinglist://") ||',
+                '            url.contains("action=") ||',
                 '            url.contains("pair=") ||',
                 '            url.contains("join=") ||',
                 '            url.contains("key=") ||',

@@ -1605,6 +1605,35 @@ input[type="text"].step-title-input:focus-visible {
   box-shadow: var(--shadow-dialog);
 }
 
+.toast-reminder {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 0.65rem;
+}
+
+.toast-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.toast-snooze-btn {
+  min-height: 1.9rem;
+  padding: 0.18rem 0.55rem;
+  border-radius: 0.4rem;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.14);
+  box-shadow: none;
+  color: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.toast-snooze-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.24);
+}
+
 /* Placed after global button styles so footer actions and inline links stay flat without box-shadow */
 .sidebar-footer-actions {
   display: grid;

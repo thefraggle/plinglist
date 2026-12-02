@@ -1101,41 +1101,68 @@ export class PlinglistStore {
     if (patch.listId !== undefined) {
       this.assertListWritable(patch.listId);
     }
+
+    const nextTitle = patch.title !== undefined ? patch.title.trim() : undefined;
+    const nextAssignee =
+      patch.assignee !== undefined
+        ? patch.assignee?.trim().replace(/^@+/, '') || null
+        : undefined;
+
+    const titleChanged = Boolean(nextTitle && nextTitle !== task.title);
+    const dueDateChanged = patch.dueDate !== undefined && patch.dueDate !== task.dueDate;
+    const reminderChanged = patch.reminderAt !== undefined && patch.reminderAt !== task.reminderAt;
+    const recurrenceChanged =
+      patch.recurrence !== undefined && patch.recurrence !== task.recurrence;
+    const noteChanged = patch.note !== undefined && patch.note !== task.note;
+    const listChanged = patch.listId !== undefined && patch.listId !== task.listId;
+    const assigneeChanged = nextAssignee !== undefined && nextAssignee !== task.assignee;
+    const positionChanged = patch.position !== undefined && patch.position !== task.position;
+
+    if (
+      !titleChanged &&
+      !dueDateChanged &&
+      !reminderChanged &&
+      !recurrenceChanged &&
+      !noteChanged &&
+      !listChanged &&
+      !assigneeChanged &&
+      !positionChanged
+    ) {
+      return task;
+    }
+
     const hlc = this.clock.now();
     const fieldHlcs = { ...task.fieldHlcs };
 
-    if (patch.title !== undefined) {
-      const clean = patch.title.trim();
-      if (clean) {
-        task.title = clean;
-        fieldHlcs.title = hlc;
-      }
+    if (titleChanged && nextTitle) {
+      task.title = nextTitle;
+      fieldHlcs.title = hlc;
     }
-    if (patch.dueDate !== undefined) {
+    if (dueDateChanged && patch.dueDate !== undefined) {
       task.dueDate = patch.dueDate;
       fieldHlcs.dueDate = hlc;
     }
-    if (patch.reminderAt !== undefined) {
+    if (reminderChanged && patch.reminderAt !== undefined) {
       task.reminderAt = patch.reminderAt;
       fieldHlcs.reminderAt = hlc;
     }
-    if (patch.recurrence !== undefined) {
+    if (recurrenceChanged && patch.recurrence !== undefined) {
       task.recurrence = patch.recurrence;
       fieldHlcs.recurrence = hlc;
     }
-    if (patch.note !== undefined) {
+    if (noteChanged && patch.note !== undefined) {
       task.note = patch.note;
       fieldHlcs.note = hlc;
     }
-    if (patch.listId !== undefined) {
+    if (listChanged && patch.listId !== undefined) {
       task.listId = patch.listId;
       fieldHlcs.listId = hlc;
     }
-    if (patch.assignee !== undefined) {
-      task.assignee = patch.assignee?.trim().replace(/^@+/, '') || null;
+    if (assigneeChanged && nextAssignee !== undefined) {
+      task.assignee = nextAssignee;
       fieldHlcs.assignee = hlc;
     }
-    if (patch.position !== undefined) {
+    if (positionChanged && patch.position !== undefined) {
       task.position = patch.position;
       fieldHlcs.position = hlc;
     }

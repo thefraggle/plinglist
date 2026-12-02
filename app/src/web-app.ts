@@ -1,11 +1,13 @@
 import {
   computeNextDueDate,
+  computeSnoozedReminderIso,
   extractHashtags,
   extractInlineAssignee,
   filterPlannedTasks,
   filterTasksByFolderFocus,
   filterTasksByQuery,
   formatCompletedRelativeLabel,
+  formatTasksAsMarkdownChecklist,
   getAllOpenTasks,
   getAssignedTasks,
   getDueReminderTasks,
@@ -245,6 +247,8 @@ function initApp(initialLocale: SupportedLocale): void {
   let nativeAppActive = true;
   let nativeInBackground = false;
   let lastNativeBackPressAt = 0;
+  let lastRenderedOpenTasks: TaskItem[] = [];
+  let lastRenderedCompletedTasks: TaskItem[] = [];
   let realtimeReady = false;
   let lastSyncAttemptAt = 0;
   const startupParams = new URLSearchParams(window.location.search);
@@ -758,6 +762,45 @@ function initApp(initialLocale: SupportedLocale): void {
     item.textContent = message;
     region.appendChild(item);
     window.setTimeout(() => item.remove(), 2600);
+  }
+
+  function showReminderToast(task: TaskItem): void {
+    const region = document.getElementById('toastRegion');
+    if (!region) return;
+    const item = document.createElement('div');
+    item.className = 'toast toast-reminder';
+
+    const label = document.createElement('span');
+    label.textContent = `⏰ ${t(store.locale, 'task.reminderToastPrefix')}: ${task.title}`;
+    item.appendChild(label);
+
+    if (!store.isReadOnlyList(task.listId)) {
+      const actions = document.createElement('div');
+      actions.className = 'toast-actions';
+      const snoozeOptions: Array<{ mode: 'plus-1h' | 'tomorrow-9am'; key: TranslationKey }> = [
+        { mode: 'plus-1h', key: 'preset.inOneHour' },
+        { mode: 'tomorrow-9am', key: 'preset.tomorrowMorning' },
+      ];
+      for (const opt of snoozeOptions) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'toast-snooze-btn';
+        btn.textContent = t(store.locale, opt.key);
+        btn.addEventListener('click', () => {
+          store.updateTask(task.id, {
+            reminderAt: computeSnoozedReminderIso(Date.now(), opt.mode),
+          });
+          item.remove();
+          render();
+          showToast(t(store.locale, 'toast.reminderSnoozed'));
+        });
+        actions.appendChild(btn);
+      }
+      item.appendChild(actions);
+    }
+
+    region.appendChild(item);
+    window.setTimeout(() => item.remove(), 6500);
   }
 
   function createCustomListGlyphSvg(shared: boolean): SVGSVGElement {
@@ -1737,6 +1780,7 @@ function initApp(initialLocale: SupportedLocale): void {
     const isForeignList = Boolean(currentList && store.isForeignJoinedList(currentList));
     const isReadOnlyList = Boolean(currentList && currentList.accessRole === 'viewer');
     const renameListBtn = document.getElementById('renameListBtn') as HTMLButtonElement | null;
+    const copyChecklistBtn = document.getElementById('copyChecklistBtn') as HTMLButtonElement | null;
     const duplicateListBtn = document.getElementById('duplicateListBtn') as HTMLButtonElement | null;
     const deleteListBtn = document.getElementById('deleteListBtn') as HTMLButtonElement | null;
     const shareListBtn = document.getElementById('shareListBtn') as HTMLButtonElement | null;
@@ -1966,8 +2010,55 @@ function initApp(initialLocale: SupportedLocale): void {
       }
       return openTasks.map((item) => createTaskElement(item, false, listTitleById, openTaskIds));
     };
+    const renderAllByListNodes = (): HTMLLIElement[] => {
+      const orderedLists = store.getActiveLists();
+      const bucketMap = new Map<string, { title: string; items: TaskItem[] }>();
+      for (const list of orderedLists) {
+        bucketMap.set(list.id, { title: list.title, items: [] });
+      }
+      for (const item of openTasks) {
+        let bucket = bucketMap.get(item.listId);
+        if (!bucket) {
+          bucket = {
+            title: listTitleById.get(item.listId) ?? t(store.locale, 'nav.tasks'),
+            items: [],
+          };
+          bucketMap.set(item.listId, bucket);
+        }
+        bucket.items.push(item);
+      }
+      const nodes: HTMLLIElement[] = [];
+      for (const bucket of bucketMap.values()) {
+        if (bucket.items.length === 0) continue;
+        const headerLi = document.createElement('li');
+        headerLi.className = 'planned-group-header';
+        headerLi.setAttribute('role', 'presentation');
+        const heading = document.createElement('h2');
+        heading.className = 'planned-group-title';
+        heading.textContent = bucket.title;
+        headerLi.appendChild(heading);
+        nodes.push(headerLi);
+        nodes.push(
+          ...bucket.items.map((item) => createTaskElement(item, false, listTitleById, openTaskIds)),
+        );
+      }
+      return nodes;
+    };
+    lastRenderedOpenTasks = openTasks;
+    lastRenderedCompletedTasks = completedTasks;
+    if (copyChecklistBtn) {
+      copyChecklistBtn.hidden =
+        activeView === 'trash' || (openTasks.length === 0 && completedTasks.length === 0);
+    }
+    const openNodes =
+      activeView === 'all' &&
+      activeSortMode === 'default' &&
+      !hasSearch &&
+      openTasks.length > 0
+        ? renderAllByListNodes()
+        : renderOpenTasksNodes();
     activeListEl.replaceChildren(
-      ...renderOpenTasksNodes(),
+      ...openNodes,
       ...recentCompletedTasks.map((item) => createTaskElement(item, false, listTitleById)),
     );
 
@@ -2177,11 +2268,38 @@ function initApp(initialLocale: SupportedLocale): void {
     const listSelect = document.getElementById('detailListSelect') as HTMLSelectElement | null;
     if (listSelect) {
       listSelect.replaceChildren();
-      for (const list of store.getActiveLists()) {
+      const activeLists = store.getActiveLists();
+      const ungrouped: TaskList[] = [];
+      const byFolder = new Map<string, TaskList[]>();
+      for (const list of activeLists) {
+        const folder = list.folder?.trim();
+        if (!folder) {
+          ungrouped.push(list);
+        } else {
+          const group = byFolder.get(folder) ?? [];
+          group.push(list);
+          byFolder.set(folder, group);
+        }
+      }
+      const makeOption = (list: TaskList): HTMLOptionElement => {
         const opt = document.createElement('option');
         opt.value = list.id;
         opt.textContent = list.title;
-        listSelect.appendChild(opt);
+        return opt;
+      };
+      for (const list of ungrouped) {
+        listSelect.appendChild(makeOption(list));
+      }
+      const sortedFolders = Array.from(byFolder.keys()).sort((a, b) =>
+        a.localeCompare(b, store.locale),
+      );
+      for (const folder of sortedFolders) {
+        const optgroup = document.createElement('optgroup');
+        optgroup.label = folder;
+        for (const list of byFolder.get(folder) ?? []) {
+          optgroup.appendChild(makeOption(list));
+        }
+        listSelect.appendChild(optgroup);
       }
       listSelect.value = task.listId;
     }
@@ -2207,6 +2325,7 @@ function initApp(initialLocale: SupportedLocale): void {
       document.getElementById('presetDueTodayBtn') as HTMLButtonElement | null,
       document.getElementById('presetDueTomorrowBtn') as HTMLButtonElement | null,
       document.getElementById('presetDueNextWeekBtn') as HTMLButtonElement | null,
+      document.getElementById('presetRemPlus1hBtn') as HTMLButtonElement | null,
       document.getElementById('presetRemTodayBtn') as HTMLButtonElement | null,
       document.getElementById('presetRemTomorrowBtn') as HTMLButtonElement | null,
       document.getElementById('detailNewStepInput') as HTMLInputElement | null,
@@ -2577,6 +2696,16 @@ function initApp(initialLocale: SupportedLocale): void {
     void closeTopLayer(renameListDialog);
     showToast(t(store.locale, 'list.renamedToast'));
     render();
+  });
+
+  document.getElementById('copyChecklistBtn')?.addEventListener('click', () => {
+    const viewTitle = document.getElementById('viewTitle') as HTMLElement | null;
+    const md = formatTasksAsMarkdownChecklist(
+      viewTitle?.textContent || 'Plinglist',
+      lastRenderedOpenTasks,
+      lastRenderedOpenTasks.length === 0 ? lastRenderedCompletedTasks : [],
+    );
+    void copyToClipboardOrSelect(md, null, 'list.checklistCopied');
   });
 
   document.getElementById('duplicateListBtn')?.addEventListener('click', () => {
@@ -2996,6 +3125,10 @@ function initApp(initialLocale: SupportedLocale): void {
       getLocalIsoDate(),
       'weekly',
     );
+  });
+  document.getElementById('presetRemPlus1hBtn')?.addEventListener('click', () => {
+    (document.getElementById('detailReminderInput') as HTMLInputElement).value =
+      computeSnoozedReminderIso(Date.now(), 'plus-1h');
   });
   document.getElementById('presetRemTodayBtn')?.addEventListener('click', () => {
     (document.getElementById('detailReminderInput') as HTMLInputElement).value =
@@ -3607,7 +3740,7 @@ function initApp(initialLocale: SupportedLocale): void {
       }
 
       if (store.soundEnabled) playPlingChime();
-      showToast(`⏰ ${t(store.locale, 'task.reminderToastPrefix')}: ${task.title}`);
+      showReminderToast(task);
       showWebNotification('Plinglist', task.title, key);
     }
     if (firedChanged) {
@@ -3700,6 +3833,38 @@ function initApp(initialLocale: SupportedLocale): void {
     if (shareDialog.open) void closeTopLayer(shareDialog);
   }
 
+  function applyQuickActionParam(action: string | null): boolean {
+    if (action !== 'new' && action !== 'search') return false;
+    for (const dlg of [
+      confirmDeleteDialog,
+      renameListDialog,
+      taskDialog,
+      shareDialog,
+      importDialog,
+      settingsDialog,
+      helpDialog,
+      legalDialog,
+    ]) {
+      if (dlg.open) void closeTopLayer(dlg);
+    }
+    if (sidebar.classList.contains('is-open')) {
+      closeMobileDrawer();
+    }
+    if (activeView === 'trash') {
+      activeView = 'my-day';
+      syncUrlFromViewState();
+    }
+    if (action === 'search') {
+      searchExpanded = true;
+      render();
+      searchInput?.focus();
+    } else {
+      render();
+      newTaskInput?.focus();
+    }
+    return true;
+  }
+
   async function handleIncomingDeepLinkUrl(rawUrl: string): Promise<void> {
     const trimmed = rawUrl.trim();
     if (!trimmed) return;
@@ -3720,6 +3885,7 @@ function initApp(initialLocale: SupportedLocale): void {
     if (legal === 'imprint' || legal === 'privacy') {
       openLegalModal(legal);
     }
+    applyQuickActionParam(parsed.searchParams.get('action'));
 
     const pairCandidate = parsed.searchParams.get('pair') ?? parsed.searchParams.get('key');
     if (pairCandidate?.trim()) {
@@ -3864,6 +4030,14 @@ function initApp(initialLocale: SupportedLocale): void {
     const legalParam = params.get('legal');
     if (legalParam === 'imprint' || legalParam === 'privacy') {
       openLegalModal(legalParam);
+    }
+    const actionParam = params.get('action');
+    if (actionParam) {
+      params.delete('action');
+      const cleanQuery = params.toString();
+      const cleanUrl = `${window.location.pathname}${cleanQuery ? `?${cleanQuery}` : ''}${window.location.hash}`;
+      window.history.replaceState({}, '', cleanUrl);
+      applyQuickActionParam(actionParam);
     }
 
     let didStartupSync = false;

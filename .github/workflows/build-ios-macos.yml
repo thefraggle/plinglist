@@ -201,11 +201,22 @@ jobs:
           /usr/libexec/PlistBuddy -c "Set :LSHasLocalizedDisplayName true" "$INFO_PLIST" 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :LSHasLocalizedDisplayName bool true" "$INFO_PLIST"
           /usr/libexec/PlistBuddy -c "Set :LSApplicationCategoryType public.app-category.productivity" "$INFO_PLIST" 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :LSApplicationCategoryType string public.app-category.productivity" "$INFO_PLIST"
           /usr/libexec/PlistBuddy -c "Set :UIViewControllerBasedStatusBarAppearance true" "$INFO_PLIST" 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :UIViewControllerBasedStatusBarAppearance bool true" "$INFO_PLIST"
+          /usr/libexec/PlistBuddy -c "Delete :UIApplicationShortcutItems" "$INFO_PLIST" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :UIApplicationShortcutItems array" "$INFO_PLIST"
+          /usr/libexec/PlistBuddy -c "Add :UIApplicationShortcutItems:0 dict" "$INFO_PLIST"
+          /usr/libexec/PlistBuddy -c "Add :UIApplicationShortcutItems:0:UIApplicationShortcutItemType string de.goork.plinglist.new-task" "$INFO_PLIST"
+          /usr/libexec/PlistBuddy -c "Add :UIApplicationShortcutItems:0:UIApplicationShortcutItemTitle string ShortcutNewTask" "$INFO_PLIST"
+          /usr/libexec/PlistBuddy -c "Add :UIApplicationShortcutItems:0:UIApplicationShortcutItemIconType string UIApplicationShortcutIconTypeAdd" "$INFO_PLIST"
+          /usr/libexec/PlistBuddy -c "Add :UIApplicationShortcutItems:1 dict" "$INFO_PLIST"
+          /usr/libexec/PlistBuddy -c "Add :UIApplicationShortcutItems:1:UIApplicationShortcutItemType string de.goork.plinglist.search" "$INFO_PLIST"
+          /usr/libexec/PlistBuddy -c "Add :UIApplicationShortcutItems:1:UIApplicationShortcutItemTitle string ShortcutSearch" "$INFO_PLIST"
+          /usr/libexec/PlistBuddy -c "Add :UIApplicationShortcutItems:1:UIApplicationShortcutItemIconType string UIApplicationShortcutIconTypeSearch" "$INFO_PLIST"
 
           node - <<'EOF'
           const fs = require('node:fs');
           const path = require('node:path');
-          const stringsContent = '"CFBundleDisplayName" = "Plinglist";\n"CFBundleName" = "Plinglist";\n';
+          const baseStrings = '"CFBundleDisplayName" = "Plinglist";\n"CFBundleName" = "Plinglist";\n"ShortcutNewTask" = "New task";\n"ShortcutSearch" = "Search";\n';
+          const deStrings = '"CFBundleDisplayName" = "Plinglist";\n"CFBundleName" = "Plinglist";\n"ShortcutNewTask" = "Neue Aufgabe";\n"ShortcutSearch" = "Suche";\n';
           const regions = [
             'Base', 'en', 'de', 'pt-BR', 'es', 'fr', 'it', 'nl', 'pl', 'sv', 'da',
             'nb', 'tr', 'uk', 'ru', 'ja', 'ko', 'zh-Hans', 'id', 'vi', 'hi', 'bn', 'mr',
@@ -213,7 +224,7 @@ jobs:
           for (const region of regions) {
             const dir = path.join('ios/App/App', `${region}.lproj`);
             fs.mkdirSync(dir, { recursive: true });
-            fs.writeFileSync(path.join(dir, 'InfoPlist.strings'), stringsContent);
+            fs.writeFileSync(path.join(dir, 'InfoPlist.strings'), region === 'de' ? deStrings : baseStrings);
           }
 
           const pbxPath = 'ios/App/App.xcodeproj/project.pbxproj';
@@ -320,6 +331,9 @@ jobs:
               '    }',
               '',
               '    func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {',
+              '        if let shortcutItem = launchOptions?[.shortcutItem] as? UIApplicationShortcutItem {',
+              '            handleShortcutItem(shortcutItem)',
+              '        }',
               '        DispatchQueue.main.async { [weak self] in',
               '            self?.applyNativeThemeAppearance()',
               '        }',
@@ -351,6 +365,7 @@ jobs:
               '        let raw = url.absoluteString',
               '        let matches =',
               '            raw.hasPrefix("plinglist://") ||',
+              '            raw.contains("action=") ||',
               '            raw.contains("pair=") ||',
               '            raw.contains("join=") ||',
               '            raw.contains("key=") ||',
@@ -381,6 +396,26 @@ jobs:
               '            deliverPlinglistDeepLink(url)',
               '        }',
               '        return ApplicationDelegateProxy.shared.application(application, continue: userActivity, restorationHandler: restorationHandler)',
+              '    }',
+              '',
+              '    private func handleShortcutItem(_ shortcutItem: UIApplicationShortcutItem) {',
+              '        let action: String?',
+              '        switch shortcutItem.type {',
+              '        case "de.goork.plinglist.new-task":',
+              '            action = "new"',
+              '        case "de.goork.plinglist.search":',
+              '            action = "search"',
+              '        default:',
+              '            action = nil',
+              '        }',
+              '        if let action = action, let url = URL(string: "plinglist://open?action=\\(action)") {',
+              '            deliverPlinglistDeepLink(url)',
+              '        }',
+              '    }',
+              '',
+              '    func application(_ application: UIApplication, performActionFor shortcutItem: UIApplicationShortcutItem, completionHandler: @escaping (Bool) -> Void) {',
+              '        handleShortcutItem(shortcutItem)',
+              '        completionHandler(true)',
               '    }',
               '}',
             ];
