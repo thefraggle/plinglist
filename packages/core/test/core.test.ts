@@ -12,6 +12,8 @@ import {
   exportPlinglistCsv,
   extractHashtags,
   extractInlineAssignee,
+  extractInlineDueDate,
+  parseQuickActionDeepLink,
   filterPlannedTasks,
   filterTasksByFolderFocus,
   filterTasksByQuery,
@@ -811,4 +813,78 @@ test('formatTasksAsMarkdownChecklist and computeSnoozedReminderIso work cleanly'
   const base = new Date(2026, 11, 2, 23, 30, 0, 0).getTime();
   assert.equal(computeSnoozedReminderIso(base, 'plus-1h'), '2026-12-03T00:30');
   assert.equal(computeSnoozedReminderIso(base, 'tomorrow-9am'), '2026-12-03T09:00');
+});
+
+test('extractInlineDueDate parses relative and ISO due dates at end of quick-add input', () => {
+  assert.deepEqual(extractInlineDueDate('Hafermilch kaufen heute', '2026-12-02'), {
+    title: 'Hafermilch kaufen',
+    dueDate: '2026-12-02',
+  });
+  assert.deepEqual(extractInlineDueDate('Call Alex tomorrow', '2026-12-02'), {
+    title: 'Call Alex',
+    dueDate: '2026-12-03',
+  });
+  assert.deepEqual(extractInlineDueDate('Zahnarzt morgen', '2026-12-02'), {
+    title: 'Zahnarzt',
+    dueDate: '2026-12-03',
+  });
+  assert.deepEqual(extractInlineDueDate('Steuer übermorgen', '2026-12-02'), {
+    title: 'Steuer',
+    dueDate: '2026-12-04',
+  });
+  assert.deepEqual(extractInlineDueDate('Review next week', '2026-12-02'), {
+    title: 'Review',
+    dueDate: '2026-12-09',
+  });
+  assert.deepEqual(extractInlineDueDate('Review nächste woche', '2026-12-02'), {
+    title: 'Review',
+    dueDate: '2026-12-09',
+  });
+  assert.deepEqual(extractInlineDueDate('Release 2026-12-20', '2026-12-02'), {
+    title: 'Release',
+    dueDate: '2026-12-20',
+  });
+  assert.deepEqual(extractInlineDueDate('Ungültig 2026-02-30', '2026-12-02'), {
+    title: 'Ungültig 2026-02-30',
+    dueDate: null,
+  });
+  assert.deepEqual(extractInlineDueDate('Morgen', '2026-12-02'), {
+    title: 'Morgen',
+    dueDate: '2026-12-03',
+  });
+  assert.deepEqual(extractInlineDueDate('Today is a good day', '2026-12-02'), {
+    title: 'Today is a good day',
+    dueDate: null,
+  });
+});
+
+test('parseQuickActionDeepLink supports web ?action=new and native plinglist://new prefill', () => {
+  assert.deepEqual(
+    parseQuickActionDeepLink(
+      'https://plinglist.app/?action=new&title=Buy%20milk&due=tomorrow&starred=1',
+      '2026-12-02',
+    ),
+    {
+      action: 'new',
+      title: 'Buy milk',
+      dueDate: '2026-12-03',
+      starred: true,
+    },
+  );
+  assert.deepEqual(
+    parseQuickActionDeepLink('plinglist://new?title=Call%20mom&due=2026-12-10', '2026-12-02'),
+    {
+      action: 'new',
+      title: 'Call mom',
+      dueDate: '2026-12-10',
+      starred: false,
+    },
+  );
+  assert.deepEqual(parseQuickActionDeepLink('plinglist://search', '2026-12-02'), {
+    action: 'search',
+    title: null,
+    dueDate: null,
+    starred: false,
+  });
+  assert.equal(parseQuickActionDeepLink('https://plinglist.app/?view=my-day', '2026-12-02'), null);
 });

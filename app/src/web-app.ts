@@ -3,6 +3,7 @@ import {
   computeSnoozedReminderIso,
   extractHashtags,
   extractInlineAssignee,
+  extractInlineDueDate,
   filterPlannedTasks,
   filterTasksByFolderFocus,
   filterTasksByQuery,
@@ -21,10 +22,12 @@ import {
   normalizeFolderFocusFilter,
   parseFolderFocusFilter,
   parseMultilineTaskLines,
+  parseQuickActionDeepLink,
   resolveQuickAddTargetListId,
   sortTasksForView,
   splitVisibleTasksForList,
   type PlannedFilterId,
+  type QuickActionDeepLink,
   type RecurrencePattern,
   type SmartViewId,
   type TaskItem,
@@ -2585,14 +2588,15 @@ function initApp(initialLocale: SupportedLocale): void {
       folderFocus: store.preferences.folderFocus,
     });
 
-    const parsed = extractInlineAssignee(titleInput.value);
+    const parsedAssignee = extractInlineAssignee(titleInput.value);
+    const parsedDue = extractInlineDueDate(parsedAssignee.title, getLocalIsoDate());
     store.addTask({
-      title: parsed.title,
+      title: parsedDue.title,
       listId: targetListId,
       starred: quickAddStarred || activeView === 'starred',
       myDayDate: activeView === 'my-day' ? getLocalIsoDate() : null,
-      dueDate: dueInput.value || (activeView === 'planned' ? getLocalIsoDate() : null),
-      assignee: parsed.assignee,
+      dueDate: dueInput.value || parsedDue.dueDate || (activeView === 'planned' ? getLocalIsoDate() : null),
+      assignee: parsedAssignee.assignee,
     });
 
     titleInput.value = '';
@@ -3836,8 +3840,14 @@ function initApp(initialLocale: SupportedLocale): void {
     if (shareDialog.open) void closeTopLayer(shareDialog);
   }
 
-  function applyQuickActionParam(action: string | null): boolean {
-    if (action !== 'new' && action !== 'search') return false;
+  function applyQuickActionParam(actionOrLink: string | QuickActionDeepLink | null): boolean {
+    const quickLink: QuickActionDeepLink | null =
+      typeof actionOrLink === 'string'
+        ? actionOrLink === 'new' || actionOrLink === 'search'
+          ? { action: actionOrLink, title: null, dueDate: null, starred: false }
+          : null
+        : actionOrLink;
+    if (!quickLink) return false;
     for (const dlg of [
       confirmDeleteDialog,
       renameListDialog,
@@ -3857,13 +3867,26 @@ function initApp(initialLocale: SupportedLocale): void {
       activeView = 'my-day';
       syncUrlState();
     }
-    if (action === 'search') {
+    if (quickLink.action === 'search') {
       searchExpanded = true;
       render();
       searchInput?.focus();
     } else {
       render();
-      (document.getElementById('newTaskTitle') as HTMLInputElement | null)?.focus();
+      const titleEl = document.getElementById('newTaskTitle') as HTMLInputElement | null;
+      const dueEl = document.getElementById('newTaskDueDate') as HTMLInputElement | null;
+      if (quickLink.title && titleEl) {
+        titleEl.value = quickLink.title;
+      }
+      if (quickLink.dueDate && dueEl) {
+        dueEl.value = quickLink.dueDate;
+        updateQuickAddDateChip();
+      }
+      if (quickLink.starred) {
+        quickAddStarred = true;
+        setStarButtonState(newTaskStarBtn, true);
+      }
+      titleEl?.focus();
     }
     return true;
   }
@@ -3888,7 +3911,7 @@ function initApp(initialLocale: SupportedLocale): void {
     if (legal === 'imprint' || legal === 'privacy') {
       openLegalModal(legal);
     }
-    applyQuickActionParam(parsed.searchParams.get('action'));
+    applyQuickActionParam(parseQuickActionDeepLink(trimmed, getLocalIsoDate()));
 
     const pairCandidate = parsed.searchParams.get('pair') ?? parsed.searchParams.get('key');
     if (pairCandidate?.trim()) {
@@ -4034,13 +4057,15 @@ function initApp(initialLocale: SupportedLocale): void {
     if (legalParam === 'imprint' || legalParam === 'privacy') {
       openLegalModal(legalParam);
     }
-    const actionParam = params.get('action');
-    if (actionParam) {
-      params.delete('action');
+    const quickAction = parseQuickActionDeepLink(window.location.href, getLocalIsoDate());
+    if (quickAction) {
+      for (const key of ['action', 'title', 'due', 'starred']) {
+        params.delete(key);
+      }
       const cleanQuery = params.toString();
       const cleanUrl = `${window.location.pathname}${cleanQuery ? `?${cleanQuery}` : ''}${window.location.hash}`;
       window.history.replaceState({}, '', cleanUrl);
-      applyQuickActionParam(actionParam);
+      applyQuickActionParam(quickAction);
     }
 
     let didStartupSync = false;

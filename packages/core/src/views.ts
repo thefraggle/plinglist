@@ -624,3 +624,113 @@ export function computeSnoozedReminderIso(
   target.setDate(target.getDate() + 1);
   return `${target.getFullYear()}-${pad2(target.getMonth() + 1)}-${pad2(target.getDate())}T09:00`;
 }
+
+export interface QuickActionDeepLink {
+  action: 'new' | 'search';
+  title: string | null;
+  dueDate: string | null;
+  starred: boolean;
+}
+
+function isValidIsoCalendarDate(isoDate: string): boolean {
+  const match = isoDate.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return (
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day
+  );
+}
+
+/**
+ * Resolves a relative keyword (today/heute, tomorrow/morgen, overmorrow/übermorgen,
+ * next week/nächste woche) or an ISO calendar date into a validated YYYY-MM-DD string.
+ */
+export function resolveRelativeDueDateToken(
+  rawToken: string,
+  baseIsoDate: string,
+): string | null {
+  const token = rawToken.trim().toLowerCase().replace(/\s+/g, ' ');
+  if (!token || !isValidIsoCalendarDate(baseIsoDate)) return null;
+  if (token === 'today' || token === 'heute') return baseIsoDate;
+  if (token === 'tomorrow' || token === 'morgen') {
+    return computeNextDueDate(baseIsoDate, 'daily');
+  }
+  if (token === 'übermorgen' || token === 'uebermorgen' || token === 'overmorrow') {
+    return computeNextDueDate(computeNextDueDate(baseIsoDate, 'daily'), 'daily');
+  }
+  if (token === 'next week' || token === 'nächste woche' || token === 'naechste woche') {
+    return computeNextDueDate(baseIsoDate, 'weekly');
+  }
+  if (/^\d{4}-\d{2}-\d{2}$/.test(token) && isValidIsoCalendarDate(token)) {
+    return token;
+  }
+  return null;
+}
+
+/**
+ * Extracts a trailing due-date token (e.g. "tomorrow", "morgen", "2026-12-20")
+ * from quick-add input while preserving solo-keyword task titles.
+ */
+export function extractInlineDueDate(
+  rawTitle: string,
+  baseIsoDate: string,
+): { title: string; dueDate: string | null } {
+  const trimmed = rawTitle.trim();
+  if (!trimmed) return { title: '', dueDate: null };
+  const match = trimmed.match(
+    /(?:^|\s)(today|heute|tomorrow|morgen|übermorgen|uebermorgen|overmorrow|next\s+week|nächste\s+woche|naechste\s+woche|\d{4}-\d{2}-\d{2})$/i,
+  );
+  if (!match) return { title: trimmed, dueDate: null };
+  const dueDate = resolveRelativeDueDateToken(match[1], baseIsoDate);
+  if (!dueDate) return { title: trimmed, dueDate: null };
+  const stripped = trimmed.slice(0, match.index).trim();
+  return {
+    title: stripped || trimmed,
+    dueDate,
+  };
+}
+
+/**
+ * Parses web (?action=new&title=...&due=...&starred=1) and native
+ * (plinglist://new?title=...) quick-action deep links into prefill data.
+ */
+export function parseQuickActionDeepLink(
+  rawUrl: string,
+  baseIsoDate: string,
+): QuickActionDeepLink | null {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return null;
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return null;
+  }
+
+  let action = parsed.searchParams.get('action')?.trim().toLowerCase() ?? null;
+  if (!action && parsed.protocol === 'plinglist:') {
+    const target = (parsed.hostname || parsed.pathname.replace(/^\/+/, '')).toLowerCase();
+    if (target === 'new' || target === 'search') {
+      action = target;
+    }
+  }
+  if (action !== 'new' && action !== 'search') {
+    return null;
+  }
+  if (action === 'search') {
+    return { action: 'search', title: null, dueDate: null, starred: false };
+  }
+
+  const title = parsed.searchParams.get('title')?.trim() || null;
+  const rawDue = parsed.searchParams.get('due')?.trim();
+  const dueDate = rawDue ? resolveRelativeDueDateToken(rawDue, baseIsoDate) : null;
+  const starredRaw = parsed.searchParams.get('starred')?.trim().toLowerCase();
+  const starred = starredRaw === '1' || starredRaw === 'true';
+
+  return { action: 'new', title, dueDate, starred };
+}

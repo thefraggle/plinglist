@@ -2617,15 +2617,28 @@ test('initApp renders My Day, Trash -> My Day transitions, All grouping, copy ac
       'aboutShareAppBtn must copy website URL via copyWithFeedback',
     );
 
-    // 2) Deep-link startup on ?view=trash&action=new must switch to My Day, clean URL, and focus #newTaskTitle
-    const quickDom = setupDom('?view=trash&action=new');
+    // 2) Deep-link startup on ?view=trash&action=new&title=...&due=tomorrow&starred=1 must switch to My Day, clean URL, prefill & focus #newTaskTitle
+    const quickDom = setupDom('?view=trash&action=new&title=Milch%20kaufen&due=tomorrow&starred=1');
     (globalThis as any).window = quickDom.windowMock;
     (globalThis as any).document = quickDom.mockDoc;
     setNavigator(quickDom.navigatorMock);
 
     initApp('de');
-    assert.equal(quickDom.elementsById.get('newTaskTitle')!.focusCount > 0, true);
+    const quickTitleInput = quickDom.elementsById.get('newTaskTitle')!;
+    const quickDueInput = quickDom.elementsById.get('newTaskDueDate')!;
+    const quickStarBtn = quickDom.elementsById.get('newTaskStarBtn')!;
+    assert.equal(quickTitleInput.focusCount > 0, true);
+    assert.equal(quickTitleInput.value, 'Milch kaufen');
+    assert.match(quickDueInput.value, /^\d{4}-\d{2}-\d{2}$/);
+    assert.equal(quickStarBtn.getAttribute('aria-pressed'), 'true');
     assert.equal(quickDom.locationMock.search, '');
+
+    // 3) Quick-add inline due date + @assignee parsing on form submit
+    quickDueInput.value = '';
+    quickTitleInput.value = 'Zahnarzt morgen @Daniel';
+    quickDom.elementsById.get('addTaskForm')!.dispatchEvent({ type: 'submit' });
+    assert.match(quickDom.elementsById.get('activeTasksList')!.textContent, /Zahnarzt/);
+    assert.match(quickDom.elementsById.get('activeTasksList')!.textContent, /@Daniel/);
     for (const fn of dom.windowListeners.get('pagehide') ?? []) fn({});
     for (const fn of quickDom.windowListeners.get('pagehide') ?? []) fn({});
     await new Promise((resolve) => setTimeout(resolve, 25));
