@@ -63,3 +63,4 @@ google-services.json
 GoogleService-Info.plist
 *credentials*.json
 service-account*.json
+preflight.yml

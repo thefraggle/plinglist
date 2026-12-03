@@ -2006,3 +2006,72 @@ a.link-inline:hover {
 .task-main-col > .task-main-btn {
   width: 100%;
 }
+
+.batch-action-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.55rem 0.75rem;
+  margin-bottom: 0.65rem;
+  border-radius: 0.65rem;
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+}
+
+.batch-action-bar[hidden] {
+  display: none;
+}
+
+.batch-selected-count {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-strong);
+}
+
+.batch-action-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.batch-move-select {
+  max-width: 11rem;
+  min-height: 2.25rem;
+  font-size: 0.85rem;
+}
+
+@media (max-width: 640px) {
+  .batch-action-bar {
+    padding: 0.65rem;
+  }
+
+  .batch-action-controls {
+    width: 100%;
+  }
+
+  .batch-action-controls .btn-compact,
+  .batch-move-select {
+    min-height: 2.75rem;
+  }
+
+  .batch-move-select {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+}
+
+.task-row.is-selected {
+  background: color-mix(in srgb, var(--brand) 10%, transparent);
+  border-radius: 0.5rem;
+}
+
+.task-select-checkbox {
+  width: 1.15rem;
+  height: 1.15rem;
+  accent-color: var(--brand);
+  cursor: pointer;
+  flex-shrink: 0;
+}

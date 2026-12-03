@@ -345,8 +345,33 @@
             <button type="button" id="emptyTrashBtn" class="btn-danger btn-compact" data-i18n="trash.emptyBtn" hidden>
               Papierkorb leeren
             </button>
+            <button
+              type="button"
+              id="toggleSelectModeBtn"
+              class="btn-icon"
+              aria-pressed="false"
+              data-i18n-aria="batch.selectToggle"
+              title="Aufgaben auswählen"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect width="18" height="18" x="3" y="3" rx="3" />
+                <path d="m9 12 2 2 4-4" />
+              </svg>
+            </button>
           </div>
         </header>
+
+        <div id="batchActionBar" class="batch-action-bar" role="region" aria-label="Batch actions" hidden>
+          <span id="batchSelectedCount" class="batch-selected-count">0 ausgewählt</span>
+          <div class="batch-action-controls">
+            <button type="button" id="batchSelectAllBtn" class="btn-secondary btn-compact" data-i18n="batch.selectAll">Alle</button>
+            <button type="button" id="batchCompleteBtn" class="btn-secondary btn-compact" data-i18n="batch.complete">Erledigen</button>
+            <button type="button" id="batchMyDayBtn" class="btn-secondary btn-compact" data-i18n="batch.myDay">Mein Tag</button>
+            <select id="batchMoveSelect" class="sort-select batch-move-select" aria-label="Move selected tasks"></select>
+            <button type="button" id="batchDeleteBtn" class="btn-danger btn-compact" data-i18n="batch.delete">Löschen</button>
+            <button type="button" id="batchCancelBtn" class="btn-ghost btn-compact" data-i18n="batch.cancel">Fertig</button>
+          </div>
+        </div>
 
         <div id="plannedFilterBar" class="filter-chip-bar" role="group" aria-label="Planned filters" hidden>
           <button type="button" class="filter-chip" data-planned-filter="all" aria-pressed="true"><span data-i18n="planned.filterAll">Alles geplant</span><span class="filter-chip-count" hidden>0</span></button>

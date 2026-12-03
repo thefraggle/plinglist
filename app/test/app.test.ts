@@ -2673,3 +2673,57 @@ test('initApp renders My Day, Trash -> My Day transitions, All grouping, copy ac
     globalThis.fetch = prevGlobals.fetch;
   }
 });
+
+test('PlinglistStore supports batchCompleteTasks, batchMoveTasks, batchSetMyDay, and batchDeleteTasks with undo restore', () => {
+  const storage = createMemoryStorage();
+  const store = new PlinglistStore({ storage, locale: 'en' });
+  const targetList = store.addList('Work');
+  const t1 = store.addTask({ title: 'Batch A', myDayDate: null });
+  const t2 = store.addTask({ title: 'Batch B', myDayDate: null });
+  const t3 = store.addTask({ title: 'Batch C', myDayDate: null });
+
+  assert.equal(store.batchSetMyDay([t1.id, t2.id], true), 2);
+  assert.ok(store.tasks.find((item) => item.id === t1.id)?.myDayDate);
+  assert.ok(store.tasks.find((item) => item.id === t2.id)?.myDayDate);
+  assert.equal(store.tasks.find((item) => item.id === t3.id)?.myDayDate, null);
+
+  assert.equal(store.batchMoveTasks([t1.id, t3.id], targetList.id), 2);
+  assert.equal(store.tasks.find((item) => item.id === t1.id)?.listId, targetList.id);
+  assert.equal(store.tasks.find((item) => item.id === t3.id)?.listId, targetList.id);
+
+  assert.equal(store.batchCompleteTasks([t1.id, t2.id], true), 2);
+  assert.equal(store.tasks.find((item) => item.id === t1.id)?.completed, true);
+  assert.equal(store.tasks.find((item) => item.id === t2.id)?.completed, true);
+  assert.equal(store.tasks.find((item) => item.id === t3.id)?.completed, false);
+
+  const deletedIds = store.batchDeleteTasks([t1.id, t2.id]);
+  assert.deepEqual([...deletedIds].sort(), [t1.id, t2.id].sort());
+  assert.ok(store.tasks.find((item) => item.id === t1.id)?.deletedAt);
+  assert.ok(store.tasks.find((item) => item.id === t2.id)?.deletedAt);
+
+  for (const id of deletedIds) {
+    store.restoreTask(id);
+  }
+  assert.equal(store.tasks.find((item) => item.id === t1.id)?.deletedAt, null);
+  assert.equal(store.tasks.find((item) => item.id === t2.id)?.deletedAt, null);
+});
+
+test('web-app wires undo toast on delete and batch selection toolbar', () => {
+  const indexHtml = fs.readFileSync(path.resolve('app/index.html'), 'utf8');
+  const webAppSrc = fs.readFileSync(path.resolve('app/src/web-app.ts'), 'utf8');
+
+  assert.match(indexHtml, /id="toggleSelectModeBtn"/);
+  assert.match(indexHtml, /id="batchActionBar"/);
+  assert.match(indexHtml, /id="batchSelectAllBtn"/);
+  assert.match(indexHtml, /id="batchCompleteBtn"/);
+  assert.match(indexHtml, /id="batchMyDayBtn"/);
+  assert.match(indexHtml, /id="batchMoveSelect"/);
+  assert.match(indexHtml, /id="batchDeleteBtn"/);
+  assert.match(indexHtml, /id="batchCancelBtn"/);
+
+  assert.match(webAppSrc, /function showUndoToast\(/);
+  assert.match(webAppSrc, /store\.batchCompleteTasks\(/);
+  assert.match(webAppSrc, /store\.batchMoveTasks\(/);
+  assert.match(webAppSrc, /store\.batchSetMyDay\(/);
+  assert.match(webAppSrc, /store\.batchDeleteTasks\(/);
+});

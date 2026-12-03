@@ -295,6 +295,9 @@ function initApp(initialLocale: SupportedLocale): void {
     initialViewParam && VALID_VIEWS.has(initialViewParam) ? initialViewParam : 'my-day';
   let activePlannedFilter: PlannedFilterId = 'all';
   let activeSortMode: TaskSortMode = 'default';
+  let selectionMode = false;
+  const selectedTaskIds = new Set<string>();
+  let visibleSelectableTaskIds: string[] = [];
   let draggedTaskId: string | null = null;
   let draggedListId: string | null = null;
   let newListFolderOpen = false;
@@ -429,8 +432,15 @@ function initApp(initialLocale: SupportedLocale): void {
   sidebarBackdrop.addEventListener('touchstart', onDrawerTouchStart, { passive: true });
   sidebarBackdrop.addEventListener('touchend', onDrawerTouchEnd, { passive: true });
   window.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && sidebar.classList.contains('is-open')) {
+    if (event.key !== 'Escape') return;
+    if (sidebar.classList.contains('is-open')) {
       closeMobileDrawer();
+      return;
+    }
+    if (selectionMode && !document.querySelector('dialog[open]')) {
+      selectionMode = false;
+      selectedTaskIds.clear();
+      render();
     }
   });
 
@@ -765,6 +775,33 @@ function initApp(initialLocale: SupportedLocale): void {
     item.textContent = message;
     region.appendChild(item);
     window.setTimeout(() => item.remove(), 2600);
+  }
+
+  function showUndoToast(message: string, onUndo: () => void): void {
+    const region = document.getElementById('toastRegion');
+    if (!region) return;
+    const item = document.createElement('div');
+    item.className = 'toast toast-reminder';
+
+    const label = document.createElement('span');
+    label.textContent = message;
+    item.appendChild(label);
+
+    const actions = document.createElement('div');
+    actions.className = 'toast-actions';
+    const undoBtn = document.createElement('button');
+    undoBtn.type = 'button';
+    undoBtn.className = 'toast-snooze-btn';
+    undoBtn.textContent = t(store.locale, 'toast.undo');
+    undoBtn.addEventListener('click', () => {
+      item.remove();
+      onUndo();
+    });
+    actions.appendChild(undoBtn);
+    item.appendChild(actions);
+
+    region.appendChild(item);
+    window.setTimeout(() => item.remove(), 5500);
   }
 
   function showReminderToast(task: TaskItem): void {
@@ -1196,7 +1233,19 @@ function initApp(initialLocale: SupportedLocale): void {
     const mainBtn = document.createElement('button');
     mainBtn.type = 'button';
     mainBtn.className = 'task-main-btn';
-    mainBtn.addEventListener('click', () => openTaskDetail(task.id));
+    mainBtn.addEventListener('click', () => {
+      if (selectionMode && !isSuggestion) {
+        if (readOnly) return;
+        if (selectedTaskIds.has(task.id)) {
+          selectedTaskIds.delete(task.id);
+        } else {
+          selectedTaskIds.add(task.id);
+        }
+        render();
+        return;
+      }
+      openTaskDetail(task.id);
+    });
 
     const titleSpan = document.createElement('span');
     titleSpan.className = 'task-title';
@@ -1283,7 +1332,30 @@ function initApp(initialLocale: SupportedLocale): void {
       render();
     });
 
-    if (taskDragHandle) {
+    let selectCheckbox: HTMLInputElement | null = null;
+    if (selectionMode && !isSuggestion) {
+      if (selectedTaskIds.has(task.id)) {
+        li.classList.add('is-selected');
+      }
+      selectCheckbox = document.createElement('input');
+      selectCheckbox.type = 'checkbox';
+      selectCheckbox.className = 'task-select-checkbox';
+      selectCheckbox.checked = selectedTaskIds.has(task.id);
+      selectCheckbox.disabled = readOnly;
+      selectCheckbox.setAttribute('aria-label', task.title);
+      selectCheckbox.addEventListener('change', () => {
+        if (selectCheckbox?.checked) {
+          selectedTaskIds.add(task.id);
+        } else {
+          selectedTaskIds.delete(task.id);
+        }
+        render();
+      });
+    }
+
+    if (selectCheckbox) {
+      li.append(selectCheckbox, leftBtn, mainCol, starBtn);
+    } else if (taskDragHandle) {
       li.append(taskDragHandle, leftBtn, mainCol, starBtn);
     } else {
       li.append(leftBtn, mainCol, starBtn);
@@ -1970,6 +2042,24 @@ function initApp(initialLocale: SupportedLocale): void {
         sortMode: activeSortMode,
       });
     const openTaskIds = openTasks.map((item) => item.id);
+    visibleSelectableTaskIds = openTasks
+      .filter((item) => !store.isReadOnlyList(item.listId))
+      .map((item) => item.id);
+    for (const selectedId of Array.from(selectedTaskIds)) {
+      if (!visibleSelectableTaskIds.includes(selectedId)) {
+        selectedTaskIds.delete(selectedId);
+      }
+    }
+    const toggleSelectModeBtn = document.getElementById('toggleSelectModeBtn') as HTMLButtonElement | null;
+    if (toggleSelectModeBtn) {
+      toggleSelectModeBtn.hidden = activeView === 'trash' || visibleSelectableTaskIds.length === 0;
+      toggleSelectModeBtn.setAttribute('aria-pressed', String(selectionMode));
+    }
+    if (activeView === 'trash' && selectionMode) {
+      selectionMode = false;
+      selectedTaskIds.clear();
+    }
+    renderBatchActionBar();
 
     const activeListEl = document.getElementById('activeTasksList') as HTMLUListElement;
     const renderOpenTasksNodes = (): HTMLLIElement[] => {
@@ -2741,6 +2831,140 @@ function initApp(initialLocale: SupportedLocale): void {
     render();
   });
 
+  function renderBatchActionBar(): void {
+    const bar = document.getElementById('batchActionBar');
+    if (!bar) return;
+    bar.hidden = !selectionMode;
+    if (!selectionMode) return;
+
+    const countEl = document.getElementById('batchSelectedCount');
+    if (countEl) {
+      countEl.textContent = t(store.locale, 'batch.selectedCount').replace(
+        '{count}',
+        String(selectedTaskIds.size),
+      );
+    }
+
+    const hasSelected = selectedTaskIds.size > 0;
+    const completeBtn = document.getElementById('batchCompleteBtn') as HTMLButtonElement | null;
+    const myDayBtn = document.getElementById('batchMyDayBtn') as HTMLButtonElement | null;
+    const deleteBtn = document.getElementById('batchDeleteBtn') as HTMLButtonElement | null;
+    const moveSelect = document.getElementById('batchMoveSelect') as HTMLSelectElement | null;
+    if (completeBtn) completeBtn.disabled = !hasSelected;
+    if (myDayBtn) myDayBtn.disabled = !hasSelected;
+    if (deleteBtn) deleteBtn.disabled = !hasSelected;
+    if (moveSelect) {
+      moveSelect.disabled = !hasSelected;
+      const placeholder = document.createElement('option');
+      placeholder.value = '';
+      placeholder.textContent = t(store.locale, 'batch.moveTo');
+      const opts: Array<HTMLOptionElement | HTMLOptGroupElement> = [placeholder];
+      const writableLists = store.lists.filter(
+        (list) => list.deletedAt === null && !store.isReadOnlyList(list.id),
+      );
+      const ungrouped = writableLists.filter((list) => !list.folder);
+      for (const list of ungrouped) {
+        const opt = document.createElement('option');
+        opt.value = list.id;
+        opt.textContent = list.title;
+        opts.push(opt);
+      }
+      const folders = Array.from(
+        new Set(writableLists.map((list) => list.folder).filter((f): f is string => Boolean(f))),
+      );
+      for (const folder of folders) {
+        const group = document.createElement('optgroup');
+        group.label = folder;
+        for (const list of writableLists.filter((l) => l.folder === folder)) {
+          const opt = document.createElement('option');
+          opt.value = list.id;
+          opt.textContent = list.title;
+          group.appendChild(opt);
+        }
+        opts.push(group);
+      }
+      moveSelect.replaceChildren(...opts);
+      moveSelect.value = '';
+    }
+  }
+
+  document.getElementById('toggleSelectModeBtn')?.addEventListener('click', () => {
+    selectionMode = !selectionMode;
+    if (!selectionMode) {
+      selectedTaskIds.clear();
+    }
+    render();
+  });
+
+  document.getElementById('batchCancelBtn')?.addEventListener('click', () => {
+    selectionMode = false;
+    selectedTaskIds.clear();
+    render();
+  });
+
+  document.getElementById('batchSelectAllBtn')?.addEventListener('click', () => {
+    if (selectedTaskIds.size === visibleSelectableTaskIds.length) {
+      selectedTaskIds.clear();
+    } else {
+      for (const id of visibleSelectableTaskIds) {
+        selectedTaskIds.add(id);
+      }
+    }
+    render();
+  });
+
+  document.getElementById('batchCompleteBtn')?.addEventListener('click', () => {
+    const ids = Array.from(selectedTaskIds);
+    if (ids.length === 0) return;
+    store.batchCompleteTasks(ids, true, getLocalIsoDate());
+    selectedTaskIds.clear();
+    selectionMode = false;
+    render();
+    showToast(t(store.locale, 'toast.plingDone'));
+  });
+
+  document.getElementById('batchMyDayBtn')?.addEventListener('click', () => {
+    const ids = Array.from(selectedTaskIds);
+    if (ids.length === 0) return;
+    store.batchSetMyDay(ids, true, getLocalIsoDate());
+    selectedTaskIds.clear();
+    selectionMode = false;
+    render();
+  });
+
+  document.getElementById('batchMoveSelect')?.addEventListener('change', (event) => {
+    const select = event.target as HTMLSelectElement;
+    const targetListId = select.value;
+    const ids = Array.from(selectedTaskIds);
+    if (!targetListId || ids.length === 0) return;
+    store.batchMoveTasks(ids, targetListId);
+    selectedTaskIds.clear();
+    selectionMode = false;
+    render();
+  });
+
+  document.getElementById('batchDeleteBtn')?.addEventListener('click', () => {
+    const ids = Array.from(selectedTaskIds);
+    if (ids.length === 0) return;
+    const deletedIds = store.batchDeleteTasks(ids);
+    selectedTaskIds.clear();
+    selectionMode = false;
+    render();
+    if (deletedIds.length > 0) {
+      const msg =
+        deletedIds.length === 1
+          ? t(store.locale, 'toast.taskDeleted')
+          : t(store.locale, 'toast.tasksDeleted').replace('{count}', String(deletedIds.length));
+      showUndoToast(msg, () => {
+        for (const id of deletedIds) {
+          store.restoreTask(id);
+        }
+        render();
+        showToast(t(store.locale, 'toast.restored'));
+      });
+    }
+  });
+
   document.getElementById('viewSortSelect')?.addEventListener('change', (event) => {
     activeSortMode = (event.target as HTMLSelectElement).value as TaskSortMode;
     render();
@@ -3053,6 +3277,11 @@ function initApp(initialLocale: SupportedLocale): void {
       store.deleteTask(taskIdToDelete);
       void closeTopLayer(taskDialog);
       render();
+      showUndoToast(t(store.locale, 'toast.taskDeleted'), () => {
+        store.restoreTask(taskIdToDelete);
+        render();
+        showToast(t(store.locale, 'toast.restored'));
+      });
     });
   });
 
@@ -3985,6 +4214,12 @@ function initApp(initialLocale: SupportedLocale): void {
     }
     if (sidebar.classList.contains('is-open')) {
       closeMobileDrawer();
+      return true;
+    }
+    if (selectionMode) {
+      selectionMode = false;
+      selectedTaskIds.clear();
+      render();
       return true;
     }
     if (searchExpanded || searchQuery.trim().length > 0) {

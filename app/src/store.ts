@@ -1325,6 +1325,109 @@ export class PlinglistStore {
     this.persist();
   }
 
+  private getWritableTasks(taskIds: readonly string[]): TaskItem[] {
+    const idSet = new Set(taskIds);
+    return this.tasks.filter(
+      (task) => idSet.has(task.id) && task.deletedAt === null && !this.isReadOnlyList(task.listId),
+    );
+  }
+
+  batchCompleteTasks(
+    taskIds: readonly string[],
+    completed = true,
+    todayIsoDate = getLocalIsoDate(),
+  ): number {
+    const targets = this.getWritableTasks(taskIds).filter((task) => task.completed !== completed);
+    if (targets.length === 0) return 0;
+    const nowIso = new Date().toISOString();
+    const recurringToSpawn: TaskItem[] = [];
+    for (const task of targets) {
+      const hlc = this.clock.now();
+      task.completed = completed;
+      task.completedAt = completed ? nowIso : null;
+      task.updatedAt = nowIso;
+      task.hlc = hlc;
+      task.fieldHlcs = {
+        ...task.fieldHlcs,
+        completed: hlc,
+        completedAt: hlc,
+      };
+      if (completed && task.recurrence) {
+        recurringToSpawn.push(task);
+      }
+    }
+    for (const task of recurringToSpawn) {
+      const baseDue = task.dueDate ?? todayIsoDate;
+      const nextDueDate = computeNextDueDate(baseDue, task.recurrence!);
+      this.addTask({
+        title: task.title,
+        listId: task.listId,
+        starred: task.starred,
+        myDayDate: task.myDayDate === todayIsoDate ? nextDueDate : null,
+        dueDate: nextDueDate,
+        recurrence: task.recurrence,
+        note: task.note,
+      });
+    }
+    if (recurringToSpawn.length === 0) {
+      this.persist();
+    }
+    return targets.length;
+  }
+
+  batchMoveTasks(taskIds: readonly string[], targetListId: string): number {
+    this.assertListWritable(targetListId);
+    const targets = this.getWritableTasks(taskIds).filter((task) => task.listId !== targetListId);
+    if (targets.length === 0) return 0;
+    const nowIso = new Date().toISOString();
+    for (const task of targets) {
+      const hlc = this.clock.now();
+      task.listId = targetListId;
+      task.updatedAt = nowIso;
+      task.hlc = hlc;
+      task.fieldHlcs = { ...task.fieldHlcs, listId: hlc };
+    }
+    this.persist();
+    return targets.length;
+  }
+
+  batchSetMyDay(
+    taskIds: readonly string[],
+    inMyDay: boolean,
+    todayIsoDate = getLocalIsoDate(),
+  ): number {
+    const nextValue = inMyDay ? todayIsoDate : null;
+    const targets = this.getWritableTasks(taskIds).filter((task) => task.myDayDate !== nextValue);
+    if (targets.length === 0) return 0;
+    const nowIso = new Date().toISOString();
+    for (const task of targets) {
+      const hlc = this.clock.now();
+      task.myDayDate = nextValue;
+      task.updatedAt = nowIso;
+      task.hlc = hlc;
+      task.fieldHlcs = { ...task.fieldHlcs, myDayDate: hlc };
+    }
+    this.persist();
+    return targets.length;
+  }
+
+  batchDeleteTasks(taskIds: readonly string[]): string[] {
+    const targets = this.getWritableTasks(taskIds);
+    if (targets.length === 0) return [];
+    const nowIso = new Date().toISOString();
+    const deletedIds: string[] = [];
+    for (const task of targets) {
+      const hlc = this.clock.now();
+      task.deletedAt = nowIso;
+      task.updatedAt = nowIso;
+      task.hlc = hlc;
+      task.fieldHlcs = { ...task.fieldHlcs, deletedAt: hlc };
+      deletedIds.push(task.id);
+    }
+    this.persist();
+    return deletedIds;
+  }
+
   getDeletedLists(
     nowMs = Date.now(),
     retentionDays = FREE_TRASH_RETENTION_DAYS,
