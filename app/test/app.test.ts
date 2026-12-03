@@ -2055,6 +2055,17 @@ test('task-tag-chip overrides global 44px button height and aligns inline inside
   );
 });
 
+test('form-grid and date/datetime-local inputs constrain width to prevent modal overflow', () => {
+  const stylesCss = fs.readFileSync(path.resolve('app/styles.css'), 'utf8');
+  assert.match(stylesCss, /\.field-group\s*\{[^}]*min-width:\s*0;/s);
+  assert.match(stylesCss, /\.form-grid\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\);/s);
+  assert.match(stylesCss, /grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\);/);
+  assert.match(
+    stylesCss,
+    /input\[type="date"\],\s*input\[type="datetime-local"\][^{]*\{[^}]*min-width:\s*0;[^}]*max-width:\s*100%;/s,
+  );
+});
+
 test('task detail title, dynamic SVG star button, stepped back navigation, about actions, and zero em-dashes', () => {
   assert.equal(getStoreRateUrl('Android', true), ANDROID_PLAY_STORE_URL);
   assert.equal(getStoreRateUrl('Android', false), null);
