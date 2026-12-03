@@ -217,7 +217,7 @@ const nl: TranslationDictionary = {
     'settings.shareAppBtn': 'Plinglist delen',
   'settings.rateAppBtn': 'Beoordeel de app',
   'settings.feedbackBtn': 'Feedback sturen',
-'settings.aboutFooter': 'Plinglist v0.1.48',
+'settings.aboutFooter': 'Plinglist v0.1.49',
   'settings.save': 'Opslaan',
   'confirm.deleteTitle': 'Verwijderen bevestigen',
   'confirm.deleteTaskPrompt': 'Weet je zeker dat je deze taak wilt verwijderen?',

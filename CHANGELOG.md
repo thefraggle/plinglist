@@ -2,6 +2,18 @@
 
 All notable changes to **Plinglist** are documented in this file.
 
+## [0.1.49] - 2026-12-03
+
+### Deutsch
+- Schnelleingabe erkennt Fälligkeitsdaten am Ende der Eingabe automatisch (z. B. heute, morgen, übermorgen, nächste Woche oder JJJJ-MM-TT).
+- Erweiterte Deep-Links füllen Titel, Fälligkeit und Wichtig-Status beim schnellen Hinzufügen automatisch vor.
+- Sauberes Layout im Aufgabendetails-Fenster ohne Überlappungen oder abgeschnittene Datumsfelder auf schmalen Bildschirmen.
+
+### English
+- Quick-add now automatically detects trailing due dates (today, tomorrow, overmorrow, next week, or YYYY-MM-DD).
+- Extended deep links prefill task title, due date, and starred status when opening quick-add.
+- Fixed task details modal layout so date and reminder fields never overlap or clip on narrow screens.
+
 ## [0.1.48] - 2026-12-02
 
 ### Deutsch
