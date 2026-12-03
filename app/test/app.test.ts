@@ -2172,6 +2172,7 @@ test('All view grouping, checklist copy, folder optgroups, quick actions, and re
 
   const androidYml = fs.readFileSync(path.resolve('.github/workflows/build-android.yml'), 'utf8');
   assert.match(androidYml, /shortcuts\.xml/);
+  assert.match(androidYml, /drawable\/ic_todo_24\.xml/);
   assert.match(androidYml, /android\.app\.shortcuts/);
   assert.match(androidYml, /plinglist:\/\/open\?action=new/);
 
