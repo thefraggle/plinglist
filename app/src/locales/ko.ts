@@ -210,7 +210,7 @@ const ko: TranslationDictionary = {
   'settings.aboutIntro':
     'Plinglist는 계정이 필요 없고 100% 오프라인을 지원하는 빠르고 로컬 우선인 Wunderlist 및 Microsoft To Do의 후속 앱입니다. 할 일은 먼저 내 기기에 저장되며 간단한 링크만으로 기기 간이나 공유 목록과 동기화됩니다. 빠른 가져오기로 기존 목록을 그대로 옮겨오세요, 깔끔하고 비공개이며 광고나 프로필 추적이 전혀 없습니다.',
   'settings.aboutAppsLabel': '앱:',
-  'settings.aboutMacSoon': 'macOS (출시 예정)',
+  'settings.aboutMacSoon': 'macOS',
   'settings.aboutAndroidSoon': 'Android (Beta)',
     'settings.shareAppBtn': 'Plinglist 공유',
   'settings.rateAppBtn': '앱 평가하기',

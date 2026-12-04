@@ -210,7 +210,7 @@ const ja: TranslationDictionary = {
   'settings.aboutIntro':
     'Plinglist はアカウント不要で100%オフライン対応の、高速なローカルファースト版 Wunderlist / Microsoft To Do 後継アプリです。タスクはまず端末に保存され、シンプルなリンクだけで端末間や共有リストと同期できます。既存リストもすばやくインポートでき、広告やプロファイル追跡は一切ありません。',
   'settings.aboutAppsLabel': 'アプリ:',
-  'settings.aboutMacSoon': 'macOS (近日公開)',
+  'settings.aboutMacSoon': 'macOS',
   'settings.aboutAndroidSoon': 'Android (Beta)',
     'settings.shareAppBtn': 'Plinglistを共有',
   'settings.rateAppBtn': 'アプリを評価',

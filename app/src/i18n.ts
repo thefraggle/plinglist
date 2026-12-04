@@ -142,7 +142,7 @@ export const TRANSLATIONS = {
       'Switch seamlessly from Wunderlist or Microsoft To Do via JSON or CSV import under Settings → Sync & Import (export CSV via outlook.live.com → To Do or JSON via account.microsoft.com/privacy), or export a local JSON/CSV backup anytime in one click. Deleted tasks and lists remain recoverable in Trash for 7 days.',
     'help.tipsTitle': 'Tips, Shortcuts, #Tags & Folders',
     'help.tipsBody':
-      'Type #tags, @name, or a trailing due date (today, tomorrow, YYYY-MM-DD) in quick-add · Paste multi-line checklists to create multiple tasks at once · Tap any task to edit steps inline, reminder, recurrence & notes · Assign lists to folders to focus My Day per device · Shortcuts: n (new task), 1–5 (views), / (search), ? (help).',
+      'Type #tags, @name, or a trailing due date (today, tomorrow, YYYY-MM-DD) in quick-add · Paste multi-line checklists · Tap any task to edit steps inline, reminder (+1h snooze), recurrence & notes · Assign lists to folders for device focus · Use the header checkmark for batch actions · Shortcuts: n (new task), 1–5 (views), / or Cmd/Ctrl+K (search), ? (help).',
     'legal.title': 'Legal & Privacy Policy',
     'legal.tabImprint': 'Imprint',
     'legal.tabPrivacy': 'Privacy',
@@ -315,7 +315,7 @@ export const TRANSLATIONS = {
     'settings.aboutIntro':
       'Plinglist is the fast local-first successor to Wunderlist and Microsoft To Do, with no account required and 100% offline-ready. Your tasks stay on your device first and sync across devices or shared lists with a simple link. Bring your existing lists via quick import: clean, private, and with zero ad or profile tracking.',
     'settings.aboutAppsLabel': 'Apps:',
-    'settings.aboutMacSoon': 'macOS (coming soon)',
+    'settings.aboutMacSoon': 'macOS',
     'settings.aboutAndroidSoon': 'Android (Beta)',
     'settings.shareAppBtn': 'Share Plinglist',
     'settings.rateAppBtn': 'Rate the app',
@@ -426,7 +426,7 @@ export const TRANSLATIONS = {
       'Importiere Wunderlist- oder Microsoft-To-Do-Exporte (JSON/CSV) unter Einstellungen → Sync & Import (CSV über outlook.live.com → To Do oder JSON über account.microsoft.com/privacy) oder exportiere jederzeit dein lokales JSON-/CSV-Backup mit einem Klick. Gelöschte Aufgaben und Listen bleiben 7 Tage im Papierkorb.',
     'help.tipsTitle': 'Tipps, Tastenkürzel, #Tags & Ordner',
     'help.tipsBody':
-      'Tippe #tags, @Name oder ein Datum am Ende (heute, morgen, YYYY-MM-DD) in die Schnelleingabe · Mehrzeilige Checklisten einfügen für Bulk-Aufgaben · Teilschritte im Detailfenster direkt umbenennen · Listen Ordnern zuweisen für den Geräte-Fokus · Kürzel: n (neue Aufgabe), 1–5 (Ansichten), / (Suche), ? (Hilfe).',
+      'Tippe #tags, @Name oder ein Datum am Ende (heute, morgen, YYYY-MM-DD) in die Schnelleingabe · Mehrzeilige Checklisten einfügen · Teilschritte direkt umbenennen, Erinnerungen (+1h Schlummern) & Wiederholungen nutzen · Listen in Ordnern fokussieren · Auswahl-Icon oben rechts für Mehrfachauswahl · Kürzel: n (neu), 1–5 (Ansichten), / oder Strg/Cmd+K (Suche), ? (Hilfe).',
     'legal.title': 'Rechtliches & Datenschutz',
     'legal.tabImprint': 'Impressum',
     'legal.tabPrivacy': 'Datenschutz',
@@ -600,7 +600,7 @@ export const TRANSLATIONS = {
     'settings.aboutIntro':
       'Plinglist ist der schnelle Local-First-Nachfolger für Wunderlist und Microsoft To Do – ohne Account-Zwang und 100 % offline-fähig. Deine Aufgaben bleiben zuerst auf deinem Gerät und lassen sich einfach per Link mit weiteren Geräten oder Personen teilen. Bestehende Listen übernimmst du direkt per Import – klar, privat und ohne Werbe- oder Profil-Tracking.',
     'settings.aboutAppsLabel': 'Apps:',
-    'settings.aboutMacSoon': 'macOS (bald)',
+    'settings.aboutMacSoon': 'macOS',
     'settings.aboutAndroidSoon': 'Android (Beta)',
     'settings.shareAppBtn': 'Plinglist empfehlen',
     'settings.rateAppBtn': 'App bewerten',

@@ -210,7 +210,7 @@ const zhCN: TranslationDictionary = {
   'settings.aboutIntro':
     'Plinglist 是快速、本地优先的 Wunderlist 与 Microsoft To Do 继任者，无需账号，100% 支持离线使用。你的任务首先保存在本地设备，只需一个简单链接即可在多设备或共享列表间同步。通过快速导入迁入现有列表，纯净、私密，零广告与画像追踪。',
   'settings.aboutAppsLabel': '应用：',
-  'settings.aboutMacSoon': 'macOS (即将推出)',
+  'settings.aboutMacSoon': 'macOS',
   'settings.aboutAndroidSoon': 'Android (Beta)',
     'settings.shareAppBtn': '分享 Plinglist',
   'settings.rateAppBtn': '为应用评分',

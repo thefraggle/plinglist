@@ -212,7 +212,7 @@ const es: TranslationDictionary = {
   'settings.aboutIntro':
     'Plinglist es el sucesor rápido y local-first de Wunderlist y Microsoft To Do, sin cuenta obligatoria y 100% offline. Tus tareas permanecen primero en tu dispositivo y se sincronizan entre equipos o listas compartidas con un simple enlace. Trae tus listas con importación rápida, limpio, privado y sin rastreo de anuncios ni perfiles.',
   'settings.aboutAppsLabel': 'Apps:',
-  'settings.aboutMacSoon': 'macOS (pronto)',
+  'settings.aboutMacSoon': 'macOS',
   'settings.aboutAndroidSoon': 'Android (Beta)',
     'settings.shareAppBtn': 'Compartir Plinglist',
   'settings.rateAppBtn': 'Valorar la app',
