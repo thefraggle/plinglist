@@ -4,6 +4,7 @@ import {
   extractHashtags,
   extractInlineAssignee,
   extractInlineDueDate,
+  extractInlineListMatch,
   filterPlannedTasks,
   filterTasksByFolderFocus,
   filterTasksByQuery,
@@ -295,6 +296,7 @@ function initApp(initialLocale: SupportedLocale): void {
     initialViewParam && VALID_VIEWS.has(initialViewParam) ? initialViewParam : 'my-day';
   let activePlannedFilter: PlannedFilterId = 'all';
   let activeSortMode: TaskSortMode = 'default';
+  let quickAddSelectedListId: string | null = null;
   let selectionMode = false;
   const selectedTaskIds = new Set<string>();
   let visibleSelectableTaskIds: string[] = [];
@@ -1935,6 +1937,30 @@ function initApp(initialLocale: SupportedLocale): void {
     if (addTaskFormEl) {
       addTaskFormEl.hidden = activeView === 'trash' || isReadOnlyList;
     }
+    const newTaskListSelect = document.getElementById('newTaskListSelect') as HTMLSelectElement | null;
+    if (newTaskListSelect) {
+      const showQuickAddListSelect = activeView !== 'trash' && activeView !== 'lists';
+      newTaskListSelect.hidden = !showQuickAddListSelect;
+      if (showQuickAddListSelect) {
+        populateWritableListSelect(newTaskListSelect);
+        const defaultTargetId = resolveQuickAddTargetListId({
+          activeView,
+          activeListId,
+          defaultTasksListId: store.getDefaultTasksListId(),
+          lists: store.getActiveLists(),
+          folderFocus: store.preferences.folderFocus,
+        });
+        const hasValidSelection =
+          quickAddSelectedListId !== null &&
+          store.lists.some(
+            (list) =>
+              list.id === quickAddSelectedListId &&
+              list.deletedAt === null &&
+              !store.isReadOnlyList(list.id),
+          );
+        newTaskListSelect.value = hasValidSelection ? quickAddSelectedListId! : defaultTargetId;
+      }
+    }
 
     let visibleTasks: TaskItem[] = [];
     suggestionsSection.hidden = activeView !== 'my-day' || suggestions.length === 0;
@@ -2506,13 +2532,18 @@ function initApp(initialLocale: SupportedLocale): void {
   createFromSearchBtn?.addEventListener('click', () => {
     const title = searchQuery.trim();
     if (!title) return;
-    const targetListId = resolveQuickAddTargetListId({
+    const defaultTargetId = resolveQuickAddTargetListId({
       activeView,
       activeListId,
       defaultTasksListId: store.getDefaultTasksListId(),
       lists: store.getActiveLists(),
       folderFocus: store.preferences.folderFocus,
     });
+    const newTaskListSelect = document.getElementById('newTaskListSelect') as HTMLSelectElement | null;
+    const targetListId =
+      newTaskListSelect && !newTaskListSelect.hidden && newTaskListSelect.value
+        ? newTaskListSelect.value
+        : defaultTargetId;
     const parsed = extractInlineAssignee(title);
     store.addTask({
       title: parsed.title,
@@ -2670,19 +2701,25 @@ function initApp(initialLocale: SupportedLocale): void {
     const dueInput = document.getElementById('newTaskDueDate') as HTMLInputElement;
     if (!titleInput.value.trim()) return;
 
-    const targetListId = resolveQuickAddTargetListId({
+    const defaultTargetId = resolveQuickAddTargetListId({
       activeView,
       activeListId,
       defaultTasksListId: store.getDefaultTasksListId(),
       lists: store.getActiveLists(),
       folderFocus: store.preferences.folderFocus,
     });
+    const newTaskListSelect = document.getElementById('newTaskListSelect') as HTMLSelectElement | null;
+    const selectedTargetId =
+      newTaskListSelect && !newTaskListSelect.hidden && newTaskListSelect.value
+        ? newTaskListSelect.value
+        : defaultTargetId;
 
-    const parsedAssignee = extractInlineAssignee(titleInput.value);
+    const parsedList = extractInlineListMatch(titleInput.value, store.getActiveLists());
+    const parsedAssignee = extractInlineAssignee(parsedList.title);
     const parsedDue = extractInlineDueDate(parsedAssignee.title, getLocalIsoDate());
     store.addTask({
       title: parsedDue.title,
-      listId: targetListId,
+      listId: parsedList.listId ?? selectedTargetId,
       starred: quickAddStarred || activeView === 'starred',
       myDayDate: activeView === 'my-day' ? getLocalIsoDate() : null,
       dueDate: dueInput.value || parsedDue.dueDate || (activeView === 'planned' ? getLocalIsoDate() : null),
@@ -2703,13 +2740,18 @@ function initApp(initialLocale: SupportedLocale): void {
     const lines = parseMultilineTaskLines(text);
     if (lines.length < 2) return;
     event.preventDefault();
-    const targetListId = resolveQuickAddTargetListId({
+    const defaultTargetId = resolveQuickAddTargetListId({
       activeView,
       activeListId,
       defaultTasksListId: store.getDefaultTasksListId(),
       lists: store.getActiveLists(),
       folderFocus: store.preferences.folderFocus,
     });
+    const newTaskListSelect = document.getElementById('newTaskListSelect') as HTMLSelectElement | null;
+    const targetListId =
+      newTaskListSelect && !newTaskListSelect.hidden && newTaskListSelect.value
+        ? newTaskListSelect.value
+        : defaultTargetId;
     const dueInput = document.getElementById('newTaskDueDate') as HTMLInputElement;
     const todayIso = getLocalIsoDate();
     const orderedLines = store.preferences.addNewTasksOnTop ? [...lines].reverse() : lines;
@@ -2831,6 +2873,48 @@ function initApp(initialLocale: SupportedLocale): void {
     render();
   });
 
+  function populateWritableListSelect(
+    selectEl: HTMLSelectElement,
+    placeholderText?: string,
+  ): void {
+    const opts: Array<HTMLOptionElement | HTMLOptGroupElement> = [];
+    if (placeholderText) {
+      const placeholder = document.createElement('option');
+      placeholder.value = '';
+      placeholder.textContent = placeholderText;
+      opts.push(placeholder);
+    }
+    const writableLists = store.lists.filter(
+      (list) => list.deletedAt === null && !store.isReadOnlyList(list.id),
+    );
+    const ungrouped = writableLists.filter((list) => !list.folder);
+    for (const list of ungrouped) {
+      const opt = document.createElement('option');
+      opt.value = list.id;
+      opt.textContent = list.title;
+      opts.push(opt);
+    }
+    const folders = Array.from(
+      new Set(writableLists.map((list) => list.folder).filter((f): f is string => Boolean(f))),
+    );
+    for (const folder of folders) {
+      const group = document.createElement('optgroup');
+      group.label = folder;
+      for (const list of writableLists.filter((l) => l.folder === folder)) {
+        const opt = document.createElement('option');
+        opt.value = list.id;
+        opt.textContent = list.title;
+        group.appendChild(opt);
+      }
+      opts.push(group);
+    }
+    selectEl.replaceChildren(...opts);
+  }
+
+  document.getElementById('newTaskListSelect')?.addEventListener('change', (event) => {
+    quickAddSelectedListId = (event.target as HTMLSelectElement).value || null;
+  });
+
   function renderBatchActionBar(): void {
     const bar = document.getElementById('batchActionBar');
     if (!bar) return;
@@ -2855,35 +2939,7 @@ function initApp(initialLocale: SupportedLocale): void {
     if (deleteBtn) deleteBtn.disabled = !hasSelected;
     if (moveSelect) {
       moveSelect.disabled = !hasSelected;
-      const placeholder = document.createElement('option');
-      placeholder.value = '';
-      placeholder.textContent = t(store.locale, 'batch.moveTo');
-      const opts: Array<HTMLOptionElement | HTMLOptGroupElement> = [placeholder];
-      const writableLists = store.lists.filter(
-        (list) => list.deletedAt === null && !store.isReadOnlyList(list.id),
-      );
-      const ungrouped = writableLists.filter((list) => !list.folder);
-      for (const list of ungrouped) {
-        const opt = document.createElement('option');
-        opt.value = list.id;
-        opt.textContent = list.title;
-        opts.push(opt);
-      }
-      const folders = Array.from(
-        new Set(writableLists.map((list) => list.folder).filter((f): f is string => Boolean(f))),
-      );
-      for (const folder of folders) {
-        const group = document.createElement('optgroup');
-        group.label = folder;
-        for (const list of writableLists.filter((l) => l.folder === folder)) {
-          const opt = document.createElement('option');
-          opt.value = list.id;
-          opt.textContent = list.title;
-          group.appendChild(opt);
-        }
-        opts.push(group);
-      }
-      moveSelect.replaceChildren(...opts);
+      populateWritableListSelect(moveSelect, t(store.locale, 'batch.moveTo'));
       moveSelect.value = '';
     }
   }

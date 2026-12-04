@@ -2746,4 +2746,9 @@ test('PWA manifest defines share_target, sw.js handles push notifications, and A
 
   const androidWorkflow = fs.readFileSync(path.resolve('.github/workflows/build-android.yml'), 'utf8');
   assert.match(androidWorkflow, /android\.intent\.action\.SEND/);
+
+  const indexHtml = fs.readFileSync(path.resolve('app/index.html'), 'utf8');
+  assert.match(indexHtml, /id="newTaskListSelect"/);
+  const webAppSrc = fs.readFileSync(path.resolve('app/src/web-app.ts'), 'utf8');
+  assert.match(webAppSrc, /extractInlineListMatch\(/);
 });

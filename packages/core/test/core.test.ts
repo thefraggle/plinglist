@@ -13,6 +13,7 @@ import {
   extractHashtags,
   extractInlineAssignee,
   extractInlineDueDate,
+  extractInlineListMatch,
   parseQuickActionDeepLink,
   filterPlannedTasks,
   filterTasksByFolderFocus,
@@ -911,4 +912,30 @@ test('parseQuickActionDeepLink supports web ?action=new and native plinglist://n
       starred: false,
     },
   );
+});
+
+test('extractInlineListMatch resolves /listName tokens without matching URLs or read-only lists', () => {
+  const lists = [
+    { id: 'l-tasks', title: 'Tasks', deletedAt: null, accessRole: 'owner' as const },
+    { id: 'l-groceries', title: 'Groceries', deletedAt: null, accessRole: 'owner' as const },
+    { id: 'l-work', title: 'Work Projects', deletedAt: null, accessRole: 'editor' as const },
+    { id: 'l-ro', title: 'Readonly', deletedAt: null, accessRole: 'viewer' as const },
+  ];
+
+  assert.deepEqual(extractInlineListMatch('Buy oat milk /Groceries', lists), {
+    title: 'Buy oat milk',
+    listId: 'l-groceries',
+  });
+  assert.deepEqual(extractInlineListMatch('Send invoice /work-projects', lists), {
+    title: 'Send invoice',
+    listId: 'l-work',
+  });
+  assert.deepEqual(extractInlineListMatch('Check https://plinglist.app/guide', lists), {
+    title: 'Check https://plinglist.app/guide',
+    listId: null,
+  });
+  assert.deepEqual(extractInlineListMatch('Item /Readonly', lists), {
+    title: 'Item /Readonly',
+    listId: null,
+  });
 });

@@ -496,6 +496,59 @@ export function resolveQuickAddTargetListId(options: {
   return options.defaultTasksListId;
 }
 
+/**
+ * Extracts a trailing or inline `/listName` token (e.g. `/Groceries` or `/work-projects`)
+ * without matching URLs (`https://...`), returning the matching writable list ID and cleaned title.
+ */
+export function extractInlineListMatch(
+  rawTitle: string,
+  lists: ReadonlyArray<Pick<TaskList, 'id' | 'title' | 'deletedAt' | 'accessRole'>>,
+): { title: string; listId: string | null } {
+  const writableLists = lists.filter(
+    (list) => list.deletedAt === null && list.accessRole !== 'viewer',
+  );
+  if (writableLists.length === 0) {
+    return { title: rawTitle.trim(), listId: null };
+  }
+
+  const tokenRegex = /(?:^|\s)\/([^\s/]+)(?=\s|$)/g;
+  let matchedToken: { raw: string; key: string } | null = null;
+  let m: RegExpExecArray | null;
+  while ((m = tokenRegex.exec(rawTitle)) !== null) {
+    matchedToken = { raw: m[0], key: m[1].toLowerCase() };
+  }
+  if (!matchedToken) {
+    return { title: rawTitle.trim(), listId: null };
+  }
+
+  const normalizeKey = (title: string): string => title.trim().toLowerCase();
+  const slugKey = (title: string): string => normalizeKey(title).replace(/\s+/g, '-');
+
+  let match = writableLists.find(
+    (list) => normalizeKey(list.title) === matchedToken!.key || slugKey(list.title) === matchedToken!.key,
+  );
+  if (!match && matchedToken.key.length >= 2) {
+    const prefixMatches = writableLists.filter((list) =>
+      normalizeKey(list.title).startsWith(matchedToken!.key),
+    );
+    if (prefixMatches.length === 1) {
+      match = prefixMatches[0];
+    }
+  }
+  if (!match) {
+    return { title: rawTitle.trim(), listId: null };
+  }
+
+  const cleaned = rawTitle
+    .replace(matchedToken.raw, ' ')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+  if (!cleaned) {
+    return { title: rawTitle.trim(), listId: null };
+  }
+  return { title: cleaned, listId: match.id };
+}
+
 export function getListTasks(tasks: TaskItem[], listId: string): TaskItem[] {
   return tasks.filter((task) => isActive(task) && task.listId === listId);
 }

@@ -2043,6 +2043,12 @@ a.link-inline:hover {
   font-size: 0.85rem;
 }
 
+.quick-add-list-select {
+  max-width: 9.5rem;
+  min-height: 2.25rem;
+  font-size: 0.85rem;
+}
+
 @media (max-width: 640px) {
   .batch-action-bar {
     padding: 0.65rem;
