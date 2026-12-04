@@ -2727,3 +2727,23 @@ test('web-app wires undo toast on delete and batch selection toolbar', () => {
   assert.match(webAppSrc, /store\.batchSetMyDay\(/);
   assert.match(webAppSrc, /store\.batchDeleteTasks\(/);
 });
+
+test('PWA manifest defines share_target, sw.js handles push notifications, and Android CI wires SEND intent', () => {
+  const manifest = JSON.parse(fs.readFileSync(path.resolve('app/manifest.webmanifest'), 'utf8')) as {
+    share_target?: { action?: string; method?: string; params?: Record<string, string> };
+  };
+  assert.equal(manifest.share_target?.action, './');
+  assert.equal(manifest.share_target?.method, 'GET');
+  assert.deepEqual(manifest.share_target?.params, {
+    title: 'title',
+    text: 'text',
+    url: 'url',
+  });
+
+  const swSrc = fs.readFileSync(path.resolve('app/sw.js'), 'utf8');
+  assert.match(swSrc, /addEventListener\(['"]push['"]/);
+  assert.match(swSrc, /addEventListener\(['"]notificationclick['"]/);
+
+  const androidWorkflow = fs.readFileSync(path.resolve('.github/workflows/build-android.yml'), 'utf8');
+  assert.match(androidWorkflow, /android\.intent\.action\.SEND/);
+});

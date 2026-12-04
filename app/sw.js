@@ -79,3 +79,44 @@ self.addEventListener('fetch', (event) => {
     })(),
   );
 });
+
+self.addEventListener('push', (event) => {
+  let title = 'Plinglist';
+  let body = '';
+  let data = {};
+  if (event.data) {
+    try {
+      const parsed = event.data.json();
+      if (parsed && typeof parsed.title === 'string') title = parsed.title;
+      if (parsed && typeof parsed.body === 'string') body = parsed.body;
+      if (parsed && parsed.data && typeof parsed.data === 'object') data = parsed.data;
+    } catch {
+      body = event.data.text();
+    }
+  }
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body,
+      icon: './favicon.svg',
+      badge: './favicon.svg',
+      data,
+    }),
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+      for (const client of clients) {
+        if ('focus' in client) {
+          return client.focus();
+        }
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow('./');
+      }
+      return undefined;
+    }),
+  );
+});

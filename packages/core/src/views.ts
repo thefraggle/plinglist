@@ -712,12 +712,20 @@ export function parseQuickActionDeepLink(
     return null;
   }
 
+  const rawTitle = parsed.searchParams.get('title')?.trim() ?? '';
+  const rawText = parsed.searchParams.get('text')?.trim() ?? '';
+  const rawShareUrl = parsed.searchParams.get('url')?.trim() ?? '';
+  const hasSharePayload = Boolean(rawTitle || rawText || rawShareUrl);
+
   let action = parsed.searchParams.get('action')?.trim().toLowerCase() ?? null;
   if (!action && parsed.protocol === 'plinglist:') {
     const target = (parsed.hostname || parsed.pathname.replace(/^\/+/, '')).toLowerCase();
     if (target === 'new' || target === 'search') {
       action = target;
     }
+  }
+  if (!action && hasSharePayload) {
+    action = 'new';
   }
   if (action !== 'new' && action !== 'search') {
     return null;
@@ -726,7 +734,16 @@ export function parseQuickActionDeepLink(
     return { action: 'search', title: null, dueDate: null, starred: false };
   }
 
-  const title = parsed.searchParams.get('title')?.trim() || null;
+  let titleParts: string[] = [];
+  if (rawTitle) titleParts.push(rawTitle);
+  if (rawText && rawText !== rawTitle && rawText !== rawShareUrl) {
+    titleParts.push(rawText);
+  }
+  let combined = titleParts.join(' · ');
+  if (rawShareUrl && !combined.includes(rawShareUrl)) {
+    combined = combined ? `${combined} ${rawShareUrl}` : rawShareUrl;
+  }
+  const title = combined || null;
   const rawDue = parsed.searchParams.get('due')?.trim();
   const dueDate = rawDue ? resolveRelativeDueDateToken(rawDue, baseIsoDate) : null;
   const starredRaw = parsed.searchParams.get('starred')?.trim().toLowerCase();

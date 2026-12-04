@@ -2,6 +2,18 @@
 
 All notable changes to **Plinglist** are documented in this file.
 
+## [0.1.50] - 2026-12-04
+
+### Deutsch
+- Mehrfachauswahl für Aufgaben: mehrere Einträge gleichzeitig erledigen, zu „Mein Tag“ hinzufügen, in eine andere Liste verschieben oder löschen.
+- Direkter „Rückgängig“-Hinweis nach dem Löschen von Aufgaben sowie Unterstützung für das Teilen-Menü, um Texte und Links direkt als Aufgabe zu übernehmen.
+- Verbesserte Zurück-Navigation und Escape-Kürzel zum schnellen Beenden der Mehrfachauswahl.
+
+### English
+- Batch task selection: complete, add to My Day, move to another list, or delete multiple tasks at once.
+- Instant Undo toast after deleting tasks, plus share-menu support to capture links and text directly as tasks.
+- Refined back navigation and Escape shortcut to exit batch selection cleanly.
+
 ## [0.1.49] - 2026-12-03
 
 ### Deutsch

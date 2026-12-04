@@ -217,7 +217,7 @@ const vi: TranslationDictionary = {
     'settings.shareAppBtn': 'Chia sẻ Plinglist',
   'settings.rateAppBtn': 'Đánh giá ứng dụng',
   'settings.feedbackBtn': 'Gửi phản hồi',
-'settings.aboutFooter': 'Plinglist v0.1.49',
+'settings.aboutFooter': 'Plinglist v0.1.50',
   'settings.save': 'Lưu',
   'confirm.deleteTitle': 'Xác nhận xóa',
   'confirm.deleteTaskPrompt': 'Bạn có chắc muốn xóa công việc này không?',

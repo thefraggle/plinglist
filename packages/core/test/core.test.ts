@@ -887,4 +887,28 @@ test('parseQuickActionDeepLink supports web ?action=new and native plinglist://n
     starred: false,
   });
   assert.equal(parseQuickActionDeepLink('https://plinglist.app/?view=my-day', '2026-12-02'), null);
+  assert.deepEqual(
+    parseQuickActionDeepLink(
+      'https://plinglist.app/?title=Great%20article&text=Read%20later&url=https%3A%2F%2Fexample.com',
+      '2026-12-02',
+    ),
+    {
+      action: 'new',
+      title: 'Great article · Read later https://example.com',
+      dueDate: null,
+      starred: false,
+    },
+  );
+  assert.deepEqual(
+    parseQuickActionDeepLink(
+      'https://plinglist.app/?text=https%3A%2F%2Fexample.com&url=https%3A%2F%2Fexample.com',
+      '2026-12-02',
+    ),
+    {
+      action: 'new',
+      title: 'https://example.com',
+      dueDate: null,
+      starred: false,
+    },
+  );
 });

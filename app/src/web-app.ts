@@ -4294,7 +4294,7 @@ function initApp(initialLocale: SupportedLocale): void {
     }
     const quickAction = parseQuickActionDeepLink(window.location.href, getLocalIsoDate());
     if (quickAction) {
-      for (const key of ['action', 'title', 'due', 'starred']) {
+      for (const key of ['action', 'title', 'text', 'url', 'due', 'starred']) {
         params.delete(key);
       }
       const cleanQuery = params.toString();
