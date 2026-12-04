@@ -2762,4 +2762,8 @@ test('PWA manifest defines share_target, sw.js handles push notifications, and A
   assert.equal(tauriConf.version, pkg.version);
   assert.equal(tauriConf.identifier, 'de.goork.plinglist');
   assert.equal(tauriConf.build.frontendDist, '../app/dist');
+
+  const winWorkflow = fs.readFileSync(path.resolve('.github/workflows/build-windows.yml'), 'utf8');
+  assert.match(winWorkflow, /Name="Goork\.Plinglist"/);
+  assert.match(winWorkflow, /makeappx\.exe/);
 });

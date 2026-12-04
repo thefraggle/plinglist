@@ -62,11 +62,92 @@ jobs:
           projectPath: .
           args: --bundles msi,nsis
 
-      - name: Upload Windows installers
+      - name: Package Microsoft Store MSIX (x64)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $pkg = Get-Content package.json -Raw | ConvertFrom-Json
+          $ver4 = "$($pkg.version).0"
+          $stage = "msix-stage"
+          $assets = Join-Path $stage "Assets"
+          New-Item -ItemType Directory -Force -Path $assets | Out-Null
+          Copy-Item "src-tauri/target/release/plinglist.exe" (Join-Path $stage "plinglist.exe")
+
+          Add-Type -AssemblyName System.Drawing
+          $srcImg = [System.Drawing.Image]::FromFile((Resolve-Path "src-tauri/icons/icon.png"))
+          foreach ($spec in @(
+            @{ name = "StoreLogo.png"; size = 50 },
+            @{ name = "Square44x44Logo.png"; size = 44 },
+            @{ name = "Square150x150Logo.png"; size = 150 }
+          )) {
+            $bmp = New-Object System.Drawing.Bitmap($spec.size, $spec.size)
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+            $g.DrawImage($srcImg, 0, 0, $spec.size, $spec.size)
+            $g.Dispose()
+            $bmp.Save((Join-Path $assets $spec.name), [System.Drawing.Imaging.ImageFormat]::Png)
+            $bmp.Dispose()
+          }
+          $srcImg.Dispose()
+
+          $manifest = @"
+          <?xml version="1.0" encoding="utf-8"?>
+          <Package
+            xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+            xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+            xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+            IgnorableNamespaces="uap rescap">
+            <Identity
+              Name="Goork.Plinglist"
+              Publisher="CN=EED2EF75-0D5C-4707-A80A-6AFB605EE68C"
+              Version="$ver4"
+              ProcessorArchitecture="x64" />
+            <Properties>
+              <DisplayName>Plinglist</DisplayName>
+              <PublisherDisplayName>Goork</PublisherDisplayName>
+              <Logo>Assets\StoreLogo.png</Logo>
+            </Properties>
+            <Dependencies>
+              <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.22621.0" />
+            </Dependencies>
+            <Resources>
+              <Resource Language="en-us" />
+              <Resource Language="de-de" />
+            </Resources>
+            <Applications>
+              <Application Id="Plinglist" Executable="plinglist.exe" EntryPoint="Windows.FullTrustApplication">
+                <uap:VisualElements
+                  DisplayName="Plinglist"
+                  Description="Pling. Done. The simple to-do list that stays."
+                  BackgroundColor="#0d6b58"
+                  Square150x150Logo="Assets\Square150x150Logo.png"
+                  Square44x44Logo="Assets\Square44x44Logo.png" />
+                <Extensions>
+                  <uap:Extension Category="windows.protocol">
+                    <uap:Protocol Name="plinglist" />
+                  </uap:Extension>
+                </Extensions>
+              </Application>
+            </Applications>
+            <Capabilities>
+              <rescap:Capability Name="runFullTrust" />
+            </Capabilities>
+          </Package>
+          "@
+          $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+          [System.IO.File]::WriteAllText((Join-Path (Resolve-Path $stage) "AppxManifest.xml"), $manifest.TrimStart(), $utf8NoBom)
+
+          $makeappx = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\makeappx.exe" | Sort-Object FullName -Descending | Select-Object -First 1
+          if (-not $makeappx) { throw "makeappx.exe not found in Windows Kits 10" }
+          New-Item -ItemType Directory -Force -Path "msix-out" | Out-Null
+          & $makeappx.FullName pack /d $stage /p "msix-out/Plinglist-$ver4-x64.msix" /o
+
+      - name: Upload Windows installers & Store MSIX
         uses: actions/upload-artifact@v4
         with:
           name: plinglist-windows-installers
           path: |
             src-tauri/target/release/bundle/msi/*.msi
             src-tauri/target/release/bundle/nsis/*.exe
+            msix-out/*.msix
           if-no-files-found: error
