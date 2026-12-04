@@ -1,0 +1,21 @@
+[package]
+name = "plinglist"
+version = "0.1.50"
+description = "Pling. Done. – The simple to-do list that stays."
+authors = ["Daniel Notthoff <hey@goork.de>"]
+license = "AGPL-3.0-or-later"
+edition = "2021"
+
+[lib]
+name = "plinglist_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-deep-link = "2"
+tauri-plugin-single-instance = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

@@ -2751,4 +2751,15 @@ test('PWA manifest defines share_target, sw.js handles push notifications, and A
   assert.match(indexHtml, /id="newTaskListSelect"/);
   const webAppSrc = fs.readFileSync(path.resolve('app/src/web-app.ts'), 'utf8');
   assert.match(webAppSrc, /extractInlineListMatch\(/);
+  assert.match(webAppSrc, /plinglist:deep-link/);
+
+  const pkg = JSON.parse(fs.readFileSync(path.resolve('package.json'), 'utf8')) as { version: string };
+  const tauriConf = JSON.parse(fs.readFileSync(path.resolve('src-tauri/tauri.conf.json'), 'utf8')) as {
+    version: string;
+    identifier: string;
+    build: { frontendDist: string };
+  };
+  assert.equal(tauriConf.version, pkg.version);
+  assert.equal(tauriConf.identifier, 'de.goork.plinglist');
+  assert.equal(tauriConf.build.frontendDist, '../app/dist');
 });

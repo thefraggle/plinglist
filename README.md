@@ -32,6 +32,7 @@ plinglist/
 ├── app/                 # 22-language local-first Web-App & PWA (index.html, styles.css, store.ts, web-app.ts, i18n.ts, locales/, sw.js)
 ├── scripts/             # Zero-dependency TypeScript-stripping & SW cache-stamping build script (build-app.mjs)
 ├── capacitor.config.json # Capacitor 7 native iOS, macOS & Android configuration (app/dist -> de.goork.plinglist)
+├── src-tauri/           # Tauri v2 Windows desktop shell (WebView2, system tray, plinglist:// deep links)
 ├── ARCHITECTURE.md      # Technical architecture, HLC sync & SQLite WAL schema
 ├── CHANGELOG.md
 ├── Dockerfile

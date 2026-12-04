@@ -1,0 +1,72 @@
+name: Build & Release Windows (Tauri)
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+concurrency:
+  group: build-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: Windows (Tauri v2)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout plinglist
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Run unit tests & build web bundle
+        run: |
+          npm test
+          npm run build
+
+      - name: Checkout private cloud brand overlay (optional)
+        if: ${{ secrets.PLINGLIST_CLOUD_DEPLOY_KEY != '' }}
+        shell: bash
+        env:
+          PLINGLIST_CLOUD_DEPLOY_KEY: ${{ secrets.PLINGLIST_CLOUD_DEPLOY_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          echo "$PLINGLIST_CLOUD_DEPLOY_KEY" > ~/.ssh/plinglist_cloud
+          chmod 600 ~/.ssh/plinglist_cloud
+          ssh-keyscan -p 2222 forgejo.goork.de >> ~/.ssh/known_hosts
+          GIT_SSH_COMMAND="ssh -i ~/.ssh/plinglist_cloud -o IdentitiesOnly=yes" git clone --depth 1 ssh://git@forgejo.goork.de:2222/thefraggle/plinglist-cloud.git cloud
+          bash cloud/scripts/apply-brand-overlay.sh || true
+          if [ -f cloud/assets/icons/icon-512.png ]; then
+            cp cloud/assets/icons/icon-512.png src-tauri/icons/icon.png
+            python3 -c "import struct; d=open('src-tauri/icons/icon.png','rb').read(); open('src-tauri/icons/icon.ico','wb').write(struct.pack('<HHH',0,1,1)+struct.pack('<BBBBHHII',0,0,0,0,1,32,len(d),22)+d)"
+          fi
+
+      - name: Build Tauri v2 Windows installers (MSI + NSIS)
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          projectPath: .
+          args: --bundles msi,nsis
+
+      - name: Upload Windows installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: plinglist-windows-installers
+          path: |
+            src-tauri/target/release/bundle/msi/*.msi
+            src-tauri/target/release/bundle/nsis/*.exe
+          if-no-files-found: error

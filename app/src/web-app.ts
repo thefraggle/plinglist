@@ -4324,6 +4324,12 @@ function initApp(initialLocale: SupportedLocale): void {
       void handleIncomingDeepLinkUrl(data.url);
     }
   });
+  window.addEventListener('plinglist:deep-link', (event) => {
+    const detail = (event as CustomEvent<{ url?: string }>).detail;
+    if (typeof detail?.url === 'string') {
+      void handleIncomingDeepLinkUrl(detail.url);
+    }
+  });
   capacitorAppPlugin?.addListener?.('appStateChange', (data) => {
     const isActive = data?.isActive !== false;
     nativeAppActive = isActive;
