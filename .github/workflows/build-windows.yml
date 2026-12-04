@@ -22,7 +22,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
-          cache: 'npm'
 
       - name: Setup Rust stable
         uses: dtolnay/rust-toolchain@stable
@@ -38,20 +37,21 @@ jobs:
           npm run build
 
       - name: Checkout private cloud brand overlay (optional)
-        if: ${{ secrets.PLINGLIST_CLOUD_DEPLOY_KEY != '' }}
         shell: bash
         env:
           PLINGLIST_CLOUD_DEPLOY_KEY: ${{ secrets.PLINGLIST_CLOUD_DEPLOY_KEY }}
         run: |
-          mkdir -p ~/.ssh
-          echo "$PLINGLIST_CLOUD_DEPLOY_KEY" > ~/.ssh/plinglist_cloud
-          chmod 600 ~/.ssh/plinglist_cloud
-          ssh-keyscan -p 2222 forgejo.goork.de >> ~/.ssh/known_hosts
-          GIT_SSH_COMMAND="ssh -i ~/.ssh/plinglist_cloud -o IdentitiesOnly=yes" git clone --depth 1 ssh://git@forgejo.goork.de:2222/thefraggle/plinglist-cloud.git cloud
-          bash cloud/scripts/apply-brand-overlay.sh || true
-          if [ -f cloud/assets/icons/icon-512.png ]; then
-            cp cloud/assets/icons/icon-512.png src-tauri/icons/icon.png
-            python3 -c "import struct; d=open('src-tauri/icons/icon.png','rb').read(); open('src-tauri/icons/icon.ico','wb').write(struct.pack('<HHH',0,1,1)+struct.pack('<BBBBHHII',0,0,0,0,1,32,len(d),22)+d)"
+          if [ -n "${PLINGLIST_CLOUD_DEPLOY_KEY:-}" ]; then
+            mkdir -p ~/.ssh
+            echo "$PLINGLIST_CLOUD_DEPLOY_KEY" > ~/.ssh/plinglist_cloud
+            chmod 600 ~/.ssh/plinglist_cloud
+            ssh-keyscan -p 2222 forgejo.goork.de >> ~/.ssh/known_hosts
+            GIT_SSH_COMMAND="ssh -i ~/.ssh/plinglist_cloud -o IdentitiesOnly=yes" git clone --depth 1 ssh://git@forgejo.goork.de:2222/thefraggle/plinglist-cloud.git cloud
+            bash cloud/scripts/apply-brand-overlay.sh || true
+            if [ -f cloud/assets/icons/icon-512.png ]; then
+              cp cloud/assets/icons/icon-512.png src-tauri/icons/icon.png
+              python3 -c "import struct; d=open('src-tauri/icons/icon.png','rb').read(); open('src-tauri/icons/icon.ico','wb').write(struct.pack('<HHH',0,1,1)+struct.pack('<BBBBHHII',0,0,0,0,1,32,len(d),22)+d)"
+            fi
           fi
 
       - name: Build Tauri v2 Windows installers (MSI + NSIS)
