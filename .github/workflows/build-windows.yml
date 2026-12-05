@@ -74,14 +74,23 @@ jobs:
           Copy-Item "src-tauri/target/release/plinglist.exe" (Join-Path $stage "plinglist.exe")
 
           Add-Type -AssemblyName System.Drawing
-          $srcPath = Resolve-Path "src-tauri/icons/icon.png"
+          $srcPath = (Resolve-Path "src-tauri/icons/icon.png").Path
           $srcBmp = New-Object System.Drawing.Bitmap($srcPath)
           if ($srcBmp.Width -lt 256 -or $srcBmp.Height -lt 256) {
             throw "src-tauri/icons/icon.png must be at least 256x256"
           }
-          $corner = $srcBmp.GetPixel(0, 0)
-          $center = $srcBmp.GetPixel([int]($srcBmp.Width / 2), [int]($srcBmp.Height / 2))
-          if ($corner.ToArgb() -eq $center.ToArgb()) {
+          $corner = $srcBmp.GetPixel(0, 0).ToArgb()
+          $hasDistinctPixel = $false
+          for ($gx = 1; $gx -lt 8 -and -not $hasDistinctPixel; $gx++) {
+            for ($gy = 1; $gy -lt 8 -and -not $hasDistinctPixel; $gy++) {
+              $px = [int]($srcBmp.Width * $gx / 8)
+              $py = [int]($srcBmp.Height * $gy / 8)
+              if ($srcBmp.GetPixel($px, $py).ToArgb() -ne $corner) {
+                $hasDistinctPixel = $true
+              }
+            }
+          }
+          if (-not $hasDistinctPixel) {
             throw "src-tauri/icons/icon.png appears to be a solid placeholder image"
           }
 
