@@ -67,7 +67,8 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           $pkg = Get-Content package.json -Raw | ConvertFrom-Json
-          $ver4 = "$($pkg.version).0"
+          $rev = if ($env:GITHUB_RUN_NUMBER) { [int]$env:GITHUB_RUN_NUMBER } else { 1 }
+          $ver4 = "$($pkg.version).$rev"
           $stage = "msix-stage"
           $assets = Join-Path $stage "Assets"
           New-Item -ItemType Directory -Force -Path $assets | Out-Null
