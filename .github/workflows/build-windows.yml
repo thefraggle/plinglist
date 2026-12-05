@@ -74,21 +74,47 @@ jobs:
           Copy-Item "src-tauri/target/release/plinglist.exe" (Join-Path $stage "plinglist.exe")
 
           Add-Type -AssemblyName System.Drawing
-          $srcImg = [System.Drawing.Image]::FromFile((Resolve-Path "src-tauri/icons/icon.png"))
-          foreach ($spec in @(
+          $srcPath = Resolve-Path "src-tauri/icons/icon.png"
+          $srcBmp = New-Object System.Drawing.Bitmap($srcPath)
+          if ($srcBmp.Width -lt 256 -or $srcBmp.Height -lt 256) {
+            throw "src-tauri/icons/icon.png must be at least 256x256"
+          }
+          $corner = $srcBmp.GetPixel(0, 0)
+          $center = $srcBmp.GetPixel([int]($srcBmp.Width / 2), [int]($srcBmp.Height / 2))
+          if ($corner.ToArgb() -eq $center.ToArgb()) {
+            throw "src-tauri/icons/icon.png appears to be a solid placeholder image"
+          }
+
+          $squareSpecs = @(
             @{ name = "StoreLogo.png"; size = 50 },
             @{ name = "Square44x44Logo.png"; size = 44 },
-            @{ name = "Square150x150Logo.png"; size = 150 }
-          )) {
+            @{ name = "Square71x71Logo.png"; size = 71 },
+            @{ name = "Square150x150Logo.png"; size = 150 },
+            @{ name = "Square310x310Logo.png"; size = 310 }
+          )
+          foreach ($spec in $squareSpecs) {
             $bmp = New-Object System.Drawing.Bitmap($spec.size, $spec.size)
             $g = [System.Drawing.Graphics]::FromImage($bmp)
             $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
-            $g.DrawImage($srcImg, 0, 0, $spec.size, $spec.size)
+            $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::HighQuality
+            $g.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
+            $g.DrawImage($srcBmp, 0, 0, $spec.size, $spec.size)
             $g.Dispose()
             $bmp.Save((Join-Path $assets $spec.name), [System.Drawing.Imaging.ImageFormat]::Png)
             $bmp.Dispose()
           }
-          $srcImg.Dispose()
+
+          # Wide310x150Logo: center square icon on brand background without stretching
+          $wideBmp = New-Object System.Drawing.Bitmap(310, 150)
+          $wg = [System.Drawing.Graphics]::FromImage($wideBmp)
+          $wg.Clear([System.Drawing.ColorTranslator]::FromHtml("#0d6b58"))
+          $wg.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+          $wg.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::HighQuality
+          $wg.DrawImage($srcBmp, 80, 0, 150, 150)
+          $wg.Dispose()
+          $wideBmp.Save((Join-Path $assets "Wide310x150Logo.png"), [System.Drawing.Imaging.ImageFormat]::Png)
+          $wideBmp.Dispose()
+          $srcBmp.Dispose()
 
           $manifest = @"
           <?xml version="1.0" encoding="utf-8"?>
@@ -121,7 +147,12 @@ jobs:
                   Description="Pling. Done. The simple to-do list that stays."
                   BackgroundColor="#0d6b58"
                   Square150x150Logo="Assets\Square150x150Logo.png"
-                  Square44x44Logo="Assets\Square44x44Logo.png" />
+                  Square44x44Logo="Assets\Square44x44Logo.png">
+                  <uap:DefaultTile
+                    Wide310x150Logo="Assets\Wide310x150Logo.png"
+                    Square71x71Logo="Assets\Square71x71Logo.png"
+                    Square310x310Logo="Assets\Square310x310Logo.png" />
+                </uap:VisualElements>
                 <Extensions>
                   <uap:Extension Category="windows.protocol">
                     <uap:Protocol Name="plinglist" />
