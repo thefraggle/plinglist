@@ -67,8 +67,14 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           $pkg = Get-Content package.json -Raw | ConvertFrom-Json
-          $rev = if ($env:GITHUB_RUN_NUMBER) { [int]$env:GITHUB_RUN_NUMBER } else { 1 }
-          $ver4 = "$($pkg.version).$rev"
+          $parts = $pkg.version.Split('.')
+          $buildNum = [int]$parts[2]
+          if ($env:GITHUB_EVENT_NAME -eq "workflow_dispatch" -and $env:GITHUB_RUN_NUMBER) {
+            # Microsoft Store requires 4th segment (revision) to be 0; bump 3rd segment per manual rebuild
+            $runOffset = [Math]::Max(1, [int]$env:GITHUB_RUN_NUMBER - 6)
+            $buildNum = $buildNum + $runOffset
+          }
+          $ver4 = "$($parts[0]).$($parts[1]).$buildNum.0"
           $stage = "msix-stage"
           $assets = Join-Path $stage "Assets"
           New-Item -ItemType Directory -Force -Path $assets | Out-Null
