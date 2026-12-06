@@ -215,7 +215,7 @@ const ja: TranslationDictionary = {
     'settings.shareAppBtn': 'Plinglistを共有',
   'settings.rateAppBtn': 'アプリを評価',
   'settings.feedbackBtn': 'フィードバックを送信',
-'settings.aboutFooter': 'Plinglist v0.1.50',
+'settings.aboutFooter': 'Plinglist v0.1.51',
   'settings.save': '保存',
   'confirm.deleteTitle': '削除の確認',
   'confirm.deleteTaskPrompt': 'このタスクを本当に削除しますか？',

@@ -768,10 +768,21 @@ textarea:disabled {
 
 .quick-add-controls {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.4rem;
+  min-width: 0;
   padding-top: 0.35rem;
   border-top: 1px solid var(--border-color);
+}
+
+#newTaskStarBtn {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.quick-add-controls > button[type="submit"] {
+  flex-shrink: 0;
 }
 
 .date-chip {
@@ -789,7 +800,7 @@ textarea:disabled {
   cursor: pointer;
   user-select: none;
   -webkit-tap-highlight-color: transparent;
-  margin-right: auto;
+  min-width: 0;
   max-width: 12.5rem;
   transition: background-color 140ms ease, color 140ms ease;
 }
@@ -2044,9 +2055,15 @@ a.link-inline:hover {
 }
 
 .quick-add-list-select {
-  max-width: 9.5rem;
-  min-height: 2.25rem;
-  font-size: 0.85rem;
+  flex: 0 1 auto;
+  min-width: 5.5rem;
+  max-width: 10.5rem;
+  min-height: 2.45rem;
+  font-size: 0.84rem;
+}
+
+.quick-add-list-select[hidden] {
+  display: none;
 }
 
 @media (max-width: 640px) {

@@ -2,6 +2,16 @@
 
 All notable changes to **Plinglist** are documented in this file.
 
+## [0.1.51] - 2026-12-06
+
+### Deutsch
+- Listen-Auswahl und Aktionsleiste beim schnellen Hinzufügen auf schmalen Displays (Android, iOS, Web & kompakte Desktop-Fenster) brechen jetzt sauber um, ohne dass der „Hinzufügen“-Button über den Rand ragt oder die Listen-Auswahl zusammengestaucht wird.
+- Windows-App-Icons und Microsoft-Store-Kacheln (`MSIX`) durch die regulären Plinglist-Icons inklusive aller erforderlichen Kachelgrößen ersetzt.
+
+### English
+- Fixed quick-add controls and list picker layout on narrow viewports (Android, iOS, web, and compact desktop windows) so the Add button no longer overflows and the list selector stays readable.
+- Replaced placeholder Windows app icons and generated full Microsoft Store MSIX tile assets from the official Plinglist icon.
+
 ## [0.1.50] - 2026-12-04
 
 ### Deutsch

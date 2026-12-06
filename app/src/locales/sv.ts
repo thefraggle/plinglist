@@ -217,7 +217,7 @@ const sv: TranslationDictionary = {
     'settings.shareAppBtn': 'Dela Plinglist',
   'settings.rateAppBtn': 'Betygsätt appen',
   'settings.feedbackBtn': 'Skicka feedback',
-'settings.aboutFooter': 'Plinglist v0.1.50',
+'settings.aboutFooter': 'Plinglist v0.1.51',
   'settings.save': 'Spara',
   'confirm.deleteTitle': 'Bekräfta radering',
   'confirm.deleteTaskPrompt': 'Vill du verkligen radera denna uppgift?',

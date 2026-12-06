@@ -217,7 +217,7 @@ const uk: TranslationDictionary = {
     'settings.shareAppBtn': 'Поділитися Plinglist',
   'settings.rateAppBtn': 'Оцінити додаток',
   'settings.feedbackBtn': 'Надіслати відгук',
-'settings.aboutFooter': 'Plinglist v0.1.50',
+'settings.aboutFooter': 'Plinglist v0.1.51',
   'settings.save': 'Зберегти',
   'confirm.deleteTitle': 'Підтвердити видалення',
   'confirm.deleteTaskPrompt': 'Ви справді хочете видалити це завдання?',

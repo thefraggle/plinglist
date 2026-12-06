@@ -217,7 +217,7 @@ const ru: TranslationDictionary = {
     'settings.shareAppBtn': 'Поделиться Plinglist',
   'settings.rateAppBtn': 'Оценить приложение',
   'settings.feedbackBtn': 'Отправить отзыв',
-'settings.aboutFooter': 'Plinglist v0.1.50',
+'settings.aboutFooter': 'Plinglist v0.1.51',
   'settings.save': 'Сохранить',
   'confirm.deleteTitle': 'Подтвердите удаление',
   'confirm.deleteTaskPrompt': 'Вы действительно хотите удалить эту задачу?',
