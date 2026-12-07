@@ -2,13 +2,17 @@
 
 All notable changes to **Plinglist** are documented in this file.
 
-## [Unreleased]
+## [0.1.54] - 2026-12-07
 
 ### Deutsch
-- Einheitliche, cookie-freie App-Diagnosedaten über Aptabase über alle Plattformen hinweg (inkl. Windows-Erkennung) und aktualisierte Datenschutzhinweise ohne Umami in der App.
+- Kopfzeile bleibt auf schmalen Displays auch bei aktivem Bereichsfilter einzeilig und das Aktionssymbol gut lesbar.
+- Schnellstart-Hilfe um das `/Listenname`-Kürzel für die Schnelleingabe ergänzt.
+- Einheitliche, cookie-freie App-Diagnosedaten und aktualisierte Datenschutzhinweise.
 
 ### English
-- Unified cookie-free app diagnostics via Aptabase across all platforms (including Windows OS detection) and updated privacy notices removing Umami from the app.
+- Kept the compact header on narrow screens single-row with clear icon contrast when a folder filter is active.
+- Added the `/list` quick-add shortcut tip to the built-in help across all languages.
+- Unified cookie-free app diagnostics and updated the in-app privacy notice.
 
 ## [0.1.53] - 2026-12-07
 

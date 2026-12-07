@@ -216,7 +216,7 @@ const ko: TranslationDictionary = {
     'settings.shareAppBtn': 'Plinglist 공유',
   'settings.rateAppBtn': '앱 평가하기',
   'settings.feedbackBtn': '피드백 보내기',
-'settings.aboutFooter': 'Plinglist v0.1.53',
+'settings.aboutFooter': 'Plinglist v0.1.54',
   'settings.save': '저장',
   'confirm.deleteTitle': '삭제 확인',
   'confirm.deleteTaskPrompt': '이 할 일을 정말 삭제하시겠습니까?',

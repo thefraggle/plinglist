@@ -1,6 +1,6 @@
 [package]
 name = "plinglist"
-version = "0.1.53"
+version = "0.1.54"
 description = "Pling. Done. – The simple to-do list that stays."
 authors = ["Daniel Notthoff <hey@goork.de>"]
 license = "AGPL-3.0-or-later"
