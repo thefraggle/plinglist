@@ -407,8 +407,8 @@ body::before {
 .view-header {
   position: relative;
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  flex-wrap: nowrap;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 0.55rem 0.65rem;
 }
@@ -417,7 +417,7 @@ body::before {
   display: flex;
   align-items: center;
   gap: 0.65rem;
-  flex: 1 1 auto;
+  flex: 1 1 0;
   min-width: 0;
 }
 
@@ -452,6 +452,7 @@ body::before {
   align-items: center;
   gap: 0.4rem;
   max-width: 100%;
+  flex-shrink: 0;
 }
 
 .header-more-btn {
@@ -460,7 +461,8 @@ body::before {
 
 .header-more-btn[data-has-active-filter="true"] {
   border-color: var(--brand);
-  color: var(--brand-ink);
+  background-color: var(--brand-soft);
+  color: var(--brand);
 }
 
 .header-overflow-group {
@@ -485,6 +487,19 @@ body::before {
 }
 
 @media (min-width: 640px) {
+  .view-header {
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .header-title-group {
+    flex: 1 1 auto;
+  }
+
+  .header-actions {
+    flex-shrink: 1;
+  }
+
   .header-more-btn {
     display: none;
   }
