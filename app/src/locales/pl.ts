@@ -40,7 +40,7 @@ const pl: TranslationDictionary = {
     'Przenieś listy z Wunderlist lub Microsoft To Do przez plik JSON lub CSV w Ustawienia → Sync i Import (eksport CSV z outlook.live.com → To Do lub JSON z account.microsoft.com/privacy). Usunięte elementy czekają w Koszu przez 7 dni.',
   'help.tipsTitle': 'Wskazówki, #Tagi i Foldery',
   'help.tipsBody':
-    'Wpisz #tag w tytule, aby filtrować · Kliknij zadanie, by dodać kroki, przypomnienie, powtarzanie i notatki · Przypisz listy do folderów (ikona folderu lub ołówek w prawym górnym rogu → „Edytuj listę i folder”) · Przeciągaj zadania i listy za uchwyt ⋮⋮.',
+    'Wpisz #tag, /lista w tytule, aby filtrować · Kliknij zadanie, by dodać kroki, przypomnienie, powtarzanie i notatki · Przypisz listy do folderów (ikona folderu lub ołówek w prawym górnym rogu → „Edytuj listę i folder”) · Przeciągaj zadania i listy za uchwyt ⋮⋮.',
   'legal.title': 'Informacje prawne i Prywatność',
   'legal.tabImprint': 'Nota prawna',
   'legal.tabPrivacy': 'Prywatność',

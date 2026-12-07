@@ -40,7 +40,7 @@ const zhCN: TranslationDictionary = {
     '在 设置 → 同步与导入 中通过 JSON 或 CSV 无缝迁移 Wunderlist 或 Microsoft To Do 数据（可在 outlook.live.com → To Do 导出 CSV，或在 account.microsoft.com/privacy 申请 JSON 存档）。已删除的任务和列表可在回收站中保留恢复 7 天。',
   'help.tipsTitle': '技巧、#标签与文件夹',
   'help.tipsBody':
-    '在标题中输入 #标签 即可筛选 · 点击任意任务可添加步骤、提醒、重复与备注 · 将列表归入文件夹（点击“新建列表”旁的文件夹图标，或右上角铅笔图标 →“编辑列表与文件夹”）即可按设备筛选“我的一天” · 拖动任务或自建列表左侧的 ⋮⋮ 手柄即可调整顺序。',
+    '在标题中输入 #标签, /列表 即可筛选 · 点击任意任务可添加步骤、提醒、重复与备注 · 将列表归入文件夹（点击“新建列表”旁的文件夹图标，或右上角铅笔图标 →“编辑列表与文件夹”）即可按设备筛选“我的一天” · 拖动任务或自建列表左侧的 ⋮⋮ 手柄即可调整顺序。',
   'legal.title': '法律声明与隐私政策',
   'legal.tabImprint': '法律声明',
   'legal.tabPrivacy': '隐私政策',

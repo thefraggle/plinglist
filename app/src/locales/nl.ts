@@ -40,7 +40,7 @@ const nl: TranslationDictionary = {
     'Stap over vanaf Wunderlist of Microsoft To Do via JSON- of CSV-import onder Instellingen → Sync & Import (exporteer CSV via outlook.live.com → To Do of JSON via account.microsoft.com/privacy). Verwijderde items blijven 7 dagen herstelbaar in de prullenbak.',
   'help.tipsTitle': 'Tips, #Tags & Mappen',
   'help.tipsBody':
-    'Typ #tags in een titel om te filteren · Tik op een taak voor stappen, herinnering, herhaling & notities · Zet lijsten in mappen (mappictogram of potlood rechtsboven → "Lijst & map bewerken") · Sleep taken en eigen lijsten aan ⋮⋮.',
+    'Typ #tags, /lijst in een titel om te filteren · Tik op een taak voor stappen, herinnering, herhaling & notities · Zet lijsten in mappen (mappictogram of potlood rechtsboven → "Lijst & map bewerken") · Sleep taken en eigen lijsten aan ⋮⋮.',
   'legal.title': 'Juridisch & Privacy',
   'legal.tabImprint': 'Colofon',
   'legal.tabPrivacy': 'Privacy',

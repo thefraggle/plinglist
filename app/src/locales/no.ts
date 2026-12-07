@@ -40,7 +40,7 @@ const no: TranslationDictionary = {
     'Bytt sømløst fra Wunderlist eller Microsoft To Do via JSON- eller CSV-import under Innstillinger → Synk & import (eksporter CSV via outlook.live.com → To Do eller JSON via account.microsoft.com/privacy). Slettede oppgaver og lister kan gjenopprettes i Papirkurven i 7 dager.',
   'help.tipsTitle': 'Tips, #Tagger & mapper',
   'help.tipsBody':
-    'Skriv #tagger i en tittel for å filtrere · Trykk på en oppgave for deltrinn, påminnelse, gjentakelse & notater · Tildel lister til nye eller eksisterende mapper (mappeikonet ved siden av Ny liste, eller blyantikonet øverst til høyre → "Rediger liste & mappe") for å filtrere Min dag per enhet · Dra oppgaver og egne lister etter håndtaket ⋮⋮ for å endre rekkefølgen.',
+    'Skriv #tagger, /liste i en tittel for å filtrere · Trykk på en oppgave for deltrinn, påminnelse, gjentakelse & notater · Tildel lister til nye eller eksisterende mapper (mappeikonet ved siden av Ny liste, eller blyantikonet øverst til høyre → "Rediger liste & mappe") for å filtrere Min dag per enhet · Dra oppgaver og egne lister etter håndtaket ⋮⋮ for å endre rekkefølgen.',
   'legal.title': 'Juridisk & personvernerklæring',
   'legal.tabImprint': 'Kolofon',
   'legal.tabPrivacy': 'Personvern',

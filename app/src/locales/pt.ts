@@ -40,7 +40,7 @@ const pt: TranslationDictionary = {
     'Migre facilmente do Wunderlist ou Microsoft To Do via JSON ou CSV em Configurações → Sync e Importação (exporte CSV em outlook.live.com → To Do ou JSON em account.microsoft.com/privacy). Itens excluídos permanecem recuperáveis na Lixeira por 7 dias.',
   'help.tipsTitle': 'Dicas, #Tags e Pastas',
   'help.tipsBody':
-    'Digite #tags no título para filtrar · Toque em uma tarefa para adicionar etapas, lembrete, repetição e notas · Organize listas em pastas (ícone de pasta ao lado de Nova lista ou lápis no topo à direita → "Editar lista e pasta") para focar o Meu Dia por dispositivo · Arraste tarefas e listas próprias pela alça ⋮⋮.',
+    'Digite #tags, /lista no título para filtrar · Toque em uma tarefa para adicionar etapas, lembrete, repetição e notas · Organize listas em pastas (ícone de pasta ao lado de Nova lista ou lápis no topo à direita → "Editar lista e pasta") para focar o Meu Dia por dispositivo · Arraste tarefas e listas próprias pela alça ⋮⋮.',
   'legal.title': 'Aviso Legal e Privacidade',
   'legal.tabImprint': 'Aviso Legal',
   'legal.tabPrivacy': 'Privacidade',

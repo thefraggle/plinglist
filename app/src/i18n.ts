@@ -143,7 +143,7 @@ export const TRANSLATIONS = {
       'Switch seamlessly from Wunderlist or Microsoft To Do via JSON or CSV import under Settings → Sync & Import (export CSV via outlook.live.com → To Do or JSON via account.microsoft.com/privacy), or export a local JSON/CSV backup anytime in one click. Deleted tasks and lists remain recoverable in Trash for 7 days.',
     'help.tipsTitle': 'Tips, Shortcuts, #Tags & Folders',
     'help.tipsBody':
-      'Type #tags, @name, or a trailing due date (today, tomorrow, YYYY-MM-DD) in quick-add · Paste multi-line checklists · Tap any task to edit steps inline, reminder (+1h snooze), recurrence & notes · Assign lists to folders for device focus · Use the header checkmark for batch actions · Shortcuts: n (new task), 1–5 (views), / or Cmd/Ctrl+K (search), ? (help).',
+      'Type #tags, /list, @name, or a trailing due date (today, tomorrow, YYYY-MM-DD) in quick-add · Paste multi-line checklists · Tap any task to edit steps inline, reminder (+1h snooze), recurrence & notes · Assign lists to folders for device focus · Use the header checkmark for batch actions · Shortcuts: n (new task), 1–5 (views), / or Cmd/Ctrl+K (search), ? (help).',
     'legal.title': 'Legal & Privacy Policy',
     'legal.tabImprint': 'Imprint',
     'legal.tabPrivacy': 'Privacy',
@@ -428,7 +428,7 @@ export const TRANSLATIONS = {
       'Importiere Wunderlist- oder Microsoft-To-Do-Exporte (JSON/CSV) unter Einstellungen → Sync & Import (CSV über outlook.live.com → To Do oder JSON über account.microsoft.com/privacy) oder exportiere jederzeit dein lokales JSON-/CSV-Backup mit einem Klick. Gelöschte Aufgaben und Listen bleiben 7 Tage im Papierkorb.',
     'help.tipsTitle': 'Tipps, Tastenkürzel, #Tags & Ordner',
     'help.tipsBody':
-      'Tippe #tags, @Name oder ein Datum am Ende (heute, morgen, YYYY-MM-DD) in die Schnelleingabe · Mehrzeilige Checklisten einfügen · Teilschritte direkt umbenennen, Erinnerungen (+1h Schlummern) & Wiederholungen nutzen · Listen in Ordnern fokussieren · Auswahl-Icon oben rechts für Mehrfachauswahl · Kürzel: n (neu), 1–5 (Ansichten), / oder Strg/Cmd+K (Suche), ? (Hilfe).',
+      'Tippe #tags, /Listenname, @Name oder ein Datum am Ende (heute, morgen, YYYY-MM-DD) in die Schnelleingabe · Mehrzeilige Checklisten einfügen · Teilschritte direkt umbenennen, Erinnerungen (+1h Schlummern) & Wiederholungen nutzen · Listen in Ordnern fokussieren · Auswahl-Icon oben rechts für Mehrfachauswahl · Kürzel: n (neu), 1–5 (Ansichten), / oder Strg/Cmd+K (Suche), ? (Hilfe).',
     'legal.title': 'Rechtliches & Datenschutz',
     'legal.tabImprint': 'Impressum',
     'legal.tabPrivacy': 'Datenschutz',

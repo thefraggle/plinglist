@@ -40,7 +40,7 @@ const it: TranslationDictionary = {
     'Passa da Wunderlist o Microsoft To Do importando JSON o CSV in Impostazioni → Sync e Importazione (esporta CSV da outlook.live.com → To Do o JSON da account.microsoft.com/privacy). Gli elementi eliminati restano recuperabili nel Cestino per 7 giorni.',
   'help.tipsTitle': 'Suggerimenti, #Tag e Cartelle',
   'help.tipsBody':
-    'Scrivi #tag nel titolo per filtrare · Tocca un’attività per passaggi, promemoria, ricorrenza e note · Raggruppa gli elenchi in cartelle (icona cartella o matita in alto a destra → "Modifica elenco e cartella") · Trascina attività ed elenchi dalla maniglia ⋮⋮.',
+    'Scrivi #tag, /lista nel titolo per filtrare · Tocca un’attività per passaggi, promemoria, ricorrenza e note · Raggruppa gli elenchi in cartelle (icona cartella o matita in alto a destra → "Modifica elenco e cartella") · Trascina attività ed elenchi dalla maniglia ⋮⋮.',
   'legal.title': 'Note legali e Privacy',
   'legal.tabImprint': 'Note legali',
   'legal.tabPrivacy': 'Privacy',

@@ -40,7 +40,7 @@ const ko: TranslationDictionary = {
     '설정 → 동기화 및 가져오기에서 JSON 또는 CSV 파일로 Wunderlist나 Microsoft To Do 데이터를 손쉽게 가져올 수 있습니다(CSV는 outlook.live.com → To Do, JSON은 account.microsoft.com/privacy에서 내보내기). 삭제된 항목은 7일간 휴지통에서 복구할 수 있습니다.',
   'help.tipsTitle': '팁, #태그 및 폴더',
   'help.tipsBody':
-    '제목에 #태그를 입력해 필터링 · 할 일을 눌러 단계, 알림, 반복, 메모 추가 · 목록을 폴더로 정리(새 목록 옆 폴더 아이콘 또는 오른쪽 위 연필 아이콘 → "목록 및 폴더 편집")해 기기별로 오늘 할 일 필터링 · ⋮⋮ 핸들로 할 일과 목록 순서 드래그 변경.',
+    '제목에 #태그, /목록를 입력해 필터링 · 할 일을 눌러 단계, 알림, 반복, 메모 추가 · 목록을 폴더로 정리(새 목록 옆 폴더 아이콘 또는 오른쪽 위 연필 아이콘 → "목록 및 폴더 편집")해 기기별로 오늘 할 일 필터링 · ⋮⋮ 핸들로 할 일과 목록 순서 드래그 변경.',
   'legal.title': '법적 고지 및 개인정보 처리방침',
   'legal.tabImprint': '법적 고지',
   'legal.tabPrivacy': '개인정보',

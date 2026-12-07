@@ -40,7 +40,7 @@ const es: TranslationDictionary = {
     'Cámbiate desde Wunderlist o Microsoft To Do importando JSON o CSV en Ajustes → Sync e Importación (exporta CSV desde outlook.live.com → To Do o JSON en account.microsoft.com/privacy). Las tareas y listas eliminadas se conservan 7 días en la Papelera.',
   'help.tipsTitle': 'Consejos, #Tags y Carpetas',
   'help.tipsBody':
-    'Escribe #tags en el título para filtrar · Toca cualquier tarea para añadir pasos, recordatorio, repetición y notas · Agrupa listas en carpetas (icono de carpeta junto a Nueva lista o lápiz arriba a la derecha → "Editar lista y carpeta") para enfocar Mi Día por dispositivo · Arrastra tareas y listas propias desde ⋮⋮.',
+    'Escribe #tags, /lista en el título para filtrar · Toca cualquier tarea para añadir pasos, recordatorio, repetición y notas · Agrupa listas en carpetas (icono de carpeta junto a Nueva lista o lápiz arriba a la derecha → "Editar lista y carpeta") para enfocar Mi Día por dispositivo · Arrastra tareas y listas propias desde ⋮⋮.',
   'legal.title': 'Aviso Legal y Privacidad',
   'legal.tabImprint': 'Aviso Legal',
   'legal.tabPrivacy': 'Privacidad',

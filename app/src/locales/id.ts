@@ -40,7 +40,7 @@ const id: TranslationDictionary = {
     'Beralih mudah dari Wunderlist atau Microsoft To Do lewat impor JSON atau CSV di Pengaturan → Sinkronisasi & Impor (ekspor CSV melalui outlook.live.com → To Do atau JSON melalui account.microsoft.com/privacy). Tugas dan daftar yang dihapus tetap dapat dipulihkan dari Sampah selama 7 hari.',
   'help.tipsTitle': 'Tips, #Tag & Folder',
   'help.tipsBody':
-    'Ketik #tag di judul untuk memfilter · Ketuk tugas mana saja untuk menambah langkah, pengingat, pengulangan & catatan · Atur daftar ke dalam folder (ikon folder di sebelah Daftar baru, atau ikon pensil di kanan atas → "Edit daftar & folder") untuk memfilter Hari Saya per perangkat · Seret tugas dan daftar buatan sendiri melalui gagang ⋮⋮.',
+    'Ketik #tag, /daftar di judul untuk memfilter · Ketuk tugas mana saja untuk menambah langkah, pengingat, pengulangan & catatan · Atur daftar ke dalam folder (ikon folder di sebelah Daftar baru, atau ikon pensil di kanan atas → "Edit daftar & folder") untuk memfilter Hari Saya per perangkat · Seret tugas dan daftar buatan sendiri melalui gagang ⋮⋮.',
   'legal.title': 'Hukum & Kebijakan Privasi',
   'legal.tabImprint': 'Imprint',
   'legal.tabPrivacy': 'Privasi',

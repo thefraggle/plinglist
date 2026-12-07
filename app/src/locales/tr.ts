@@ -40,7 +40,7 @@ const tr: TranslationDictionary = {
     'Ayarlar → Senkronizasyon ve İçe Aktar altından JSON veya CSV içe aktarımıyla Wunderlist veya Microsoft To Do\'dan sorunsuzca geçin (CSV için outlook.live.com → To Do, JSON için account.microsoft.com/privacy kullanın). Silinen görevler ve listeler 7 gün boyunca Çöp Kutusu\'ndan kurtarılabilir.',
   'help.tipsTitle': 'İpuçları, #Etiketler ve Klasörler',
   'help.tipsBody':
-    'Filtrelemek için başlığa #etiket yazın · Adımlar, hatırlatıcı, yineleme ve notlar için herhangi bir göreve dokunun · Günüm\'ü cihaz bazında filtrelemek için listeleri yeni veya mevcut klasörlere atayın (Yeni liste yanındaki klasör simgesi veya sağ üstteki kalem simgesi → "Listeyi ve klasörü düzenle") · Sıralamak için görevleri ve özel listeleri ⋮⋮ tutamacından sürükleyin.',
+    'Filtrelemek için başlığa #etiket, /liste yazın · Adımlar, hatırlatıcı, yineleme ve notlar için herhangi bir göreve dokunun · Günüm\'ü cihaz bazında filtrelemek için listeleri yeni veya mevcut klasörlere atayın (Yeni liste yanındaki klasör simgesi veya sağ üstteki kalem simgesi → "Listeyi ve klasörü düzenle") · Sıralamak için görevleri ve özel listeleri ⋮⋮ tutamacından sürükleyin.',
   'legal.title': 'Yasal Bilgiler ve Gizlilik Politikası',
   'legal.tabImprint': 'Künye',
   'legal.tabPrivacy': 'Gizlilik',

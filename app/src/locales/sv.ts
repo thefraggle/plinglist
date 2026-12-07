@@ -40,7 +40,7 @@ const sv: TranslationDictionary = {
     'Byt smidigt från Wunderlist eller Microsoft To Do via JSON- eller CSV-import under Inställningar → Synk & import (exportera CSV via outlook.live.com → To Do eller JSON via account.microsoft.com/privacy). Raderade uppgifter och listor kan återställas i Papperskorgen i 7 dagar.',
   'help.tipsTitle': 'Tips, #Taggar & mappar',
   'help.tipsBody':
-    'Skriv #taggar i en titel för att filtrera · Tryck på valfri uppgift för delsteg, påminnelse, upprepning & anteckningar · Tilldela listor till nya eller befintliga mappar (mappikonen bredvid Ny lista, eller pennikonen uppe till höger → "Redigera lista & mapp") för att filtrera Min dag per enhet · Dra uppgifter och egna listor i handtaget ⋮⋮ för att ändra ordning.',
+    'Skriv #taggar, /lista i en titel för att filtrera · Tryck på valfri uppgift för delsteg, påminnelse, upprepning & anteckningar · Tilldela listor till nya eller befintliga mappar (mappikonen bredvid Ny lista, eller pennikonen uppe till höger → "Redigera lista & mapp") för att filtrera Min dag per enhet · Dra uppgifter och egna listor i handtaget ⋮⋮ för att ändra ordning.',
   'legal.title': 'Juridik & integritetspolicy',
   'legal.tabImprint': 'Kolofon',
   'legal.tabPrivacy': 'Integritet',

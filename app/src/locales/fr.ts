@@ -40,7 +40,7 @@ const fr: TranslationDictionary = {
     'Migrez depuis Wunderlist ou Microsoft To Do via JSON ou CSV dans Paramètres → Sync & Import (export CSV via outlook.live.com → To Do ou JSON via account.microsoft.com/privacy). Les éléments supprimés restent récupérables 7 jours dans la corbeille.',
   'help.tipsTitle': 'Astuces, #Tags & Dossiers',
   'help.tipsBody':
-    'Tapez #tags dans un titre pour filtrer · Touchez une tâche pour les étapes, rappels, récurrences et notes · Classez vos listes en dossiers (icône dossier ou crayon en haut à droite → « Modifier liste & dossier ») · Glissez tâches et listes via ⋮⋮.',
+    'Tapez #tags, /liste dans un titre pour filtrer · Touchez une tâche pour les étapes, rappels, récurrences et notes · Classez vos listes en dossiers (icône dossier ou crayon en haut à droite → « Modifier liste & dossier ») · Glissez tâches et listes via ⋮⋮.',
   'legal.title': 'Mentions légales & Confidentialité',
   'legal.tabImprint': 'Mentions légales',
   'legal.tabPrivacy': 'Confidentialité',

@@ -40,7 +40,7 @@ const vi: TranslationDictionary = {
     'Chuyển đổi mượt mà từ Wunderlist hoặc Microsoft To Do qua tệp JSON hoặc CSV trong Cài đặt → Đồng bộ & Nhập (xuất CSV tại outlook.live.com → To Do hoặc JSON tại account.microsoft.com/privacy). Công việc và danh sách đã xóa vẫn có thể khôi phục trong Thùng rác suốt 7 ngày.',
   'help.tipsTitle': 'Mẹo, #Thẻ & Thư mục',
   'help.tipsBody':
-    'Nhập #thẻ trong tiêu đề để lọc · Chạm vào công việc để thêm các bước, lời nhắc, lặp lại & ghi chú · Gán danh sách vào thư mục mới hoặc có sẵn (biểu tượng thư mục cạnh Danh sách mới, hoặc biểu tượng bút chì ở góc trên bên phải → "Chỉnh sửa danh sách & thư mục") để lọc Ngày của tôi trên từng thiết bị · Kéo công việc và danh sách tùy chỉnh bằng tay nắm ⋮⋮ để sắp xếp lại.',
+    'Nhập #thẻ, /danh-sách trong tiêu đề để lọc · Chạm vào công việc để thêm các bước, lời nhắc, lặp lại & ghi chú · Gán danh sách vào thư mục mới hoặc có sẵn (biểu tượng thư mục cạnh Danh sách mới, hoặc biểu tượng bút chì ở góc trên bên phải → "Chỉnh sửa danh sách & thư mục") để lọc Ngày của tôi trên từng thiết bị · Kéo công việc và danh sách tùy chỉnh bằng tay nắm ⋮⋮ để sắp xếp lại.',
   'legal.title': 'Pháp lý & Chính sách quyền riêng tư',
   'legal.tabImprint': 'Thông tin pháp lý',
   'legal.tabPrivacy': 'Quyền riêng tư',
