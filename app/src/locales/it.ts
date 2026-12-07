@@ -70,9 +70,9 @@ const it: TranslationDictionary = {
   'legal.priv3Heading': '3. Cloud Sync, Conservazione e Hosting (Contabo Germania)',
   'legal.priv3Body':
     'Con Cloud Sync attivo (disattivabile in Impostazioni → Sync e Importazione), elenchi e attività sono salvati sotto la tua Sync Key pseudonima o token di invito su server in Germania (Contabo GmbH, DPA Art. 28 GDPR) solo per sincronizzare dispositivi ed elenchi condivisi (Art. 6(1)(b)/(f) GDPR). Il server conserva snapshot compressi di 30 giorni. Gli elementi eliminati restano 7 giorni nel Cestino prima della rimozione automatica dei testi; puoi cancellare tutto in qualsiasi momento.',
-  'legal.priv4Heading': '4. Telemetria diagnostica anonima (Umami e Aptabase)',
+  'legal.priv4Heading': '4. Telemetria diagnostica anonima (Aptabase)',
   'legal.priv4Body':
-    'Solo sul cloud ufficiale (plinglist.app o app native con api.plinglist.app) usiamo statistiche proprie senza cookie in Germania: Umami (telemetry.goork.de) sul web senza token URL e Aptabase (telemetry-apps.goork.de) nelle app native per avvii, versione OS e contatori anonimi (Art. 6(1)(f) GDPR). Titoli, elenchi, note o Sync Key non vengono mai inviati. Disattivabile in Impostazioni → Generali; disattiva in self-hosting.',
+    'Solo sul cloud ufficiale (plinglist.app o app native iOS/macOS/Android/Windows con api.plinglist.app) usiamo statistiche proprie senza cookie in Germania tramite Aptabase (telemetry-apps.goork.de) per avvii, piattaforma/versione e contatori anonimi (app_started, task_created, task_completed, list_created, list_shared, list_joined, device_paired, import_completed; Art. 6(1)(f) GDPR). Titoli, elenchi, note o Sync Key non vengono mai inviati. Disattivabile in Impostazioni → Generali; disattiva in self-hosting.',
   'legal.priv5Heading': '5. I tuoi diritti (GDPR)',
   'legal.priv5Body':
     'Hai diritto di accesso (Art. 15), rettifica (Art. 16), cancellazione (Art. 17), limitazione (Art. 18), portabilità (Art. 20), opposizione (Art. 21) e reclamo presso un’autorità garante (es. LDI NRW).',

@@ -70,9 +70,9 @@ const zhCN: TranslationDictionary = {
   'legal.priv3Heading': '3. 云同步、存储期限与托管（Contabo 德国）',
   'legal.priv3Body':
     '开启云同步后（可在 设置 → 同步与导入 中随时关闭），列表与任务仅以匿名化的 Sync Key 或邀请令牌形式存储在德国服务器（Contabo GmbH，符合 GDPR 第 28 条 DPA），专门用于多设备及共享列表同步（GDPR 第 6(1)(b)/(f) 条）。为支持备份恢复与配对，服务器会保留 30 天压缩快照及匿名设备/共享列表关联关系。已删除条目在回收站保留 7 天后自动清空文本内容；你也可随时立即清空回收站或删除本地与服务器上的全部工作区数据。',
-  'legal.priv4Heading': '4. 匿名诊断遥测（Umami 与 Aptabase）',
+  'legal.priv4Heading': '4. 匿名诊断遥测（Aptabase）',
   'legal.priv4Body':
-    '仅在使用我们的官方云服务（plinglist.app 或连接 api.plinglist.app 的原生应用）时，我们会在德国运行自托管的无 Cookie 分析：Web 端使用 Umami（telemetry.goork.de，不含 URL 令牌），原生端使用 Aptabase（telemetry-apps.goork.de），仅统计启动次数、系统版本及匿名功能计数（GDPR 第 6(1)(f) 条）。绝不发送任务标题、列表名称、备注或 Sync Key。可在 设置 → 常规 中随时关闭；自托管实例永久关闭。',
+    '仅在使用我们的官方云服务（plinglist.app 或连接 api.plinglist.app 的 iOS/macOS/Android/Windows 原生应用）时，我们会在德国运行自托管的无 Cookie Aptabase 分析（telemetry-apps.goork.de），仅统计启动次数、平台/版本及匿名功能计数（app_started, task_created, task_completed, list_created, list_shared, list_joined, device_paired, import_completed；GDPR 第 6(1)(f) 条）。绝不发送任务标题、列表名称、备注或 Sync Key。可在 设置 → 常规 中随时关闭；自托管实例永久关闭。',
   'legal.priv5Heading': '5. 你的权利 (GDPR)',
   'legal.priv5Body':
     '你有权访问（第 15 条）、更正（第 16 条）、删除（第 17 条）、限制处理（第 18 条）、数据可携（第 20 条）、反对（第 21 条）以及向数据保护监管机构（如 LDI NRW）提出申诉。',

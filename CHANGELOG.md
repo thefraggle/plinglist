@@ -2,6 +2,14 @@
 
 All notable changes to **Plinglist** are documented in this file.
 
+## [Unreleased]
+
+### Deutsch
+- Einheitliche, cookie-freie App-Diagnosedaten über Aptabase über alle Plattformen hinweg (inkl. Windows-Erkennung) und aktualisierte Datenschutzhinweise ohne Umami in der App.
+
+### English
+- Unified cookie-free app diagnostics via Aptabase across all platforms (including Windows OS detection) and updated privacy notices removing Umami from the app.
+
 ## [0.1.53] - 2026-12-07
 
 ### Deutsch

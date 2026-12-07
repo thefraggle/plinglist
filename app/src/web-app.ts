@@ -40,8 +40,6 @@ import {
   APP_VERSION,
   APTABASE_APP_KEY,
   APTABASE_HOST,
-  UMAMI_APP_WEBSITE_ID,
-  UMAMI_SCRIPT_URL,
   detectNativeOsInfo,
   extractInviteTokenFromInput,
   extractSyncKeyFromInput,
@@ -590,7 +588,6 @@ function initApp(initialLocale: SupportedLocale): void {
     confirmDeleteDialog,
   ].forEach(wireDialogLightDismiss);
 
-  let umamiInitialPageTracked = false;
   let aptabaseLaunchTracked = false;
   let aptabaseSessionId = '';
   let aptabaseLastEventAt = 0;
@@ -612,8 +609,9 @@ function initApp(initialLocale: SupportedLocale): void {
   }
 
   async function sendAptabaseEvent(eventName: string): Promise<void> {
-    if (!store.isTelemetryActive() || !isNativeShellOrigin()) return;
-    if (!nativeAppInfoLoaded) {
+    if (!store.isTelemetryActive()) return;
+    const isNative = isNativeShellOrigin();
+    if (isNative && !nativeAppInfoLoaded) {
       nativeAppInfoLoaded = true;
       try {
         const info = await capacitorAppPlugin?.getInfo?.();
@@ -623,7 +621,9 @@ function initApp(initialLocale: SupportedLocale): void {
         // Fallback to bundled APP_VERSION
       }
     }
-    const { osName, osVersion } = detectNativeOsInfo();
+    const detectedOs = detectNativeOsInfo();
+    const osName = isNative ? detectedOs.osName : 'Web';
+    const osVersion = isNative ? detectedOs.osVersion : detectedOs.osName;
     const payload = {
       timestamp: new Date().toISOString(),
       sessionId: getAptabaseSessionId(),
@@ -652,67 +652,16 @@ function initApp(initialLocale: SupportedLocale): void {
   }
 
   function syncTelemetryRuntime(): void {
-    const existingScript = document.getElementById('plinglist-umami-script');
-    if (!store.isTelemetryActive()) {
-      existingScript?.remove();
-      try {
-        window.localStorage.setItem('umami.disabled', '1');
-      } catch {
-        // Ignore storage restrictions
-      }
-      return;
-    }
-
-    try {
-      window.localStorage.removeItem('umami.disabled');
-    } catch {
-      // Ignore storage restrictions
-    }
-
-    if (isNativeShellOrigin()) {
-      existingScript?.remove();
-      if (!aptabaseLaunchTracked) {
-        aptabaseLaunchTracked = true;
-        void sendAptabaseEvent('app_started');
-      }
-      return;
-    }
-
-    const trackCleanPageview = (): void => {
-      if (umamiInitialPageTracked) return;
-      const umami = (window as { umami?: { track: (...args: unknown[]) => void } }).umami;
-      if (!umami) return;
-      umamiInitialPageTracked = true;
-      umami.track((props: Record<string, unknown>) => ({
-        ...props,
-        url: '/',
-        referrer: '',
-      }));
-    };
-
-    if (!existingScript) {
-      const script = document.createElement('script');
-      script.id = 'plinglist-umami-script';
-      script.async = true;
-      script.src = UMAMI_SCRIPT_URL;
-      script.dataset.websiteId = UMAMI_APP_WEBSITE_ID;
-      script.dataset.autoTrack = 'false';
-      script.addEventListener('load', trackCleanPageview, { once: true });
-      document.head.appendChild(script);
-    } else {
-      trackCleanPageview();
+    if (!store.isTelemetryActive()) return;
+    if (!aptabaseLaunchTracked) {
+      aptabaseLaunchTracked = true;
+      void sendAptabaseEvent('app_started');
     }
   }
 
   function trackDiagnostic(eventName: string): void {
     if (!store.isTelemetryActive()) return;
-    if (isNativeShellOrigin()) {
-      void sendAptabaseEvent(eventName);
-      return;
-    }
-    const umami = (window as { umami?: { track: (...args: unknown[]) => void } }).umami;
-    if (!umami) return;
-    umami.track(eventName, { locale: store.locale });
+    void sendAptabaseEvent(eventName);
   }
   const FIRED_REMINDERS_STORAGE_KEY = 'plinglist.firedReminders.v1';
   const SCHEDULED_NATIVE_REMINDERS_KEY = 'plinglist.scheduledNativeReminders.v1';

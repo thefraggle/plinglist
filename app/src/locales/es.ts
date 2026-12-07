@@ -70,9 +70,9 @@ const es: TranslationDictionary = {
   'legal.priv3Heading': '3. Cloud Sync, Conservación y Alojamiento (Contabo Alemania)',
   'legal.priv3Body':
     'Con Cloud Sync activo (desactivable en Ajustes → Sync e Importación), listas y tareas se guardan bajo tu Sync Key seudónima o token de invitación en servidores en Alemania (Contabo GmbH, DPA Art. 28 GDPR) solo para sincronizar dispositivos y listas compartidas (Art. 6(1)(b)/(f) GDPR). El servidor guarda snapshots comprimidos de 30 días y membresías seudónimas. Los elementos borrados permanecen 7 días en la Papelera antes de limpiarse automáticamente; puedes vaciarla o borrar todo en cualquier momento.',
-  'legal.priv4Heading': '4. Telemetría Diagnóstica Anónima (Umami y Aptabase)',
+  'legal.priv4Heading': '4. Telemetría diagnóstica anónima (Aptabase)',
   'legal.priv4Body':
-    'Solo en nuestra nube oficial (plinglist.app o apps nativas con api.plinglist.app) usamos analítica propia sin cookies en Alemania: Umami (telemetry.goork.de) en web sin tokens de URL y Aptabase (telemetry-apps.goork.de) en apps nativas para inicios, versión de sistema y contadores anónimos (Art. 6(1)(f) GDPR). Nunca se envían títulos, listas, notas ni Sync Keys. Desactivable en Ajustes → General; desactivada en autoalojamiento.',
+    'Solo en nuestra nube oficial (plinglist.app o apps nativas iOS/macOS/Android/Windows con api.plinglist.app) usamos analítica propia sin cookies en Alemania mediante Aptabase (telemetry-apps.goork.de) para inicios, métricas de plataforma/versión y contadores anónimos (app_started, task_created, task_completed, list_created, list_shared, list_joined, device_paired, import_completed; Art. 6(1)(f) GDPR). Nunca se envían títulos, listas, notas ni Sync Keys. Desactivable en Ajustes → General; desactivada en autoalojamiento.',
   'legal.priv5Heading': '5. Tus Derechos (GDPR)',
   'legal.priv5Body':
     'Tienes derecho de acceso (Art. 15), rectificación (Art. 16), supresión (Art. 17), limitación (Art. 18), portabilidad (Art. 20), oposición (Art. 21) y reclamación ante una autoridad de protección de datos (p. ej. LDI NRW).',

@@ -5,10 +5,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   ANDROID_PLAY_STORE_URL,
+  APTABASE_APP_KEY,
+  APTABASE_HOST,
   DEFAULT_SERVER_URL,
   IOS_APP_STORE_REVIEW_URL,
   OFFICIAL_APP_ORIGIN,
-  UMAMI_APP_WEBSITE_ID,
   detectNativeOsInfo,
   extractInviteTokenFromInput,
   extractSyncKeyFromInput,
@@ -733,7 +734,12 @@ test('PlinglistStore auto-migrates legacy api.plinglist.app serverUrl to same-or
     fs.readFileSync(path.resolve(import.meta.dirname, '../../package.json'), 'utf8'),
   ) as { version: string };
   assert.ok(t('de', 'settings.aboutFooter').includes(`v${pkg.version}`));
-  assert.equal(UMAMI_APP_WEBSITE_ID, '6d1cc9ed-af01-4760-8f34-6e2c20a80f72');
+  assert.equal(APTABASE_HOST, 'https://telemetry-apps.goork.de');
+  assert.equal(APTABASE_APP_KEY, 'A-SH-5202606573');
+  assert.deepEqual(
+    detectNativeOsInfo('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36', 0),
+    { osName: 'Windows', osVersion: '10/11' },
+  );
 });
 
 test('telemetry is configurable on official cloud origin (plinglist.app) and permanently disabled on self-hosted origins', () => {

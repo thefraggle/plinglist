@@ -70,9 +70,9 @@ const pl: TranslationDictionary = {
   'legal.priv3Heading': '3. Cloud Sync, Retencja i Hosting (Contabo Niemcy)',
   'legal.priv3Body':
     'Przy włączonym Cloud Sync (można wyłączyć w Ustawienia → Sync i Import) listy i zadania są przechowywane pod pseudonimowym Sync Key lub tokenem zaproszenia na serwerach w Niemczech (Contabo GmbH, DPA Art. 28 RODO) wyłącznie w celu synchronizacji (Art. 6(1)(b)/(f) RODO). Serwer przechowuje skompresowane kopie z 30 dni. Usunięte elementy pozostają 7 dni w Koszu przed automatycznym wyczyszczeniem treści; wszystko można usunąć w dowolnym momencie.',
-  'legal.priv4Heading': '4. Anonimowa telemetria diagnostyczna (Umami i Aptabase)',
+  'legal.priv4Heading': '4. Anonimowa telemetria diagnostyczna (Aptabase)',
   'legal.priv4Body':
-    'Wyłącznie w naszej oficjalnej chmurze (plinglist.app lub aplikacje natywne z api.plinglist.app) prowadzimy własne statystyki bez cookies w Niemczech: Umami (telemetry.goork.de) w wersji web bez tokenów URL oraz Aptabase (telemetry-apps.goork.de) w aplikacjach natywnych dla uruchomień, wersji systemu i anonimowych liczników (Art. 6(1)(f) RODO). Tytuły, listy, notatki ani Sync Key nigdy nie są wysyłane. Można wyłączyć w Ustawienia → Ogólne; wyłączone przy self-hostingu.',
+    'Wyłącznie podczas korzystania z naszej oficjalnej chmury (plinglist.app lub natywnych aplikacji iOS/macOS/Android/Windows z api.plinglist.app) prowadzimy w Niemczech własną, bezcookiesową analitykę Aptabase (telemetry-apps.goork.de) dla uruchomień aplikacji, metryk platformy/wersji i anonimowych liczników funkcji (app_started, task_created, task_completed, list_created, list_shared, list_joined, device_paired, import_completed; art. 6 ust. 1 lit. f RODO). Tytuły zadań, nazwy list, notatki i Sync Key nigdy nie są wysyłane. Można wyłączyć w Ustawienia → Ogólne; przy self-hostingu trwale wyłączone.',
   'legal.priv5Heading': '5. Twoje prawa (RODO)',
   'legal.priv5Body':
     'Przysługuje Ci prawo dostępu (Art. 15), sprostowania (Art. 16), usunięcia (Art. 17), ograniczenia (Art. 18), przenoszenia danych (Art. 20), sprzeciwu (Art. 21) oraz skargi do organu nadzorczego (np. LDI NRW).',

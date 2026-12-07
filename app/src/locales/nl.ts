@@ -70,9 +70,9 @@ const nl: TranslationDictionary = {
   'legal.priv3Heading': '3. Cloud Sync, Bewaartermijn & Hosting (Contabo Duitsland)',
   'legal.priv3Body':
     'Wanneer Cloud Sync actief is (uit te schakelen bij Instellingen → Sync & Import), worden lijsten en taken onder je pseudonieme Sync Key of uitnodigingstoken opgeslagen in Duitsland (Contabo GmbH, DPA Art. 28 AVG) uitsluitend voor synchronisatie (Art. 6(1)(b)/(f) AVG). De server bewaart gecomprimeerde snapshots van 30 dagen. Verwijderde items blijven 7 dagen in de prullenbak voordat teksten automatisch worden gewist; alles is op elk moment te verwijderen.',
-  'legal.priv4Heading': '4. Anonieme diagnosetelemetrie (Umami & Aptabase)',
+  'legal.priv4Heading': '4. Anonieme diagnosetelemetrie (Aptabase)',
   'legal.priv4Body':
-    'Alleen bij gebruik van onze officiële cloud (plinglist.app of native apps met api.plinglist.app) draaien wij eigen cookievrije statistieken in Duitsland: Umami (telemetry.goork.de) op web zonder URL-tokens en Aptabase (telemetry-apps.goork.de) in native apps voor starts, OS-versie en anonieme tellers (Art. 6(1)(f) AVG). Taaktitels, lijsten, notities of Sync Keys worden nooit verzonden. Uit te schakelen bij Instellingen → Algemeen; uit bij self-hosting.',
+    'Alleen bij gebruik van onze officiële cloud (plinglist.app of native iOS-/macOS-/Android-/Windows-apps met api.plinglist.app) draaien wij in Duitsland zelfgehoste, cookieloze Aptabase-statistieken (telemetry-apps.goork.de) voor app-starts, platform-/versiegegevens en anonieme functietellers (app_started, task_created, task_completed, list_created, list_shared, list_joined, device_paired, import_completed; Art. 6(1)(f) AVG). Taaktitels, lijstnamen, notities of Sync Keys worden nooit verzonden. Altijd uit te schakelen via Instellingen → Algemeen; bij self-hosting permanent uit.',
   'legal.priv5Heading': '5. Jouw rechten (AVG)',
   'legal.priv5Body':
     'Je hebt recht op inzage (Art. 15), rectificatie (Art. 16), wissing (Art. 17), beperking (Art. 18), overdraagbaarheid (Art. 20), bezwaar (Art. 21) en klacht bij een toezichthouder (bijv. LDI NRW).',

@@ -70,9 +70,9 @@ const pt: TranslationDictionary = {
   'legal.priv3Heading': '3. Cloud Sync, Retenção e Hospedagem (Contabo Alemanha)',
   'legal.priv3Body':
     'Com o Cloud Sync ativado (desativável a qualquer momento em Configurações → Sync e Importação), listas e tarefas são armazenadas sob sua Sync Key pseudônima ou token de convite em servidores na Alemanha (Contabo GmbH, DPA Art. 28 GDPR) apenas para sincronizar dispositivos e listas compartilhadas (Art. 6(1)(b)/(f) GDPR). O servidor mantém snapshots compactados de 30 dias e associações pseudônimas. Itens excluídos ficam 7 dias na Lixeira antes da limpeza automática do texto; você pode esvaziar a Lixeira ou apagar todos os dados locais e do servidor a qualquer momento.',
-  'legal.priv4Heading': '4. Telemetria Diagnóstica Anônima (Umami e Aptabase)',
+  'legal.priv4Heading': '4. Telemetria diagnóstica anônima (Aptabase)',
   'legal.priv4Body':
-    'Apenas na nuvem oficial (plinglist.app ou apps nativos com api.plinglist.app) operamos estatísticas próprias sem cookies na Alemanha: Umami (telemetry.goork.de) na web sem tokens de URL e Aptabase (telemetry-apps.goork.de) nos apps nativos para inicializações, versão do sistema e contadores anônimos (Art. 6(1)(f) GDPR). Títulos de tarefas, listas, notas ou Sync Keys nunca são enviados. Desativável em Configurações → Geral; desativado permanentemente em hospedagem própria.',
+    'Somente ao usar nossa nuvem oficial (plinglist.app ou apps nativos iOS/macOS/Android/Windows com api.plinglist.app) executamos análises próprias sem cookies na Alemanha via Aptabase (telemetry-apps.goork.de) para aberturas do app, métricas de plataforma/versão e contadores anônimos de recursos (app_started, task_created, task_completed, list_created, list_shared, list_joined, device_paired, import_completed; Art. 6(1)(f) GDPR). Títulos de tarefas, nomes de listas, notas ou Sync Keys nunca são enviados. Desative em Configurações → Geral; desativado permanentemente em hospedagem própria.',
   'legal.priv5Heading': '5. Seus Direitos (GDPR)',
   'legal.priv5Body':
     'Você tem direito de acesso (Art. 15), retificação (Art. 16), exclusão (Art. 17), restrição (Art. 18), portabilidade (Art. 20), oposição (Art. 21) e reclamação junto a uma autoridade de proteção de dados (ex.: LDI NRW).',

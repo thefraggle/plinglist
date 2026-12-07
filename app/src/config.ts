@@ -1,7 +1,5 @@
 export const DEFAULT_SERVER_URL = 'https://api.plinglist.app';
 export const OFFICIAL_APP_ORIGIN = 'https://plinglist.app';
-export const UMAMI_SCRIPT_URL = 'https://telemetry.goork.de/analytics.js';
-export const UMAMI_APP_WEBSITE_ID = '6d1cc9ed-af01-4760-8f34-6e2c20a80f72';
 export const APTABASE_HOST = 'https://telemetry-apps.goork.de';
 export const APTABASE_APP_KEY = 'A-SH-5202606573';
 export const APP_VERSION = '0.1.53';
@@ -228,6 +226,22 @@ export function detectNativeOsInfo(
 
   if (/iPhone|iPod/i.test(ua) || capPlatform === 'ios') {
     return { osName: 'iOS', osVersion: (iosMatch?.[1] ?? 'unknown').replace(/_/g, '.') };
+  }
+
+  const winMatch = ua.match(/Windows NT\s+([\d.]+)/i);
+  if (winMatch || /\bWindows\b/i.test(ua)) {
+    const ntVersion = winMatch?.[1];
+    const mappedWin =
+      ntVersion === '10.0'
+        ? '10/11'
+        : ntVersion === '6.3'
+          ? '8.1'
+          : ntVersion === '6.2'
+            ? '8'
+            : ntVersion === '6.1'
+              ? '7'
+              : (ntVersion ?? 'unknown');
+    return { osName: 'Windows', osVersion: mappedWin };
   }
 
   return { osName: 'Web', osVersion: 'unknown' };
