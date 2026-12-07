@@ -19,6 +19,7 @@ const pl: TranslationDictionary = {
   'nav.help': 'Pomoc i Przewodnik',
   'nav.openMenu': 'Otwórz menu nawigacji',
   'nav.closeMenu': 'Zamknij menu nawigacji',
+'header.moreActions': 'Więcej akcji',
   'search.placeholder': 'Szukaj zadań...',
   'search.clear': 'Wyczyść wyszukiwanie',
   'search.toggle': 'Szukaj zadań',

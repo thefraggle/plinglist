@@ -14,5 +14,11 @@
   "android": {
     "backgroundColor": "#f2f5f4",
     "allowMixedContent": false
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_plinglist",
+      "iconColor": "#0f6a52"
+    }
   }
 }

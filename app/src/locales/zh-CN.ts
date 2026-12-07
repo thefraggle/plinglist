@@ -19,6 +19,7 @@ const zhCN: TranslationDictionary = {
   'nav.help': '帮助与导览',
   'nav.openMenu': '打开导航菜单',
   'nav.closeMenu': '关闭导航菜单',
+'header.moreActions': '更多操作',
   'search.placeholder': '搜索任务...',
   'search.clear': '清除搜索',
   'search.toggle': '搜索任务',

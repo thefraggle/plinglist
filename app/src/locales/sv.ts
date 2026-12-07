@@ -19,6 +19,7 @@ const sv: TranslationDictionary = {
   'nav.help': 'Hjälp & guide',
   'nav.openMenu': 'Öppna navigeringsmenyn',
   'nav.closeMenu': 'Stäng navigeringsmenyn',
+'header.moreActions': 'Fler åtgärder',
   'search.placeholder': 'Sök uppgifter...',
   'search.clear': 'Rensa sökning',
   'search.toggle': 'Sök uppgifter',

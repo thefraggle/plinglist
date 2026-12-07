@@ -19,6 +19,7 @@ const bn: TranslationDictionary = {
   'nav.help': 'সহায়তা ও ট্যুর',
   'nav.openMenu': 'নেভিগেশন মেনু খুলুন',
   'nav.closeMenu': 'নেভিগেশন মেনু বন্ধ করুন',
+'header.moreActions': 'আরও অ্যাকশন',
   'search.placeholder': 'কাজ খুঁজুন...',
   'search.clear': 'খোঁজা মুছুন',
   'search.toggle': 'কাজ খুঁজুন',

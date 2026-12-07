@@ -19,6 +19,7 @@ const ru: TranslationDictionary = {
   'nav.help': 'Справка и обзор',
   'nav.openMenu': 'Открыть меню навигации',
   'nav.closeMenu': 'Закрыть меню навигации',
+'header.moreActions': 'Другие действия',
   'search.placeholder': 'Поиск задач...',
   'search.clear': 'Очистить поиск',
   'search.toggle': 'Поиск задач',

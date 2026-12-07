@@ -19,6 +19,7 @@ const mr: TranslationDictionary = {
   'nav.help': 'मदत आणि टूर',
   'nav.openMenu': 'नेव्हिगेशन मेनू उघडा',
   'nav.closeMenu': 'नेव्हिगेशन मेनू बंद करा',
+'header.moreActions': 'अधिक क्रिया',
   'search.placeholder': 'कामे शोधा...',
   'search.clear': 'शोध साफ करा',
   'search.toggle': 'कामे शोधा',

@@ -980,6 +980,15 @@ function initApp(initialLocale: SupportedLocale): void {
       : t(locale, 'task.starAdd');
   }
 
+  function syncQuickAddExpanded(): void {
+    const form = document.getElementById('addTaskForm') as HTMLFormElement | null;
+    const titleInput = document.getElementById('newTaskTitle') as HTMLInputElement | null;
+    const dueInput = document.getElementById('newTaskDueDate') as HTMLInputElement | null;
+    if (!form) return;
+    const hasContent = Boolean(titleInput?.value.trim() || dueInput?.value.trim() || quickAddStarred);
+    form.classList.toggle('is-expanded', hasContent);
+  }
+
   function updateQuickAddDateChip(): void {
     const dueInput = document.getElementById('newTaskDueDate') as HTMLInputElement | null;
     const dueLabel = document.getElementById('newTaskDueDateLabel') as HTMLElement | null;
@@ -989,10 +998,12 @@ function initApp(initialLocale: SupportedLocale): void {
     if (!rawDate) {
       chip.classList.remove('is-active');
       dueLabel.textContent = t(store.locale, 'task.dueDate');
+      syncQuickAddExpanded();
       return;
     }
     chip.classList.add('is-active');
     dueLabel.textContent = formatShortDate(rawDate);
+    syncQuickAddExpanded();
   }
 
   function applyTranslations(): void {
@@ -1908,6 +1919,13 @@ function initApp(initialLocale: SupportedLocale): void {
       viewSortSelect.hidden = activeView === 'trash';
       viewSortSelect.value = activeSortMode;
     }
+    const headerMoreBtn = document.getElementById('headerMoreBtn') as HTMLButtonElement | null;
+    if (headerMoreBtn) {
+      const hasActiveHeaderFilter =
+        (isSmartFocusView && availableFolders.length > 0 && activeFolderFocus !== '') ||
+        (activeView !== 'trash' && activeSortMode !== 'default');
+      headerMoreBtn.dataset.hasActiveFilter = String(hasActiveHeaderFilter);
+    }
     if (plannedFilterBar) {
       plannedFilterBar.hidden = activeView !== 'planned';
       plannedFilterBar.querySelectorAll<HTMLButtonElement>('[data-planned-filter]').forEach((btn) => {
@@ -2677,10 +2695,53 @@ function initApp(initialLocale: SupportedLocale): void {
     render();
   });
 
+  const headerMoreBtnEl = document.getElementById('headerMoreBtn') as HTMLButtonElement | null;
+  const headerOverflowGroupEl = document.getElementById('headerOverflowGroup') as HTMLElement | null;
+  function closeHeaderOverflowMenu(): void {
+    if (!headerMoreBtnEl || !headerOverflowGroupEl) return;
+    headerOverflowGroupEl.classList.remove('is-open');
+    headerMoreBtnEl.setAttribute('aria-expanded', 'false');
+  }
+
+  headerMoreBtnEl?.addEventListener('click', (event) => {
+    event.stopPropagation();
+    if (!headerOverflowGroupEl) return;
+    const nextOpen = !headerOverflowGroupEl.classList.contains('is-open');
+    headerOverflowGroupEl.classList.toggle('is-open', nextOpen);
+    headerMoreBtnEl.setAttribute('aria-expanded', String(nextOpen));
+  });
+
+  headerOverflowGroupEl?.addEventListener('click', (event) => {
+    const target = event.target as HTMLElement | null;
+    if (target?.closest('button')) {
+      closeHeaderOverflowMenu();
+    }
+  });
+
+  document.addEventListener('click', (event) => {
+    if (!headerOverflowGroupEl?.classList.contains('is-open')) return;
+    const target = event.target as Node | null;
+    if (target && (headerOverflowGroupEl.contains(target) || headerMoreBtnEl?.contains(target))) {
+      return;
+    }
+    closeHeaderOverflowMenu();
+  });
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && headerOverflowGroupEl?.classList.contains('is-open')) {
+      closeHeaderOverflowMenu();
+    }
+  });
+
   const newTaskStarBtn = document.getElementById('newTaskStarBtn') as HTMLButtonElement;
   newTaskStarBtn.addEventListener('click', () => {
     quickAddStarred = !quickAddStarred;
     setStarButtonState(newTaskStarBtn, quickAddStarred);
+    syncQuickAddExpanded();
+  });
+
+  document.getElementById('newTaskTitle')?.addEventListener('input', () => {
+    syncQuickAddExpanded();
   });
 
   const newTaskDueDateInput = document.getElementById('newTaskDueDate') as

@@ -19,6 +19,7 @@ const uk: TranslationDictionary = {
   'nav.help': 'Довідка і тур',
   'nav.openMenu': 'Відкрити меню навігації',
   'nav.closeMenu': 'Закрити меню навігації',
+'header.moreActions': 'Інші дії',
   'search.placeholder': 'Пошук завдань...',
   'search.clear': 'Очистити пошук',
   'search.toggle': 'Пошук завдань',

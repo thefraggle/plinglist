@@ -19,6 +19,7 @@ const nl: TranslationDictionary = {
   'nav.help': 'Hulp & Tour',
   'nav.openMenu': 'Navigatiemenu openen',
   'nav.closeMenu': 'Navigatiemenu sluiten',
+'header.moreActions': 'Meer acties',
   'search.placeholder': 'Taken zoeken...',
   'search.clear': 'Zoekopdracht wissen',
   'search.toggle': 'Taken zoeken',

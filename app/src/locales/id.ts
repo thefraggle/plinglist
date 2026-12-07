@@ -19,6 +19,7 @@ const id: TranslationDictionary = {
   'nav.help': 'Bantuan & Tur',
   'nav.openMenu': 'Buka menu navigasi',
   'nav.closeMenu': 'Tutup menu navigasi',
+'header.moreActions': 'Tindakan lainnya',
   'search.placeholder': 'Cari tugas...',
   'search.clear': 'Hapus pencarian',
   'search.toggle': 'Cari tugas',

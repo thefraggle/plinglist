@@ -19,6 +19,7 @@ const vi: TranslationDictionary = {
   'nav.help': 'Trợ giúp & Hướng dẫn',
   'nav.openMenu': 'Mở menu điều hướng',
   'nav.closeMenu': 'Đóng menu điều hướng',
+'header.moreActions': 'Thao tác khác',
   'search.placeholder': 'Tìm kiếm công việc...',
   'search.clear': 'Xóa tìm kiếm',
   'search.toggle': 'Tìm kiếm công việc',

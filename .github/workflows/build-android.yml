@@ -352,6 +352,16 @@ jobs:
                 ].join('\n'),
               );
               fs.writeFileSync(
+                `${resDir}/drawable/ic_stat_plinglist.xml`,
+                [
+                  '<?xml version="1.0" encoding="utf-8"?>',
+                  '<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">',
+                  '    <path android:fillColor="#FFFFFF" android:pathData="M9.2,17.4L4.2,12.4L5.8,10.8L9.2,14.2L18.2,5.2L19.8,6.8Z" />',
+                  '</vector>',
+                  '',
+                ].join('\n'),
+              );
+              fs.writeFileSync(
                 `${resDir}/xml/shortcuts.xml`,
                 [
                   '<?xml version="1.0" encoding="utf-8"?>',

@@ -19,6 +19,7 @@ const no: TranslationDictionary = {
   'nav.help': 'Hjelp & omvisning',
   'nav.openMenu': 'Åpne navigasjonsmeny',
   'nav.closeMenu': 'Lukk navigasjonsmeny',
+'header.moreActions': 'Flere handlinger',
   'search.placeholder': 'Søk i oppgaver...',
   'search.clear': 'Tøm søk',
   'search.toggle': 'Søk i oppgaver',

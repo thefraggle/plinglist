@@ -19,6 +19,7 @@ const ja: TranslationDictionary = {
   'nav.help': 'ヘルプとツアー',
   'nav.openMenu': 'ナビゲーションメニューを開く',
   'nav.closeMenu': 'ナビゲーションメニューを閉じる',
+'header.moreActions': 'その他の操作',
   'search.placeholder': 'タスクを検索...',
   'search.clear': '検索をクリア',
   'search.toggle': 'タスクを検索',

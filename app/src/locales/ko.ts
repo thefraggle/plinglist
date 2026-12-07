@@ -19,6 +19,7 @@ const ko: TranslationDictionary = {
   'nav.help': '도움말 및 둘러보기',
   'nav.openMenu': '탐색 메뉴 열기',
   'nav.closeMenu': '탐색 메뉴 닫기',
+'header.moreActions': '더 많은 작업',
   'search.placeholder': '할 일 검색...',
   'search.clear': '검색 지우기',
   'search.toggle': '할 일 검색',

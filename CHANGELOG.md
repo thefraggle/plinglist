@@ -2,6 +2,16 @@
 
 All notable changes to **Plinglist** are documented in this file.
 
+## [Unreleased]
+
+### Deutsch
+- Schlankere Ansicht auf kleinen Displays: Die Eingabeleiste für neue Aufgaben startet einzeilig und klappt erst bei Fokus oder Eingabe auf, und sekundäre Kopfzeilen-Aktionen (Sortierung, Bereichsfilter, Kopieren, Mehrfachauswahl) sind im `⋯`-Menü gebündelt.
+- Benachrichtigungen zeigen im System-Tray nun das Plinglist-Häkchen statt des Standard-Info-Symbols.
+
+### English
+- Cleaner compact layout: quick-add stays single-line until focused or typed into, and secondary header actions (sort, folder focus, copy checklist, batch select) are grouped behind a `⋯` menu.
+- Reminder notifications now display the Plinglist checkmark icon in the system tray instead of the generic info icon.
+
 ## [0.1.52] - 2026-12-07
 
 ### Deutsch

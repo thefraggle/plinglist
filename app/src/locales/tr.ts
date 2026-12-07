@@ -19,6 +19,7 @@ const tr: TranslationDictionary = {
   'nav.help': 'Yardım ve Tur',
   'nav.openMenu': 'Gezinme menüsünü aç',
   'nav.closeMenu': 'Gezinme menüsünü kapat',
+'header.moreActions': 'Diğer işlemler',
   'search.placeholder': 'Görevlerde ara...',
   'search.clear': 'Aramayı temizle',
   'search.toggle': 'Görevlerde ara',

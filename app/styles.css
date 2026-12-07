@@ -405,6 +405,7 @@ body::before {
 }
 
 .view-header {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -451,6 +452,52 @@ body::before {
   align-items: center;
   gap: 0.4rem;
   max-width: 100%;
+}
+
+.header-more-btn {
+  position: relative;
+}
+
+.header-more-btn[data-has-active-filter="true"] {
+  border-color: var(--brand);
+  color: var(--brand-ink);
+}
+
+.header-overflow-group {
+  display: none;
+}
+
+.header-overflow-group.is-open {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.35rem);
+  z-index: 20;
+  max-width: min(22rem, 100%);
+  padding: 0.6rem;
+  border: 1px solid var(--border-color);
+  border-radius: 0.75rem;
+  background-color: var(--bg-surface);
+  box-shadow: var(--shadow-dialog);
+}
+
+@media (min-width: 640px) {
+  .header-more-btn {
+    display: none;
+  }
+
+  .header-overflow-group,
+  .header-overflow-group.is-open {
+    display: contents;
+    position: static;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+    background: transparent;
+  }
 }
 
 button,
@@ -862,6 +909,16 @@ textarea:disabled {
 
 .date-chip input[type="date"]:focus-visible {
   outline: none;
+}
+
+@media (max-width: 639px) {
+  .quick-add-form:not(:focus-within):not(.is-expanded) {
+    padding: 0.35rem 0.55rem;
+  }
+
+  .quick-add-form:not(:focus-within):not(.is-expanded) .quick-add-controls {
+    display: none;
+  }
 }
 
 @media (min-width: 640px) {
