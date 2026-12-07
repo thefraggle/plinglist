@@ -216,7 +216,7 @@ const zhCN: TranslationDictionary = {
     'settings.shareAppBtn': '分享 Plinglist',
   'settings.rateAppBtn': '为应用评分',
   'settings.feedbackBtn': '发送反馈',
-'settings.aboutFooter': 'Plinglist v0.1.52',
+'settings.aboutFooter': 'Plinglist v0.1.53',
   'settings.save': '保存',
   'confirm.deleteTitle': '确认删除',
   'confirm.deleteTaskPrompt': '确定要删除此任务吗？',

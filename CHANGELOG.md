@@ -2,7 +2,7 @@
 
 All notable changes to **Plinglist** are documented in this file.
 
-## [Unreleased]
+## [0.1.53] - 2026-12-07
 
 ### Deutsch
 - Schlankere Ansicht auf kleinen Displays: Die Eingabeleiste für neue Aufgaben startet einzeilig und klappt erst bei Fokus oder Eingabe auf, und sekundäre Kopfzeilen-Aktionen (Sortierung, Bereichsfilter, Kopieren, Mehrfachauswahl) sind im `⋯`-Menü gebündelt.

@@ -218,7 +218,7 @@ const id: TranslationDictionary = {
     'settings.shareAppBtn': 'Bagikan Plinglist',
   'settings.rateAppBtn': 'Beri nilai aplikasi',
   'settings.feedbackBtn': 'Kirim masukan',
-'settings.aboutFooter': 'Plinglist v0.1.52',
+'settings.aboutFooter': 'Plinglist v0.1.53',
   'settings.save': 'Simpan',
   'confirm.deleteTitle': 'Konfirmasi penghapusan',
   'confirm.deleteTaskPrompt': 'Apakah Anda yakin ingin menghapus tugas ini?',
