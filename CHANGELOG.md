@@ -2,6 +2,14 @@
 
 All notable changes to **Plinglist** are documented in this file.
 
+## [0.1.52] - 2026-12-07
+
+### Deutsch
+- Datums- und Erinnerungsfelder in den Aufgabendetails bleiben jetzt sauber innerhalb ihrer Spalten und überlappen weder benachbarte Felder noch den Dialogrand.
+
+### English
+- Date and reminder fields in task details now stay cleanly within their columns without overlapping adjacent inputs or overflowing the dialog edge.
+
 ## [0.1.51] - 2026-12-06
 
 ### Deutsch

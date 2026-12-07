@@ -217,7 +217,7 @@ const it: TranslationDictionary = {
     'settings.shareAppBtn': 'Condividi Plinglist',
   'settings.rateAppBtn': 'Valuta l’app',
   'settings.feedbackBtn': 'Invia feedback',
-'settings.aboutFooter': 'Plinglist v0.1.51',
+'settings.aboutFooter': 'Plinglist v0.1.52',
   'settings.save': 'Salva',
   'confirm.deleteTitle': 'Conferma eliminazione',
   'confirm.deleteTaskPrompt': 'Vuoi davvero eliminare questa attività?',
