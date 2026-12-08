@@ -218,7 +218,7 @@ const tr: TranslationDictionary = {
     'settings.shareAppBtn': 'Plinglist\'i paylaş',
   'settings.rateAppBtn': 'Uygulamayı değerlendir',
   'settings.feedbackBtn': 'Geri bildirim gönder',
-'settings.aboutFooter': 'Plinglist v0.1.54',
+'settings.aboutFooter': 'Plinglist v0.1.55',
   'settings.save': 'Kaydet',
   'confirm.deleteTitle': 'Silmeyi onayla',
   'confirm.deleteTaskPrompt': 'Bu görevi gerçekten silmek istiyor musunuz?',

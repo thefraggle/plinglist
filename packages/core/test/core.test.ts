@@ -939,3 +939,11 @@ test('extractInlineListMatch resolves /listName tokens without matching URLs or 
     listId: null,
   });
 });
+
+test('computeNextDueDate clamps month-end and leap-year dates without skipping months', () => {
+  assert.equal(computeNextDueDate('2026-01-31', 'monthly'), '2026-02-28');
+  assert.equal(computeNextDueDate('2024-01-31', 'monthly'), '2024-02-29');
+  assert.equal(computeNextDueDate('2026-03-31', 'monthly'), '2026-04-30');
+  assert.equal(computeNextDueDate('2026-12-31', 'monthly'), '2027-01-31');
+  assert.equal(computeNextDueDate('2024-02-29', 'yearly'), '2025-02-28');
+});

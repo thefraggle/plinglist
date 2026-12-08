@@ -190,6 +190,28 @@ export function isAuthorizedCaller(params: {
   return getCallerAccessRole(params) !== null;
 }
 
+/**
+ * Strips transient client fields and pins owner-only list properties when an editor syncs.
+ */
+export function prepareIncomingListForMerge(
+  incomingList: TaskList,
+  existingList: TaskList | null | undefined,
+  role: ListAccessRole,
+): TaskList | null {
+  const cleanIncoming: TaskList = { ...incomingList };
+  delete cleanIncoming.accessRole;
+  if (role === 'editor') {
+    if (!existingList) {
+      return null;
+    }
+    cleanIncoming.shared = existingList.shared;
+    cleanIncoming.inviteToken = existingList.inviteToken;
+    cleanIncoming.readonlyInviteToken = existingList.readonlyInviteToken ?? null;
+    cleanIncoming.deletedAt = existingList.deletedAt;
+  }
+  return cleanIncoming;
+}
+
 export function sanitizeListForRole(list: TaskList, role: ListAccessRole): TaskList {
   if (role === 'owner') {
     return {
@@ -550,8 +572,10 @@ export class InMemorySyncRepository implements SyncRepository {
       const ownerUpgraded = existingOwner !== nextOwner;
       this.ownerByListId.set(incomingList.id, nextOwner);
 
-      const cleanIncoming: TaskList = { ...incomingList };
-      delete cleanIncoming.accessRole;
+      const cleanIncoming = prepareIncomingListForMerge(incomingList, existing, role);
+      if (!cleanIncoming) {
+        continue;
+      }
       const merged = existing ? mergeListLww(existing, cleanIncoming) : cleanIncoming;
       const changed = !existing || ownerUpgraded || JSON.stringify(merged) !== JSON.stringify(existing);
       if (changed && preRequestMaxHlc && compareHlc(merged.hlc, preRequestMaxHlc) <= 0) {

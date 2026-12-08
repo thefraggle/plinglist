@@ -1246,3 +1246,113 @@ test('GET /api/v1/events validates topics, enforces per-IP stream cap, suppresse
     repo.close();
   }
 });
+
+test('editor sync preserves owner-only list fields in InMemorySyncRepository and SqliteSyncRepository', async () => {
+  const sqliteRepo = new SqliteSyncRepository(':memory:');
+  const repos = [new InMemorySyncRepository(), sqliteRepo];
+
+  try {
+    for (const repo of repos) {
+      const hOwner = formatHlc(10_000, 0, 'owner-dev');
+      const hEditor = formatHlc(20_000, 0, 'editor-dev');
+
+      await repo.applyAndPullDeltas({
+        userId: 'owner-user',
+        syncKey: 'pling-owner-key',
+        listIds: ['list-owned'],
+        clientLists: [
+          makeList('list-owned', hOwner, {
+            title: 'Groceries',
+            shared: true,
+            inviteToken: 'inv-edit-123',
+            readonlyInviteToken: 'inv-ro-456',
+            deletedAt: null,
+          }),
+        ],
+        clientTasks: [],
+      });
+
+      const editorRes = await repo.applyAndPullDeltas({
+        userId: 'editor-user',
+        syncKey: 'pling-editor-key',
+        listIds: ['list-owned'],
+        inviteTokens: { 'list-owned': 'inv-edit-123' },
+        clientLists: [
+          makeList('list-owned', hEditor, {
+            title: 'Weekly Groceries',
+            shared: false,
+            inviteToken: null,
+            readonlyInviteToken: null,
+            deletedAt: '2026-12-08T10:00:00Z',
+          }),
+        ],
+        clientTasks: [],
+      });
+
+      assert.equal(editorRes.acceptedCount, 1);
+      assert.equal(editorRes.serverLists.length, 1);
+      assert.equal(editorRes.serverLists[0].title, 'Weekly Groceries');
+      assert.equal(editorRes.serverLists[0].accessRole, 'editor');
+      assert.equal(editorRes.serverLists[0].readonlyInviteToken, null);
+
+      const ownerPull = await repo.applyAndPullDeltas({
+        userId: 'owner-user',
+        syncKey: 'pling-owner-key',
+        listIds: ['list-owned'],
+        clientTasks: [],
+        sinceHlc: null,
+      });
+      assert.equal(ownerPull.serverLists.length, 1);
+      assert.equal(ownerPull.serverLists[0].title, 'Weekly Groceries');
+      assert.equal(ownerPull.serverLists[0].shared, true);
+      assert.equal(ownerPull.serverLists[0].inviteToken, 'inv-edit-123');
+      assert.equal(ownerPull.serverLists[0].readonlyInviteToken, 'inv-ro-456');
+      assert.equal(ownerPull.serverLists[0].deletedAt, null);
+
+      const viewerResolved = await repo.resolveInviteToken?.('inv-ro-456');
+      assert.ok(viewerResolved);
+      assert.equal(viewerResolved.accessRole, 'viewer');
+    }
+  } finally {
+    sqliteRepo.close();
+  }
+});
+
+test('HTTP server returns 400 on malformed percent-encoding without crashing', async () => {
+  const server = createServerApp(loadServerConfig({ PORT: '0' }), new InMemorySyncRepository());
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+
+  try {
+    const port = (server.address() as AddressInfo).port;
+    const baseUrl = `http://127.0.0.1:${port}`;
+
+    const badJoinRes = await fetch(`${baseUrl}/join/%ZZ`, { redirect: 'manual' });
+    assert.equal(badJoinRes.status, 400);
+    const badJoinBody = (await badJoinRes.json()) as { error: string };
+    assert.equal(badJoinBody.error, 'INVALID_URI_ENCODING');
+
+    const badInviteGetRes = await fetch(`${baseUrl}/api/v1/invites/%E0%A4%A`);
+    assert.equal(badInviteGetRes.status, 400);
+    const badInviteGetBody = (await badInviteGetRes.json()) as { error: string };
+    assert.equal(badInviteGetBody.error, 'INVALID_URI_ENCODING');
+
+    const badInvitePostRes = await fetch(`${baseUrl}/api/v1/invites/%ZZ/join`, {
+      method: 'POST',
+    });
+    assert.equal(badInvitePostRes.status, 400);
+
+    const badSnapshotRes = await fetch(`${baseUrl}/api/v1/snapshots/%ZZ/restore`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ syncKey: 'pling-test' }),
+    });
+    assert.equal(badSnapshotRes.status, 400);
+
+    const healthRes = await fetch(`${baseUrl}/api/health`);
+    assert.equal(healthRes.status, 200);
+  } finally {
+    await new Promise<void>((resolve, reject) =>
+      server.close((err) => (err ? reject(err) : resolve())),
+    );
+  }
+});

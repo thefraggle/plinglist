@@ -2,6 +2,18 @@
 
 All notable changes to **Plinglist** are documented in this file.
 
+## [0.1.55] - 2026-12-08
+
+### Deutsch
+- Read-Only-Freigaben geteilter Listen bleiben erhalten, auch wenn ein eingeladener Bearbeiter die Liste umbenennt.
+- Monatliche und jährliche Wiederholungen am Monatsende (z. B. am 31. oder 29. Februar) werden sauber auf das Monatsende angepasst, statt einen Monat zu überspringen.
+- Ungültig kodierte Einladungs-URLs werden sauber mit HTTP `400` abgewiesen.
+
+### English
+- Read-only share links on shared lists now remain intact when an invited editor renames the list.
+- Monthly and yearly recurring tasks scheduled at month-end (such as the 31st or Feb 29) now clamp to the last day of the target month instead of skipping a month.
+- Malformed percent-encoded invite URLs are now cleanly rejected with HTTP `400`.
+
 ## [0.1.54] - 2026-12-07
 
 ### Deutsch

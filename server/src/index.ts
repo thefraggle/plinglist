@@ -121,6 +121,14 @@ async function renderDynamicIndexHtml(
   return { html, hasSensitiveQuery };
 }
 
+function safeDecodeUriComponent(raw: string): string | null {
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return null;
+  }
+}
+
 function sendJson(res: ServerResponse, statusCode: number, payload: unknown): void {
   const body = JSON.stringify(payload);
   res.writeHead(statusCode, {
@@ -635,7 +643,11 @@ export function createServerApp(
         sendJson(res, 429, { error: 'RATE_LIMIT_EXCEEDED' });
         return;
       }
-      const token = decodeURIComponent(inviteApiMatch[1]);
+      const token = safeDecodeUriComponent(inviteApiMatch[1]);
+      if (token === null) {
+        sendJson(res, 400, { error: 'INVALID_URI_ENCODING' });
+        return;
+      }
       const list = await repo.resolveInviteToken?.(token);
       if (!list) {
         sendJson(res, 404, { error: 'INVITE_NOT_FOUND' });
@@ -670,8 +682,12 @@ export function createServerApp(
         sendJson(res, 429, { error: 'RATE_LIMIT_EXCEEDED' });
         return;
       }
+      const snapshotId = safeDecodeUriComponent(snapshotRestoreMatch[1]);
+      if (snapshotId === null) {
+        sendJson(res, 400, { error: 'INVALID_URI_ENCODING' });
+        return;
+      }
       try {
-        const snapshotId = decodeURIComponent(snapshotRestoreMatch[1]);
         const body = await readJsonBody<unknown>(req);
         if (!isPlainObject(body) || typeof body.syncKey !== 'string' || !body.syncKey.trim()) {
           sendJson(res, 400, { error: 'MISSING_WORKSPACE_KEY' });
@@ -700,7 +716,11 @@ export function createServerApp(
 
     const joinPageMatch = pathname.match(/^\/join\/([^/]+)$/);
     if (joinPageMatch && method === 'GET') {
-      const token = decodeURIComponent(joinPageMatch[1]);
+      const token = safeDecodeUriComponent(joinPageMatch[1]);
+      if (token === null) {
+        sendJson(res, 400, { error: 'INVALID_URI_ENCODING' });
+        return;
+      }
       res.writeHead(302, {
         ...SECURITY_HEADERS,
         Location: `${config.publicBaseUrl}/?join=${encodeURIComponent(token)}`,

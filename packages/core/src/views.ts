@@ -40,12 +40,20 @@ export function computeNextDueDate(
       } while (date.getUTCDay() === 0 || date.getUTCDay() === 6);
       break;
     }
-    case 'monthly':
-      date.setUTCMonth(date.getUTCMonth() + 1);
+    case 'monthly': {
+      const totalMonths = year * 12 + month + 1;
+      const targetYear = Math.floor(totalMonths / 12);
+      const targetMonth = totalMonths % 12;
+      const maxDay = new Date(Date.UTC(targetYear, targetMonth + 1, 0)).getUTCDate();
+      date.setUTCFullYear(targetYear, targetMonth, Math.min(day, maxDay));
       break;
-    case 'yearly':
-      date.setUTCFullYear(date.getUTCFullYear() + 1);
+    }
+    case 'yearly': {
+      const targetYear = year + 1;
+      const maxDay = new Date(Date.UTC(targetYear, month + 1, 0)).getUTCDate();
+      date.setUTCFullYear(targetYear, month, Math.min(day, maxDay));
       break;
+    }
   }
 
   return date.toISOString().slice(0, 10);

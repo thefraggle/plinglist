@@ -28,6 +28,7 @@ import {
   isGuestShareRequest,
   parseSnapshotPayloadBuffer,
   pickHigherHlc,
+  prepareIncomingListForMerge,
   sanitizeListForRole,
   type CloudEntitlementGuard,
   type EntitlementPlan,
@@ -421,8 +422,10 @@ export class SqliteSyncRepository implements SyncRepository {
         }
 
         const existingList = row ? (JSON.parse(row.payload_json) as TaskList) : null;
-        const cleanIncoming: TaskList = { ...incomingList };
-        delete cleanIncoming.accessRole;
+        const cleanIncoming = prepareIncomingListForMerge(incomingList, existingList, role);
+        if (!cleanIncoming) {
+          continue;
+        }
         const merged = existingList ? mergeListLww(existingList, cleanIncoming) : cleanIncoming;
         const isLegacyOwner = Boolean(callerUserId && row?.owner_sync_key === callerUserId);
         const ownerKey =
