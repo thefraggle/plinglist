@@ -8,6 +8,7 @@ import {
   filterPlannedTasks,
   filterTasksByFolderFocus,
   filterTasksByQuery,
+  findTaskSearchMatchContext,
   formatCompletedRelativeLabel,
   formatTasksAsMarkdownChecklist,
   getAllOpenTasks,
@@ -17,6 +18,7 @@ import {
   getMyDaySuggestions,
   getMyDayTasks,
   getPlannedTasks,
+  getQuickAddSuggestions,
   getStarredTasks,
   isRecentlyCompletedTask,
   isTaskOverdue,
@@ -29,6 +31,7 @@ import {
   splitVisibleTasksForList,
   type PlannedFilterId,
   type QuickActionDeepLink,
+  type QuickAddSuggestion,
   type RecurrencePattern,
   type SmartViewId,
   type TaskItem,
@@ -301,6 +304,7 @@ function initApp(initialLocale: SupportedLocale): void {
   let draggedTaskId: string | null = null;
   let draggedListId: string | null = null;
   let newListFolderOpen = false;
+  let editingFolderName: string | null = null;
   let lastScheduledNotificationsSig = '';
   const initialListParam = startupParams.get('list')?.trim();
   let activeListId =
@@ -310,11 +314,15 @@ function initApp(initialLocale: SupportedLocale): void {
   let searchQuery = startupParams.get('q') ?? '';
   let searchExpanded = Boolean(searchQuery.trim());
   let quickAddStarred = false;
+  let quickAddSuggestionsOpen = false;
+  let quickAddSuggestionIndex = -1;
+  let currentQuickAddSuggestions: QuickAddSuggestion[] = [];
   let editingTaskId: string | null = null;
   let hasSyncedOnce = false;
   let syncInFlight = false;
   let syncQueued = false;
   let deviceLimitNotified = false;
+  let shareLimitNotified = false;
   let storageErrorNotified = false;
   let syncDebounceTimer: number | undefined;
   let searchDebounceTimer: number | undefined;
@@ -447,9 +455,11 @@ function initApp(initialLocale: SupportedLocale): void {
   function updateSyncLabels(): void {
     const statusText = !navigator.onLine
       ? t(store.locale, 'sync.offline')
-      : hasSyncedOnce
-        ? t(store.locale, 'sync.synced')
-        : t(store.locale, 'sync.localReady');
+      : store.lastSyncErrorCode
+        ? t(store.locale, 'sync.error')
+        : hasSyncedOnce
+          ? t(store.locale, 'sync.synced')
+          : t(store.locale, 'sync.localReady');
 
     const syncLabel = document.getElementById('syncStatusText');
     if (syncLabel) {
@@ -505,6 +515,7 @@ function initApp(initialLocale: SupportedLocale): void {
       if (result.synced) {
         hasSyncedOnce = true;
         deviceLimitNotified = false;
+        shareLimitNotified = false;
         if (result.revokedLists > 0) {
           if (
             activeView === 'lists' &&
@@ -530,6 +541,11 @@ function initApp(initialLocale: SupportedLocale): void {
       } else if (store.lastSyncErrorCode === 'DEVICE_LIMIT_REACHED' && !deviceLimitNotified) {
         deviceLimitNotified = true;
         showToast(t(store.locale, 'toast.deviceLimitReached'));
+      } else if (store.lastSyncErrorCode === 'SHARED_LIST_LIMIT_REACHED' && !shareLimitNotified) {
+        shareLimitNotified = true;
+        showToast(t(store.locale, 'toast.shareLimitReached'));
+      } else if (store.lastSyncErrorCode) {
+        updateSyncLabels();
       }
     } finally {
       syncInFlight = false;
@@ -571,6 +587,7 @@ function initApp(initialLocale: SupportedLocale): void {
 
   const shareDialog = document.getElementById('shareDialog') as HTMLDialogElement;
   const renameListDialog = document.getElementById('renameListDialog') as HTMLDialogElement;
+  const renameFolderDialog = document.getElementById('renameFolderDialog') as HTMLDialogElement | null;
   const taskDialog = document.getElementById('taskDetailDialog') as HTMLDialogElement;
   const importDialog = document.getElementById('importDialog') as HTMLDialogElement;
   const settingsDialog = document.getElementById('settingsDialog') as HTMLDialogElement;
@@ -580,13 +597,16 @@ function initApp(initialLocale: SupportedLocale): void {
   [
     shareDialog,
     renameListDialog,
+    renameFolderDialog,
     taskDialog,
     importDialog,
     settingsDialog,
     helpDialog,
     legalDialog,
     confirmDeleteDialog,
-  ].forEach(wireDialogLightDismiss);
+  ].forEach((dlg) => {
+    if (dlg) wireDialogLightDismiss(dlg);
+  });
 
   let aptabaseLaunchTracked = false;
   let aptabaseSessionId = '';
@@ -982,6 +1002,12 @@ function initApp(initialLocale: SupportedLocale): void {
     if (aboutWebsiteLink) aboutWebsiteLink.href = websiteUrl;
     const helpWebsiteLink = document.getElementById('helpWebsiteLink') as HTMLAnchorElement | null;
     if (helpWebsiteLink) helpWebsiteLink.href = websiteUrl;
+    const storeLocaleSegment = store.locale === 'de' ? 'de' : 'us';
+    const appStoreUrl = `https://apps.apple.com/${storeLocaleSegment}/app/plinglist-to-do-checklist/id6839056838`;
+    const aboutIosAppLink = document.getElementById('aboutIosAppLink') as HTMLAnchorElement | null;
+    if (aboutIosAppLink) aboutIosAppLink.href = appStoreUrl;
+    const aboutMacAppLink = document.getElementById('aboutMacAppLink') as HTMLAnchorElement | null;
+    if (aboutMacAppLink) aboutMacAppLink.href = appStoreUrl;
     const aboutRateAppLink = document.getElementById('aboutRateAppLink') as HTMLAnchorElement | null;
     if (aboutRateAppLink) {
       const rateUrl = getStoreRateUrl();
@@ -1232,9 +1258,18 @@ function initApp(initialLocale: SupportedLocale): void {
         metaDiv.appendChild(doneSpan);
       }
     }
-    if (listTitleById && activeView !== 'lists') {
+    if (listTitleById && (activeView !== 'lists' || searchQuery.trim().length > 0)) {
       const listName = listTitleById.get(task.listId);
       if (listName) appendMetaText(listName);
+    }
+    if (searchQuery.trim().length > 0) {
+      const matchContext = findTaskSearchMatchContext(task, searchQuery);
+      if (matchContext) {
+        const ctxSpan = document.createElement('span');
+        ctxSpan.className = 'search-match-context';
+        ctxSpan.textContent = matchContext;
+        metaDiv.appendChild(ctxSpan);
+      }
     }
     if (task.steps.length > 0) {
       const doneSteps = task.steps.filter((s) => s.completed).length;
@@ -1458,7 +1493,14 @@ function initApp(initialLocale: SupportedLocale): void {
       }
       return '';
     };
-    const focusedTasks = filterTasksByFolderFocus(store.tasks, activeLists, activeFolderFocus);
+    const listMetaById = new Map(
+      activeLists.map((l) => [l.id, { title: l.title, folder: store.getEffectiveListFolder(l) }]),
+    );
+    const focusedTasks = filterTasksByFolderFocus(
+      store.tasks,
+      activeLists.map((l) => ({ id: l.id, folder: store.getEffectiveListFolder(l) })),
+      activeFolderFocus,
+    );
 
     const myDayItems = getMyDayTasks(
       focusedTasks,
@@ -1761,7 +1803,7 @@ function initApp(initialLocale: SupportedLocale): void {
     const listsByFolder = new Map<string, TaskList[]>();
     const ungroupedLists: TaskList[] = [];
     for (const list of customLists) {
-      const folderName = list.folder?.trim();
+      const folderName = store.getEffectiveListFolder(list);
       if (folderName) {
         const group = listsByFolder.get(folderName) ?? [];
         group.push(list);
@@ -1770,14 +1812,74 @@ function initApp(initialLocale: SupportedLocale): void {
         ungroupedLists.push(list);
       }
     }
+    const collapsedFolderSet = new Set(
+      (store.preferences.collapsedFolders ?? []).map((f) => f.trim().toLowerCase()),
+    );
     for (const [folderName, folderLists] of listsByFolder.entries()) {
       const details = document.createElement('details');
       details.className = 'list-folder';
-      details.open = true;
+      details.open = !collapsedFolderSet.has(folderName.toLowerCase());
+      details.addEventListener('toggle', () => {
+        const currentCollapsed = new Set(
+          (store.preferences.collapsedFolders ?? []).map((f) => f.trim()),
+        );
+        const existingMatch = Array.from(currentCollapsed).find(
+          (f) => f.toLowerCase() === folderName.toLowerCase(),
+        );
+        if (details.open) {
+          if (existingMatch) {
+            currentCollapsed.delete(existingMatch);
+            store.setPreferences({ collapsedFolders: Array.from(currentCollapsed) });
+          }
+        } else if (!existingMatch) {
+          currentCollapsed.add(folderName);
+          store.setPreferences({ collapsedFolders: Array.from(currentCollapsed) });
+        }
+      });
+
       const summary = document.createElement('summary');
       summary.className = 'list-folder-summary';
       summary.dataset.folderName = folderName;
-      summary.textContent = folderName;
+
+      const summaryTitle = document.createElement('span');
+      summaryTitle.className = 'nav-label';
+      summaryTitle.textContent = folderName;
+
+      const editFolderBtn = document.createElement('button');
+      editFolderBtn.type = 'button';
+      editFolderBtn.className = 'btn-icon btn-icon-ghost list-folder-edit-btn';
+      editFolderBtn.setAttribute('aria-label', `${t(store.locale, 'list.renameFolderTitle')}: ${folderName}`);
+      editFolderBtn.title = t(store.locale, 'list.renameFolderTitle');
+      const editSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      editSvg.setAttribute('width', '13');
+      editSvg.setAttribute('height', '13');
+      editSvg.setAttribute('viewBox', '0 0 24 24');
+      editSvg.setAttribute('fill', 'none');
+      editSvg.setAttribute('stroke', 'currentColor');
+      editSvg.setAttribute('stroke-width', '2');
+      editSvg.setAttribute('stroke-linecap', 'round');
+      editSvg.setAttribute('stroke-linejoin', 'round');
+      editSvg.setAttribute('aria-hidden', 'true');
+      const p1 = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      p1.setAttribute('d', 'M12 20h9');
+      const p2 = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      p2.setAttribute('d', 'M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z');
+      editSvg.append(p1, p2);
+      editFolderBtn.appendChild(editSvg);
+      editFolderBtn.addEventListener('click', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        editingFolderName = folderName;
+        const folderInput = document.getElementById('renameFolderInput') as HTMLInputElement | null;
+        if (folderInput) folderInput.value = folderName;
+        renameFolderDialog?.showModal();
+      });
+
+      const summaryRow = document.createElement('div');
+      summaryRow.className = 'list-folder-header';
+      summary.appendChild(summaryTitle);
+      summaryRow.append(summary, editFolderBtn);
+
       summary.addEventListener('dragover', (event) => {
         if (draggedListId) {
           event.preventDefault();
@@ -1801,7 +1903,7 @@ function initApp(initialLocale: SupportedLocale): void {
       for (const list of folderLists) {
         itemsWrap.appendChild(createCustomListNavButton(list));
       }
-      details.append(summary, itemsWrap);
+      details.append(summaryRow, itemsWrap);
       listsNav.appendChild(details);
     }
     for (const list of ungroupedLists) {
@@ -1832,7 +1934,7 @@ function initApp(initialLocale: SupportedLocale): void {
       activeView === 'all' ||
       activeView === 'assigned';
     if (renameListBtn) {
-      renameListBtn.hidden = !isCustomList || isForeignList;
+      renameListBtn.hidden = !isCustomList;
     }
     if (duplicateListBtn) {
       duplicateListBtn.hidden = !isCustomList || isForeignList;
@@ -1932,10 +2034,26 @@ function initApp(initialLocale: SupportedLocale): void {
     let visibleTasks: TaskItem[] = [];
     suggestionsSection.hidden = activeView !== 'my-day' || suggestions.length === 0;
 
+    const toggleSelectModeBtn = document.getElementById('toggleSelectModeBtn') as HTMLButtonElement | null;
     if (activeView === 'trash') {
-      if (toggleSearchBtn) toggleSearchBtn.hidden = true;
+      if (selectionMode) {
+        selectionMode = false;
+        selectedTaskIds.clear();
+      }
+      if (toggleSelectModeBtn) {
+        toggleSelectModeBtn.hidden = true;
+        toggleSelectModeBtn.setAttribute('aria-pressed', 'false');
+      }
+      renderBatchActionBar();
+      if (toggleSearchBtn) {
+        toggleSearchBtn.hidden = false;
+        const showTrashSearch = searchExpanded || searchQuery.trim().length > 0;
+        toggleSearchBtn.setAttribute('aria-expanded', String(showTrashSearch));
+        toggleSearchBtn.setAttribute('aria-pressed', String(showTrashSearch));
+        if (searchRowEl) searchRowEl.hidden = !showTrashSearch;
+        if (clearSearchBtn) clearSearchBtn.hidden = !showTrashSearch;
+      }
       if (copyChecklistBtn) copyChecklistBtn.hidden = true;
-      if (searchRowEl) searchRowEl.hidden = true;
       if (emptySearchRescueRow) emptySearchRescueRow.hidden = true;
       lastRenderedOpenTasks = [];
       lastRenderedCompletedTasks = [];
@@ -1943,10 +2061,19 @@ function initApp(initialLocale: SupportedLocale): void {
       viewSubtitle.textContent = t(store.locale, 'trash.subtitle');
       viewSubtitle.hidden = false;
 
+      const filteredDeletedLists = searchQuery.trim()
+        ? deletedLists.filter((l) =>
+            l.title.toLowerCase().includes(searchQuery.trim().toLowerCase()),
+          )
+        : deletedLists;
+      const filteredDeletedTasks = searchQuery.trim()
+        ? filterTasksByQuery(deletedTasks, searchQuery, { listMetaById })
+        : deletedTasks;
+
       const activeListEl = document.getElementById('activeTasksList') as HTMLUListElement;
       const trashRows: HTMLLIElement[] = [
-        ...deletedLists.map((list) => createTrashRowElement({ kind: 'list', item: list })),
-        ...deletedTasks.map((task) => createTrashRowElement({ kind: 'task', item: task })),
+        ...filteredDeletedLists.map((list) => createTrashRowElement({ kind: 'list', item: list })),
+        ...filteredDeletedTasks.map((task) => createTrashRowElement({ kind: 'task', item: task })),
       ];
       activeListEl.replaceChildren(...trashRows);
 
@@ -2023,7 +2150,17 @@ function initApp(initialLocale: SupportedLocale): void {
     }
     if (searchRowEl) searchRowEl.hidden = !showSearch;
     if (clearSearchBtn) clearSearchBtn.hidden = !showSearch;
-    const filteredVisible = filterTasksByQuery(visibleTasks, searchQuery);
+    const searchPool = hasSearch ? focusedTasks.filter((t) => t.deletedAt === null) : visibleTasks;
+    const filteredVisible = hasSearch
+      ? filterTasksByQuery(searchPool, searchQuery, { listMetaById }).sort((a, b) => {
+          if (activeView === 'lists') {
+            const aHere = a.listId === activeListId ? 0 : 1;
+            const bHere = b.listId === activeListId ? 0 : 1;
+            if (aHere !== bHere) return aHere - bHere;
+          }
+          return 0;
+        })
+      : visibleTasks;
 
     const nowMs = Date.now();
     const sharedListIds = new Set(activeLists.filter((l) => l.shared).map((l) => l.id));
@@ -2043,14 +2180,9 @@ function initApp(initialLocale: SupportedLocale): void {
         selectedTaskIds.delete(selectedId);
       }
     }
-    const toggleSelectModeBtn = document.getElementById('toggleSelectModeBtn') as HTMLButtonElement | null;
     if (toggleSelectModeBtn) {
-      toggleSelectModeBtn.hidden = activeView === 'trash' || visibleSelectableTaskIds.length === 0;
+      toggleSelectModeBtn.hidden = visibleSelectableTaskIds.length === 0;
       toggleSelectModeBtn.setAttribute('aria-pressed', String(selectionMode));
-    }
-    if (activeView === 'trash' && selectionMode) {
-      selectionMode = false;
-      selectedTaskIds.clear();
     }
     renderBatchActionBar();
 
@@ -2414,9 +2546,11 @@ function initApp(initialLocale: SupportedLocale): void {
       document.getElementById('presetDueTodayBtn') as HTMLButtonElement | null,
       document.getElementById('presetDueTomorrowBtn') as HTMLButtonElement | null,
       document.getElementById('presetDueNextWeekBtn') as HTMLButtonElement | null,
+      document.getElementById('clearDueDateBtn') as HTMLButtonElement | null,
       document.getElementById('presetRemPlus1hBtn') as HTMLButtonElement | null,
       document.getElementById('presetRemTodayBtn') as HTMLButtonElement | null,
       document.getElementById('presetRemTomorrowBtn') as HTMLButtonElement | null,
+      document.getElementById('clearReminderBtn') as HTMLButtonElement | null,
       document.getElementById('detailNewStepInput') as HTMLInputElement | null,
       document.getElementById('detailAddStepBtn') as HTMLButtonElement | null,
       document.getElementById('detailDeleteBtn') as HTMLButtonElement | null,
@@ -2496,9 +2630,27 @@ function initApp(initialLocale: SupportedLocale): void {
     render();
   });
 
+  function parseQuickAddTokens(rawText: string, todayIso: string): {
+    title: string;
+    listId: string | null;
+    assignee: string | null;
+    dueDate: string | null;
+  } {
+    const parsedList = extractInlineListMatch(rawText, store.getActiveLists());
+    const parsedAssignee = extractInlineAssignee(parsedList.title);
+    const parsedDue = extractInlineDueDate(parsedAssignee.title, todayIso);
+    return {
+      title: parsedDue.title,
+      listId: parsedList.listId,
+      assignee: parsedAssignee.assignee,
+      dueDate: parsedDue.dueDate,
+    };
+  }
+
   createFromSearchBtn?.addEventListener('click', () => {
-    const title = searchQuery.trim();
-    if (!title) return;
+    const rawQuery = searchQuery.trim();
+    if (!rawQuery) return;
+    const todayIso = getLocalIsoDate();
     const defaultTargetId = resolveQuickAddTargetListId({
       activeView,
       activeListId,
@@ -2511,13 +2663,13 @@ function initApp(initialLocale: SupportedLocale): void {
       newTaskListSelect && !newTaskListSelect.hidden && newTaskListSelect.value
         ? newTaskListSelect.value
         : defaultTargetId;
-    const parsed = extractInlineAssignee(title);
+    const parsed = parseQuickAddTokens(rawQuery, todayIso);
     store.addTask({
       title: parsed.title,
-      listId: targetListId,
+      listId: parsed.listId ?? targetListId,
       starred: activeView === 'starred',
-      myDayDate: activeView === 'my-day' ? getLocalIsoDate() : null,
-      dueDate: activeView === 'planned' ? getLocalIsoDate() : null,
+      myDayDate: activeView === 'my-day' ? todayIso : null,
+      dueDate: parsed.dueDate ?? (activeView === 'planned' ? todayIso : null),
       assignee: parsed.assignee,
     });
     window.clearTimeout(searchDebounceTimer);
@@ -2566,7 +2718,6 @@ function initApp(initialLocale: SupportedLocale): void {
       }
     }
 
-    if (activeView === 'trash') return;
     const isCmdK = (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k';
     const isSlash = event.key === '/' && !isTypingInField && !hasModifier;
     if (isCmdK || isSlash) {
@@ -2689,8 +2840,182 @@ function initApp(initialLocale: SupportedLocale): void {
     syncQuickAddExpanded();
   });
 
-  document.getElementById('newTaskTitle')?.addEventListener('input', () => {
+  function resolveCurrentQuickAddListId(): string {
+    const titleInput = document.getElementById('newTaskTitle') as HTMLInputElement | null;
+    const defaultTargetId = resolveQuickAddTargetListId({
+      activeView,
+      activeListId,
+      defaultTasksListId: store.getDefaultTasksListId(),
+      lists: store.getActiveLists(),
+      folderFocus: store.preferences.folderFocus,
+    });
+    const newTaskListSelect = document.getElementById('newTaskListSelect') as HTMLSelectElement | null;
+    const selectedTargetId =
+      newTaskListSelect && !newTaskListSelect.hidden && newTaskListSelect.value
+        ? newTaskListSelect.value
+        : defaultTargetId;
+    if (!titleInput?.value) return selectedTargetId;
+    const parsedList = extractInlineListMatch(titleInput.value, store.getActiveLists());
+    return parsedList.listId ?? selectedTargetId;
+  }
+
+  function applyQuickAddSuggestion(suggestion: QuickAddSuggestion): void {
+    const titleInput = document.getElementById('newTaskTitle') as HTMLInputElement | null;
+    const dueInput = document.getElementById('newTaskDueDate') as HTMLInputElement | null;
+    if (!titleInput) return;
+
+    if (suggestion.kind === 'already-open') {
+      titleInput.value = '';
+      quickAddSuggestionIndex = -1;
+      syncQuickAddExpanded();
+      renderQuickAddSuggestions();
+      openTaskDetail(suggestion.taskId);
+      return;
+    }
+
+    const todayIso = getLocalIsoDate();
+    const parsed = parseQuickAddTokens(titleInput.value, todayIso);
+    const dueDate =
+      dueInput?.value || parsed.dueDate || (activeView === 'planned' ? todayIso : undefined);
+    store.reactivateTask(suggestion.taskId, {
+      ...(quickAddStarred || activeView === 'starred' ? { starred: true } : {}),
+      ...(activeView === 'my-day' ? { myDayDate: todayIso } : {}),
+      ...(dueDate !== undefined ? { dueDate } : {}),
+      ...(parsed.assignee ? { assignee: parsed.assignee } : {}),
+    });
+
+    titleInput.value = '';
+    if (dueInput) dueInput.value = '';
+    updateQuickAddDateChip();
+    quickAddStarred = false;
+    setStarButtonState(newTaskStarBtn, false);
+    quickAddSuggestionIndex = -1;
+    trackDiagnostic('task_created');
+    render();
+    renderQuickAddSuggestions();
+  }
+
+  function renderQuickAddSuggestions(): void {
+    const container = document.getElementById('quickAddSuggestions') as HTMLElement | null;
+    const titleInput = document.getElementById('newTaskTitle') as HTMLInputElement | null;
+    if (!container || !titleInput) return;
+
+    const targetListId = resolveCurrentQuickAddListId();
+    if (!quickAddSuggestionsOpen || activeView === 'trash' || store.isReadOnlyList(targetListId)) {
+      currentQuickAddSuggestions = [];
+      quickAddSuggestionIndex = -1;
+      container.hidden = true;
+      container.replaceChildren();
+      return;
+    }
+
+    const suggestions = getQuickAddSuggestions(store.tasks, {
+      listId: targetListId,
+      query: titleInput.value,
+      nowMs: Date.now(),
+      limit: 5,
+    });
+    currentQuickAddSuggestions = suggestions;
+    if (suggestions.length === 0) {
+      quickAddSuggestionIndex = -1;
+      container.hidden = true;
+      container.replaceChildren();
+      return;
+    }
+    if (quickAddSuggestionIndex >= suggestions.length) {
+      quickAddSuggestionIndex = -1;
+    }
+
+    const nodes: HTMLElement[] = [];
+    if (!titleInput.value.trim()) {
+      const label = document.createElement('span');
+      label.className = 'quick-add-suggestions-label';
+      label.textContent = t(store.locale, 'quickAdd.frequentLabel');
+      nodes.push(label);
+    }
+
+    suggestions.forEach((suggestion, index) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.role = 'option';
+      btn.className = 'quick-add-chip';
+      if (suggestion.kind === 'already-open') {
+        btn.classList.add('is-open-duplicate');
+      } else if (suggestion.isDueByCadence) {
+        btn.classList.add('is-due-cadence');
+      }
+      const isSelected = index === quickAddSuggestionIndex;
+      btn.setAttribute('aria-selected', String(isSelected));
+      if (isSelected) btn.classList.add('is-active');
+
+      const textSpan = document.createElement('span');
+      textSpan.textContent =
+        suggestion.kind === 'already-open'
+          ? `✓ ${t(store.locale, 'quickAdd.alreadyOpen')}: ${suggestion.title}`
+          : `↺ ${suggestion.title}`;
+      btn.appendChild(textSpan);
+
+      if (suggestion.kind === 'reactivate' && suggestion.completedCount >= 2) {
+        const meta = document.createElement('span');
+        meta.className = 'quick-add-chip-meta';
+        meta.textContent = suggestion.cadenceDays
+          ? `×${suggestion.completedCount} · ~${suggestion.cadenceDays}d`
+          : `×${suggestion.completedCount}`;
+        btn.appendChild(meta);
+      }
+
+      btn.addEventListener('mousedown', (event) => {
+        event.preventDefault();
+        applyQuickAddSuggestion(suggestion);
+      });
+      nodes.push(btn);
+    });
+
+    container.replaceChildren(...nodes);
+    container.hidden = false;
+  }
+
+  const newTaskTitleInput = document.getElementById('newTaskTitle') as HTMLInputElement | null;
+  newTaskTitleInput?.addEventListener('focus', () => {
+    quickAddSuggestionsOpen = true;
+    renderQuickAddSuggestions();
+  });
+  newTaskTitleInput?.addEventListener('blur', () => {
+    window.setTimeout(() => {
+      if (document.activeElement !== newTaskTitleInput) {
+        quickAddSuggestionsOpen = false;
+        quickAddSuggestionIndex = -1;
+        renderQuickAddSuggestions();
+      }
+    }, 120);
+  });
+  newTaskTitleInput?.addEventListener('input', () => {
+    quickAddSuggestionIndex = -1;
     syncQuickAddExpanded();
+    renderQuickAddSuggestions();
+  });
+  newTaskTitleInput?.addEventListener('keydown', (event) => {
+    if (!quickAddSuggestionsOpen || currentQuickAddSuggestions.length === 0) return;
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      quickAddSuggestionIndex = (quickAddSuggestionIndex + 1) % currentQuickAddSuggestions.length;
+      renderQuickAddSuggestions();
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      quickAddSuggestionIndex =
+        quickAddSuggestionIndex <= 0
+          ? currentQuickAddSuggestions.length - 1
+          : quickAddSuggestionIndex - 1;
+      renderQuickAddSuggestions();
+    } else if (event.key === 'Enter' && quickAddSuggestionIndex >= 0) {
+      event.preventDefault();
+      const picked = currentQuickAddSuggestions[quickAddSuggestionIndex];
+      if (picked) applyQuickAddSuggestion(picked);
+    } else if (event.key === 'Escape') {
+      quickAddSuggestionsOpen = false;
+      quickAddSuggestionIndex = -1;
+      renderQuickAddSuggestions();
+    }
   });
 
   const newTaskDueDateInput = document.getElementById('newTaskDueDate') as
@@ -2724,16 +3049,15 @@ function initApp(initialLocale: SupportedLocale): void {
         ? newTaskListSelect.value
         : defaultTargetId;
 
-    const parsedList = extractInlineListMatch(titleInput.value, store.getActiveLists());
-    const parsedAssignee = extractInlineAssignee(parsedList.title);
-    const parsedDue = extractInlineDueDate(parsedAssignee.title, getLocalIsoDate());
+    const todayIso = getLocalIsoDate();
+    const parsed = parseQuickAddTokens(titleInput.value, todayIso);
     store.addTask({
-      title: parsedDue.title,
-      listId: parsedList.listId ?? selectedTargetId,
+      title: parsed.title,
+      listId: parsed.listId ?? selectedTargetId,
       starred: quickAddStarred || activeView === 'starred',
-      myDayDate: activeView === 'my-day' ? getLocalIsoDate() : null,
-      dueDate: dueInput.value || parsedDue.dueDate || (activeView === 'planned' ? getLocalIsoDate() : null),
-      assignee: parsedAssignee.assignee,
+      myDayDate: activeView === 'my-day' ? todayIso : null,
+      dueDate: dueInput.value || parsed.dueDate || (activeView === 'planned' ? todayIso : null),
+      assignee: parsed.assignee,
     });
 
     titleInput.value = '';
@@ -2741,8 +3065,10 @@ function initApp(initialLocale: SupportedLocale): void {
     updateQuickAddDateChip();
     quickAddStarred = false;
     setStarButtonState(newTaskStarBtn, false);
+    quickAddSuggestionIndex = -1;
     trackDiagnostic('task_created');
     render();
+    renderQuickAddSuggestions();
   });
 
   document.getElementById('newTaskTitle')?.addEventListener('paste', (event) => {
@@ -2766,13 +3092,13 @@ function initApp(initialLocale: SupportedLocale): void {
     const todayIso = getLocalIsoDate();
     const orderedLines = store.preferences.addNewTasksOnTop ? [...lines].reverse() : lines;
     for (const entry of orderedLines) {
-      const parsed = extractInlineAssignee(entry.title);
+      const parsed = parseQuickAddTokens(entry.title, todayIso);
       const created = store.addTask({
         title: parsed.title,
-        listId: targetListId,
+        listId: parsed.listId ?? targetListId,
         starred: quickAddStarred || activeView === 'starred',
         myDayDate: activeView === 'my-day' ? todayIso : null,
-        dueDate: dueInput.value || (activeView === 'planned' ? todayIso : null),
+        dueDate: dueInput.value || parsed.dueDate || (activeView === 'planned' ? todayIso : null),
         assignee: parsed.assignee,
       });
       if (entry.completed) {
@@ -2793,7 +3119,7 @@ function initApp(initialLocale: SupportedLocale): void {
     if (!upBtn && !downBtn) return;
     const customLists = store.getCustomLists();
     const current = customLists.find((l) => l.id === activeListId);
-    const currentFolder = current?.folder?.trim() || null;
+    const currentFolder = current ? store.getEffectiveListFolder(current) : null;
     const siblings = current
       ? customLists.filter((l) => (l.folder?.trim() || null) === currentFolder)
       : [];
@@ -2805,9 +3131,12 @@ function initApp(initialLocale: SupportedLocale): void {
   document.getElementById('renameListBtn')?.addEventListener('click', () => {
     const currentList = store.getActiveLists().find((l) => l.id === activeListId);
     if (!currentList) return;
-    (document.getElementById('renameListInput') as HTMLInputElement).value = currentList.title;
+    const isForeign = store.isForeignJoinedList(currentList);
+    const renameInputEl = document.getElementById('renameListInput') as HTMLInputElement;
+    renameInputEl.value = currentList.title;
+    renameInputEl.readOnly = isForeign;
     const folderInput = document.getElementById('renameListFolderInput') as HTMLInputElement | null;
-    if (folderInput) folderInput.value = currentList.folder ?? '';
+    if (folderInput) folderInput.value = store.getEffectiveListFolder(currentList) ?? '';
     const datalist = document.getElementById('folderSuggestionsList');
     if (datalist) {
       datalist.replaceChildren(
@@ -2840,9 +3169,25 @@ function initApp(initialLocale: SupportedLocale): void {
     event.preventDefault();
     const input = document.getElementById('renameListInput') as HTMLInputElement;
     const folderInput = document.getElementById('renameListFolderInput') as HTMLInputElement | null;
-    if (!input.value.trim()) return;
-    store.renameList(activeListId, input.value, folderInput ? folderInput.value : undefined);
+    const currentList = store.getActiveLists().find((l) => l.id === activeListId);
+    if (currentList && store.isForeignJoinedList(currentList)) {
+      store.setListFolder(activeListId, folderInput ? folderInput.value : null);
+    } else {
+      if (!input.value.trim()) return;
+      store.renameList(activeListId, input.value, folderInput ? folderInput.value : undefined);
+    }
     void closeTopLayer(renameListDialog);
+    showToast(t(store.locale, 'list.renamedToast'));
+    render();
+  });
+
+  document.getElementById('renameFolderForm')?.addEventListener('submit', (event) => {
+    event.preventDefault();
+    if (!editingFolderName) return;
+    const folderInput = document.getElementById('renameFolderInput') as HTMLInputElement | null;
+    store.renameFolder(editingFolderName, folderInput?.value ?? null);
+    editingFolderName = null;
+    if (renameFolderDialog) void closeTopLayer(renameFolderDialog);
     showToast(t(store.locale, 'list.renamedToast'));
     render();
   });
@@ -2923,6 +3268,7 @@ function initApp(initialLocale: SupportedLocale): void {
 
   document.getElementById('newTaskListSelect')?.addEventListener('change', (event) => {
     quickAddSelectedListId = (event.target as HTMLSelectElement).value || null;
+    renderQuickAddSuggestions();
   });
 
   function renderBatchActionBar(): void {
@@ -3080,7 +3426,7 @@ function initApp(initialLocale: SupportedLocale): void {
   });
 
   document.getElementById('emptyTrashBtn')?.addEventListener('click', () => {
-    requestDeleteConfirmation(t(store.locale, 'trash.emptyBtn'), () => {
+    requestDeleteConfirmation(t(store.locale, 'confirm.emptyTrashPrompt'), () => {
       store.emptyTrash();
       showToast(t(store.locale, 'toast.trashEmptied'));
       render();
@@ -3413,6 +3759,20 @@ function initApp(initialLocale: SupportedLocale): void {
     });
   }
 
+  function requestReminderPermissionOnGesture(): void {
+    const localNotifications = getCapacitorLocalNotifications();
+    if (localNotifications?.checkPermissions) {
+      void localNotifications
+        .checkPermissions()
+        .then((perm) =>
+          perm?.display === 'granted' ? perm : localNotifications.requestPermissions?.(),
+        )
+        .catch(() => undefined);
+    } else if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
+      void Notification.requestPermission().catch(() => undefined);
+    }
+  }
+
   document.getElementById('presetDueTodayBtn')?.addEventListener('click', () => {
     (document.getElementById('detailDueDateInput') as HTMLInputElement).value = getLocalIsoDate();
   });
@@ -3428,18 +3788,32 @@ function initApp(initialLocale: SupportedLocale): void {
       'weekly',
     );
   });
+  document.getElementById('clearDueDateBtn')?.addEventListener('click', () => {
+    (document.getElementById('detailDueDateInput') as HTMLInputElement).value = '';
+  });
+  document.getElementById('detailReminderInput')?.addEventListener('change', (event) => {
+    if ((event.target as HTMLInputElement).value) {
+      requestReminderPermissionOnGesture();
+    }
+  });
   document.getElementById('presetRemPlus1hBtn')?.addEventListener('click', () => {
     (document.getElementById('detailReminderInput') as HTMLInputElement).value =
       computeSnoozedReminderIso(Date.now(), 'plus-1h');
+    requestReminderPermissionOnGesture();
   });
   document.getElementById('presetRemTodayBtn')?.addEventListener('click', () => {
     (document.getElementById('detailReminderInput') as HTMLInputElement).value =
       `${getLocalIsoDate()}T18:00`;
+    requestReminderPermissionOnGesture();
   });
   document.getElementById('presetRemTomorrowBtn')?.addEventListener('click', () => {
     const tomorrow = computeNextDueDate(getLocalIsoDate(), 'daily');
     (document.getElementById('detailReminderInput') as HTMLInputElement).value =
       `${tomorrow}T09:00`;
+    requestReminderPermissionOnGesture();
+  });
+  document.getElementById('clearReminderBtn')?.addEventListener('click', () => {
+    (document.getElementById('detailReminderInput') as HTMLInputElement).value = '';
   });
 
   document.getElementById('taskDetailForm')?.addEventListener('submit', (event) => {
@@ -3903,9 +4277,8 @@ function initApp(initialLocale: SupportedLocale): void {
     }
   });
 
-  async function syncNativeLocalNotifications(): Promise<void> {
-    if (!isNativeShellOrigin()) return;
-    const localNotifications = (
+  function getCapacitorLocalNotifications() {
+    return (
       window as {
         Capacitor?: {
           Plugins?: {
@@ -3914,12 +4287,17 @@ function initApp(initialLocale: SupportedLocale): void {
               requestPermissions?: () => Promise<{ display?: string }>;
               getPending?: () => Promise<{ notifications?: Array<{ id: number }> }>;
               cancel?: (opts: { notifications: Array<{ id: number }> }) => Promise<void>;
+              addListener?: (
+                eventName: string,
+                cb: (event: { notification?: { extra?: { taskId?: string; listId?: string } } }) => void,
+              ) => void;
               schedule?: (opts: {
                 notifications: Array<{
                   id: number;
                   title: string;
                   body: string;
                   schedule: { at: Date; allowWhileIdle?: boolean };
+                  extra?: { taskId: string; listId: string };
                 }>;
               }) => Promise<void>;
             };
@@ -3927,6 +4305,18 @@ function initApp(initialLocale: SupportedLocale): void {
         };
       }
     ).Capacitor?.Plugins?.LocalNotifications;
+  }
+
+  getCapacitorLocalNotifications()?.addListener?.('localNotificationActionPerformed', (event) => {
+    const taskId = event?.notification?.extra?.taskId;
+    if (typeof taskId === 'string' && taskId) {
+      openTaskDetail(taskId);
+    }
+  });
+
+  async function syncNativeLocalNotifications(): Promise<void> {
+    if (!isNativeShellOrigin()) return;
+    const localNotifications = getCapacitorLocalNotifications();
     if (!localNotifications?.schedule) return;
 
     const nowMs = Date.now();
@@ -3936,6 +4326,8 @@ function initApp(initialLocale: SupportedLocale): void {
         const atMs = Date.parse(task.reminderAt);
         return Number.isFinite(atMs) && atMs > nowMs + 2000;
       })
+      .sort((a, b) => Date.parse(a.reminderAt!) - Date.parse(b.reminderAt!))
+      .slice(0, 60)
       .map((task) => {
         let hash = 2166136261;
         const key = `${task.id}:${task.reminderAt}`;
@@ -3950,6 +4342,7 @@ function initApp(initialLocale: SupportedLocale): void {
           body: task.title,
           atIso: task.reminderAt!,
           schedule: { at: new Date(task.reminderAt!), allowWhileIdle: true },
+          extra: { taskId: task.id, listId: task.listId },
         };
       });
 
@@ -3969,11 +4362,12 @@ function initApp(initialLocale: SupportedLocale): void {
       }
       if (upcoming.length > 0) {
         await localNotifications.schedule({
-          notifications: upcoming.map(({ id, title, body, schedule }) => ({
+          notifications: upcoming.map(({ id, title, body, schedule, extra }) => ({
             id,
             title,
             body,
             schedule,
+            extra,
           })),
         });
         for (const item of upcoming) {
@@ -3987,7 +4381,7 @@ function initApp(initialLocale: SupportedLocale): void {
   }
 
   function showWebNotification(title: string, body: string, tag: string): void {
-    if (isNativeShellOrigin()) return;
+    if (getCapacitorLocalNotifications()?.schedule) return;
     if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
     const sw = typeof navigator !== 'undefined' ? navigator.serviceWorker : undefined;
     if (sw?.getRegistration) {
@@ -4064,8 +4458,13 @@ function initApp(initialLocale: SupportedLocale): void {
     syncRealtimeSubscription();
     void runSyncNow();
   });
-  window.addEventListener('storage', () => {
-    scheduleBackgroundSync();
+  window.addEventListener('storage', (event) => {
+    if (!event.key || event.key === 'plinglist.local.v1') {
+      if (store.reloadFromStorage()) {
+        render();
+        syncRealtimeSubscription();
+      }
+    }
   });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {

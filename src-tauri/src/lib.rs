@@ -21,11 +21,22 @@ fn dispatch_deep_link(app: &tauri::AppHandle, url: &str) {
     if let Some(window) = app.get_webview_window("main") {
         let escaped = serde_json::to_string(url).unwrap_or_else(|_| "\"\"".to_string());
         let js = format!(
-            "window.dispatchEvent(new CustomEvent('plinglist:deep-link', {{ detail: {{ url: {} }} }}));",
+            "window.__PLINGLIST_LAUNCH_URL__ = {0}; window.dispatchEvent(new CustomEvent('plinglist:deep-link', {{ detail: {{ url: {0} }} }}));",
             escaped
         );
         let _ = window.eval(&js);
     }
+}
+
+fn is_german_locale() -> bool {
+    for key in ["LC_ALL", "LC_MESSAGES", "LANG"] {
+        if let Ok(val) = std::env::var(key) {
+            if val.to_lowercase().starts_with("de") {
+                return true;
+            }
+        }
+    }
+    false
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -41,9 +52,13 @@ pub fn run() {
         }))
         .plugin(tauri_plugin_deep_link::init())
         .setup(|app| {
-            let open_item = MenuItem::with_id(app, "open", "Open Plinglist", true, None::<&str>)?;
-            let new_item = MenuItem::with_id(app, "new_task", "New Task", true, None::<&str>)?;
-            let quit_item = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
+            let de = is_german_locale();
+            let open_label = if de { "Plinglist öffnen" } else { "Open Plinglist" };
+            let new_label = if de { "Neue Aufgabe" } else { "New Task" };
+            let quit_label = if de { "Beenden" } else { "Quit" };
+            let open_item = MenuItem::with_id(app, "open", open_label, true, None::<&str>)?;
+            let new_item = MenuItem::with_id(app, "new_task", new_label, true, None::<&str>)?;
+            let quit_item = MenuItem::with_id(app, "quit", quit_label, true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&open_item, &new_item, &quit_item])?;
 
             let mut tray_builder = TrayIconBuilder::new()
@@ -77,6 +92,15 @@ pub fn run() {
                     dispatch_deep_link(&handle, url.as_str());
                 }
             });
+
+            if let Some(cold_url) = std::env::args().skip(1).find(|a| a.starts_with("plinglist://")) {
+                dispatch_deep_link(app.handle(), &cold_url);
+                let retry_handle = app.handle().clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(std::time::Duration::from_millis(900));
+                    dispatch_deep_link(&retry_handle, &cold_url);
+                });
+            }
 
             Ok(())
         })

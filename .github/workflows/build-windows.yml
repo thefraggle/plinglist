@@ -155,6 +155,26 @@ jobs:
             <Resources>
               <Resource Language="en-us" />
               <Resource Language="de-de" />
+              <Resource Language="pt-br" />
+              <Resource Language="es-419" />
+              <Resource Language="fr-fr" />
+              <Resource Language="it-it" />
+              <Resource Language="nl-nl" />
+              <Resource Language="pl-pl" />
+              <Resource Language="sv-se" />
+              <Resource Language="da-dk" />
+              <Resource Language="nb-no" />
+              <Resource Language="tr-tr" />
+              <Resource Language="uk-ua" />
+              <Resource Language="ru-ru" />
+              <Resource Language="ja-jp" />
+              <Resource Language="ko-kr" />
+              <Resource Language="zh-cn" />
+              <Resource Language="id-id" />
+              <Resource Language="vi-vn" />
+              <Resource Language="hi-in" />
+              <Resource Language="bn-bd" />
+              <Resource Language="mr-in" />
             </Resources>
             <Applications>
               <Application Id="Plinglist" Executable="plinglist.exe" EntryPoint="Windows.FullTrustApplication">

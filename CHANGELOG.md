@@ -2,6 +2,18 @@
 
 All notable changes to **Plinglist** are documented in this file.
 
+## [0.1.57] - 2026-12-09
+
+### Deutsch
+- Häufige Aufgaben und Einkäufe (z. B. Milch) erscheinen beim Tippen oder Antippen der Eingabezeile als 1-Klick-Vorschläge, reaktivieren bestehende Einträge ohne Duplikat-Chaos und warnen vor bereits offenen Punkten.
+- Globale, umlauttolerante Multi-Wort-Suche über alle Listen, Notizen, Teilschritte und den Papierkorb.
+- Ordner bleiben eingeklappt, lassen sich komplett umbenennen, geteilte Listen lokal einordnen, und Serienaufgaben übernehmen Teilschritte, Zuweisungen und Erinnerungen.
+
+### English
+- Frequent items and groceries (like milk) appear as 1-tap suggestions in quick-add, reopen existing items without duplicate clutter, and flag already open entries.
+- Global accent-tolerant multi-word search across all lists, notes, subtasks, and trash.
+- List folders stay collapsed, can be renamed in one step, shared lists can be organized into local folders, and recurring tasks preserve steps, assignees, and reminders.
+
 ## [0.1.56] - 2026-12-09
 
 ### Deutsch

@@ -3,9 +3,11 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import {
   HlcClock,
+  SCRUBBED_TOMBSTONE_MAX_AGE_DAYS,
   SHARED_RECENTLY_COMPLETED_WINDOW_MS,
   compareHlc,
   computeNextDueDate,
+  computeNextReminderAt,
   computeSnoozedReminderIso,
   deriveSyncTopic,
   exportPlinglistBackupJson,
@@ -18,6 +20,7 @@ import {
   filterPlannedTasks,
   filterTasksByFolderFocus,
   filterTasksByQuery,
+  findTaskSearchMatchContext,
   formatCompletedRelativeLabel,
   formatHlc,
   formatTasksAsMarkdownChecklist,
@@ -28,6 +31,7 @@ import {
   getMyDaySuggestions,
   getMyDayTasks,
   getPlannedTasks,
+  getQuickAddSuggestions,
   getStarredTasks,
   importMicrosoftToDoCsv,
   importMicrosoftToDoJson,
@@ -39,6 +43,7 @@ import {
   mergeListLww,
   mergeTaskLww,
   normalizeFolderFocusFilter,
+  normalizeSearchText,
   parseFolderFocusFilter,
   parseMultilineTaskLines,
   resolveQuickAddTargetListId,
@@ -957,4 +962,168 @@ test('computeNextDueDate clamps month-end and leap-year dates without skipping m
   assert.equal(computeNextDueDate('2026-03-31', 'monthly'), '2026-04-30');
   assert.equal(computeNextDueDate('2026-12-31', 'monthly'), '2027-01-31');
   assert.equal(computeNextDueDate('2024-02-29', 'yearly'), '2025-02-28');
+});
+
+test('computeNextReminderAt, SCRUBBED_TOMBSTONE_MAX_AGE_DAYS, and completionHistory LWW merge work cleanly', () => {
+  assert.equal(SCRUBBED_TOMBSTONE_MAX_AGE_DAYS, 90);
+  assert.equal(computeNextReminderAt(null, '2026-12-01', '2026-12-08', 'weekly'), null);
+  assert.equal(
+    computeNextReminderAt('2026-12-01T09:30', '2026-12-01', '2026-12-08', 'weekly'),
+    '2026-12-08T09:30',
+  );
+  assert.equal(
+    computeNextReminderAt('2026-11-30T18:00', '2026-12-01', '2026-12-08', 'weekly'),
+    '2026-12-07T18:00',
+  );
+  assert.equal(
+    computeNextReminderAt('2026-12-01T08:15', null, '2026-12-08', 'weekly'),
+    '2026-12-08T08:15',
+  );
+
+  const local = makeTask({
+    completionHistory: ['2026-10-01', '2026-10-08', '2026-10-15', '2026-10-22'],
+  });
+  const incoming = makeTask({
+    completionHistory: ['2026-10-15', '2026-10-29', '2026-11-05', '2026-11-12'],
+  });
+  const merged = mergeTaskLww(local, incoming);
+  assert.deepEqual(merged.completionHistory, [
+    '2026-10-08',
+    '2026-10-15',
+    '2026-10-22',
+    '2026-10-29',
+    '2026-11-05',
+    '2026-11-12',
+  ]);
+});
+
+test('normalizeSearchText, multi-token filterTasksByQuery ranking, and findTaskSearchMatchContext work across scripts', () => {
+  assert.equal(normalizeSearchText('Müllstraße'.normalize('NFD')), 'mullstrasse');
+  assert.equal(normalizeSearchText('खरीदारी'), 'खरीदारी');
+
+  const listMetaById = new Map([
+    ['l-shop', { title: 'Einkauf', folder: 'Familie' }],
+    ['l-work', { title: 'Projekt Alpha', folder: 'Arbeit' }],
+  ]);
+
+  const tasks = [
+    makeTask({
+      id: 't-note',
+      listId: 'l-shop',
+      title: 'Wocheneinkauf',
+      note: 'Bio Hafermilch vom Lidl mitbringen',
+    }),
+    makeTask({
+      id: 't-prefix',
+      listId: 'l-shop',
+      title: 'Hafermilch Barista',
+      steps: [{ id: 's1', title: '2 Packungen kaufen', completed: false, position: 0 }],
+    }),
+    makeTask({
+      id: 't-exact',
+      listId: 'l-shop',
+      title: 'Milch',
+    }),
+    makeTask({
+      id: 't-work',
+      listId: 'l-work',
+      title: 'Steuerbeleg prüfen',
+      assignee: 'Daniel',
+    }),
+  ];
+
+  const multi = filterTasksByQuery(tasks, 'hafermilch lidl', { listMetaById });
+  assert.deepEqual(multi.map((t) => t.id), ['t-note']);
+
+  const folderMatch = filterTasksByQuery(tasks, 'familie barista', { listMetaById });
+  assert.deepEqual(folderMatch.map((t) => t.id), ['t-prefix']);
+
+  const ranked = filterTasksByQuery(tasks, 'milch', { listMetaById });
+  assert.equal(ranked[0].id, 't-exact');
+  assert.equal(ranked[1].id, 't-prefix');
+
+  assert.equal(findTaskSearchMatchContext(tasks[1], 'packungen'), '2 Packungen kaufen');
+  assert.match(findTaskSearchMatchContext(tasks[0], 'lidl') ?? '', /Lidl/);
+  assert.equal(findTaskSearchMatchContext(tasks[2], 'milch'), null);
+});
+
+test('getQuickAddSuggestions detects frequent items, cadence hints, and open duplicates', () => {
+  const nowMs = Date.parse('2026-12-10T10:00:00Z');
+  const tasks = [
+    makeTask({
+      id: 't-milk',
+      listId: 'l-shop',
+      title: 'Hafermilch',
+      completed: true,
+      completedAt: '2026-12-03T18:00:00Z',
+      completionHistory: ['2026-11-12', '2026-11-19', '2026-11-26', '2026-12-03'],
+    }),
+    makeTask({
+      id: 't-bread-1',
+      listId: 'l-shop',
+      title: 'Vollkornbrot',
+      completed: true,
+      completedAt: '2026-12-08T10:00:00Z',
+    }),
+    makeTask({
+      id: 't-bread-2',
+      listId: 'l-shop',
+      title: 'Vollkornbrot',
+      completed: true,
+      completedAt: '2026-12-01T10:00:00Z',
+    }),
+    makeTask({
+      id: 't-eggs',
+      listId: 'l-shop',
+      title: 'Eier',
+      completed: false,
+      completedAt: '2026-12-01T10:00:00Z',
+      completionHistory: ['2026-11-20', '2026-12-01'],
+    }),
+    makeTask({
+      id: 't-once',
+      listId: 'l-shop',
+      title: 'Backpapier',
+      completed: true,
+      completedAt: '2026-11-01T10:00:00Z',
+    }),
+  ];
+
+  // Empty query on focus returns frequent completed items (cadence-due first, no already-open items, >=2 completions)
+  const emptySuggestions = getQuickAddSuggestions(tasks, {
+    listId: 'l-shop',
+    query: '',
+    nowMs,
+  });
+  assert.deepEqual(
+    emptySuggestions.map((s) => s.title),
+    ['Hafermilch', 'Vollkornbrot'],
+  );
+  assert.equal(emptySuggestions[0].kind, 'reactivate');
+  assert.equal(emptySuggestions[0].cadenceDays, 7);
+  assert.equal(emptySuggestions[0].isDueByCadence, true);
+
+  // Typing matches both already-open duplicates and reactivatable completed items
+  const typedOpen = getQuickAddSuggestions(tasks, {
+    listId: 'l-shop',
+    query: 'ei',
+    nowMs,
+  });
+  assert.equal(typedOpen[0].kind, 'already-open');
+  assert.equal(typedOpen[0].taskId, 't-eggs');
+
+  const typedMilk = getQuickAddSuggestions(tasks, {
+    listId: 'l-shop',
+    query: 'hafer',
+    nowMs,
+  });
+  assert.equal(typedMilk[0].kind, 'reactivate');
+  assert.equal(typedMilk[0].taskId, 't-milk');
+});
+
+test('extractHashtags supports Cyrillic, CJK, Devanagari, and Vietnamese scripts', () => {
+  assert.deepEqual(
+    extractHashtags('Milch #покупки #買い物 #खरीदारी #muasắm'),
+    ['#покупки', '#買い物', '#खरीदारी', '#muasắm'],
+  );
 });

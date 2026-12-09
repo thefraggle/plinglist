@@ -49,19 +49,38 @@ function escapeHtml(value: string): string {
     .replace(/>/g, '&gt;');
 }
 
+function prefersEnglishOg(acceptLanguageHeader?: string | string[]): boolean {
+  const raw = Array.isArray(acceptLanguageHeader)
+    ? acceptLanguageHeader.join(',')
+    : (acceptLanguageHeader ?? '').trim();
+  if (!raw) return false;
+  const parts = raw
+    .split(',')
+    .map((p) => p.trim().split(';')[0].toLowerCase())
+    .filter(Boolean);
+  for (const lang of parts) {
+    if (lang.startsWith('de')) return false;
+    if (lang.startsWith('en') || lang.length >= 2) return true;
+  }
+  return false;
+}
+
 async function renderDynamicIndexHtml(
   rawHtml: string,
   requestUrl: URL,
   config: ServerConfig,
   repo: SyncRepository,
+  acceptLanguage?: string | string[],
 ): Promise<{ html: string; hasSensitiveQuery: boolean }> {
   const joinToken = requestUrl.searchParams.get('join')?.trim() || '';
   const pairKey = requestUrl.searchParams.get('pair')?.trim() || '';
   const hasSensitiveQuery = Boolean(joinToken || pairKey);
+  const useEn = prefersEnglishOg(acceptLanguage);
 
-  let title = 'Plinglist — Pling. Done.';
-  let description =
-    'Pling. Done. – Die einfache To-Do- & Einkaufsliste, die bleibt. Sofort lokal speichern, offline nutzen und ohne Account per Link synchronisieren.';
+  let title = 'Plinglist · Pling. Done.';
+  let description = useEn
+    ? 'Pling. Done. – The simple to-do & grocery list that stays. Save locally right away, work offline, and sync via link without an account.'
+    : 'Pling. Done. – Die einfache To-Do- & Einkaufsliste, die bleibt. Sofort lokal speichern, offline nutzen und ohne Account per Link synchronisieren.';
   let ogUrl = `${config.publicBaseUrl}/`;
   const ogImage = `${config.publicBaseUrl}/og-image.png`;
 
@@ -74,15 +93,23 @@ async function renderDynamicIndexHtml(
       listTitle = '';
     }
     title = listTitle
-      ? `Einladung zur Liste „${listTitle}“ — Plinglist`
-      : 'Geteilte Liste — Plinglist';
-    description =
-      'Pling. Done. – Gemeinsame To-Do- & Einkaufsliste öffnen (direkt in der Plinglist App oder im Browser, ohne Konto).';
+      ? useEn
+        ? `Invitation to list "${listTitle}" · Plinglist`
+        : `Einladung zur Liste „${listTitle}“ — Plinglist`
+      : useEn
+        ? 'Shared list · Plinglist'
+        : 'Geteilte Liste — Plinglist';
+    description = useEn
+      ? 'Pling. Done. – Open shared to-do & grocery list directly in Plinglist without an account.'
+      : 'Pling. Done. – Gemeinsame To-Do- & Einkaufsliste öffnen (direkt in der Plinglist App oder im Browser, ohne Konto).';
     ogUrl = `${config.publicBaseUrl}/?join=${encodeURIComponent(joinToken)}`;
   } else if (pairKey) {
-    title = 'Gerät mit Plinglist koppeln — Pling. Done.';
-    description =
-      'Öffne diesen Link auf deinem Smartphone, Tablet oder Computer, um deine Plinglist-Aufgaben über deinen privaten Sync-Key zu koppeln.';
+    title = useEn
+      ? 'Pair device with Plinglist · Pling. Done.'
+      : 'Gerät mit Plinglist koppeln — Pling. Done.';
+    description = useEn
+      ? 'Open this link on your phone, tablet, or computer to sync your Plinglist tasks via your private Sync-Key.'
+      : 'Öffne diesen Link auf deinem Smartphone, Tablet oder Computer, um deine Plinglist-Aufgaben über deinen privaten Sync-Key zu koppeln.';
     ogUrl = `${config.publicBaseUrl}/?pair=${encodeURIComponent(pairKey)}`;
   }
 
@@ -156,73 +183,85 @@ function isValidBearerSecret(
   return crypto.timingSafeEqual(actualBuf, expectedBuf);
 }
 
+class RequestValidationError extends Error {
+  readonly statusCode: number;
+  readonly code: string;
+
+  constructor(message: string, statusCode = 400, code = 'INVALID_SYNC_REQUEST') {
+    super(message);
+    this.name = 'RequestValidationError';
+    this.statusCode = statusCode;
+    this.code = code;
+  }
+}
+
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
 function validateSyncRequest(raw: unknown): SyncRequest {
   if (!isPlainObject(raw)) {
-    throw new Error('Sync request body must be a JSON object');
+    throw new RequestValidationError('Sync request body must be a JSON object');
   }
   if (typeof raw.userId !== 'string' || !raw.userId.trim() || raw.userId.length > 128) {
-    throw new Error('userId must be a non-empty string');
+    throw new RequestValidationError('userId must be a non-empty string');
   }
   if (raw.syncKey !== undefined && (typeof raw.syncKey !== 'string' || raw.syncKey.length > 256)) {
-    throw new Error('syncKey must be a string');
+    throw new RequestValidationError('syncKey must be a string');
   }
   if (raw.clientId !== undefined && (typeof raw.clientId !== 'string' || raw.clientId.length > 128)) {
-    throw new Error('clientId must be a string');
+    throw new RequestValidationError('clientId must be a string');
   }
   if (raw.sinceHlc !== undefined && raw.sinceHlc !== null && typeof raw.sinceHlc !== 'string') {
-    throw new Error('sinceHlc must be a string or null');
+    throw new RequestValidationError('sinceHlc must be a string or null');
   }
   if (raw.replaceOldestDevice !== undefined && typeof raw.replaceOldestDevice !== 'boolean') {
-    throw new Error('replaceOldestDevice must be a boolean');
+    throw new RequestValidationError('replaceOldestDevice must be a boolean');
   }
   if (raw.leaveListIds !== undefined) {
     if (!Array.isArray(raw.leaveListIds) || raw.leaveListIds.length > 500) {
-      throw new Error('leaveListIds must be an array');
+      throw new RequestValidationError('leaveListIds must be an array');
     }
     for (const id of raw.leaveListIds) {
       if (typeof id !== 'string' || id.length > 256) {
-        throw new Error('leaveListIds elements must be strings');
+        throw new RequestValidationError('leaveListIds elements must be strings');
       }
     }
   }
   if (raw.inviteTokens !== undefined) {
     if (!isPlainObject(raw.inviteTokens)) {
-      throw new Error('inviteTokens must be an object');
+      throw new RequestValidationError('inviteTokens must be an object');
     }
     const entries = Object.entries(raw.inviteTokens);
     if (entries.length > 500) {
-      throw new Error('Too many inviteTokens');
+      throw new RequestValidationError('Too many inviteTokens');
     }
     for (const [k, v] of entries) {
       if (typeof k !== 'string' || typeof v !== 'string') {
-        throw new Error('inviteTokens entries must be strings');
+        throw new RequestValidationError('inviteTokens entries must be strings');
       }
     }
   }
   if (!Array.isArray(raw.listIds) || raw.listIds.length > 1000) {
-    throw new Error('listIds must be an array');
+    throw new RequestValidationError('listIds must be an array');
   }
   for (const id of raw.listIds) {
     if (typeof id !== 'string' || id.length > 256) {
-      throw new Error('listIds elements must be strings');
+      throw new RequestValidationError('listIds elements must be strings');
     }
   }
   if (raw.clientLists !== undefined) {
     if (!Array.isArray(raw.clientLists) || raw.clientLists.length > 1000) {
-      throw new Error('clientLists must be an array');
+      throw new RequestValidationError('clientLists must be an array');
     }
     for (const list of raw.clientLists) {
       if (!isPlainObject(list) || typeof list.id !== 'string' || typeof list.hlc !== 'string') {
-        throw new Error('clientLists entries must have string id and hlc');
+        throw new RequestValidationError('clientLists entries must have string id and hlc');
       }
     }
   }
   if (!Array.isArray(raw.clientTasks) || raw.clientTasks.length > 5000) {
-    throw new Error('clientTasks must be an array');
+    throw new RequestValidationError('clientTasks must be an array');
   }
   for (const task of raw.clientTasks) {
     if (
@@ -231,7 +270,7 @@ function validateSyncRequest(raw: unknown): SyncRequest {
       typeof task.listId !== 'string' ||
       typeof task.hlc !== 'string'
     ) {
-      throw new Error('clientTasks entries must have string id, listId, and hlc');
+      throw new RequestValidationError('clientTasks entries must have string id, listId, and hlc');
     }
   }
   return raw as unknown as SyncRequest;
@@ -260,12 +299,31 @@ function createFixedWindowRateLimiter(windowMs: number, maxRequests: number) {
   };
 }
 
-function getClientIp(req: IncomingMessage): string {
+function isTrustedProxyAddress(remoteAddress: string): boolean {
+  const ip = remoteAddress.replace(/^::ffff:/, '');
+  if (ip === '127.0.0.1' || ip === '::1') return true;
+  if (ip.startsWith('10.') || ip.startsWith('192.168.') || ip.startsWith('fc') || ip.startsWith('fd')) {
+    return true;
+  }
+  const m172 = ip.match(/^172\.(\d+)\./);
+  if (m172) {
+    const second = Number(m172[1]);
+    if (second >= 16 && second <= 31) return true;
+  }
+  return false;
+}
+
+function getClientIp(req: IncomingMessage, trustProxy: boolean): string {
+  const remoteAddress = req.socket.remoteAddress ?? 'unknown';
   const realIp = req.headers['x-real-ip'];
-  if (typeof realIp === 'string' && realIp.trim()) {
+  if (
+    (trustProxy || isTrustedProxyAddress(remoteAddress)) &&
+    typeof realIp === 'string' &&
+    realIp.trim()
+  ) {
     return realIp.split(',')[0].trim();
   }
-  return req.socket.remoteAddress ?? 'unknown';
+  return remoteAddress;
 }
 
 async function readJsonBody<T>(req: IncomingMessage): Promise<T> {
@@ -275,11 +333,15 @@ async function readJsonBody<T>(req: IncomingMessage): Promise<T> {
     const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
     totalBytes += buf.length;
     if (totalBytes > 2 * 1024 * 1024) {
-      throw new Error('PAYLOAD_TOO_LARGE');
+      throw new RequestValidationError('PAYLOAD_TOO_LARGE', 413, 'PAYLOAD_TOO_LARGE');
     }
     chunks.push(buf);
   }
-  return JSON.parse(Buffer.concat(chunks).toString('utf8')) as T;
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString('utf8')) as T;
+  } catch {
+    throw new RequestValidationError('Invalid JSON body', 400, 'INVALID_JSON');
+  }
 }
 
 interface StripeWebhookPayload {
@@ -474,7 +536,7 @@ export function createServerApp(
     const method = req.method ?? 'GET';
     const requestUrl = new URL(req.url ?? '/', 'http://localhost');
     const pathname = requestUrl.pathname;
-    const clientIp = getClientIp(req);
+    const clientIp = getClientIp(req, config.trustProxy);
 
     if (method === 'OPTIONS' && pathname.startsWith('/api/')) {
       res.writeHead(204, { ...SECURITY_HEADERS, ...API_CORS_HEADERS });
@@ -575,9 +637,16 @@ export function createServerApp(
           });
           return;
         }
-        sendJson(res, 400, {
-          error: 'INVALID_SYNC_REQUEST',
-          message: err instanceof Error ? err.message : 'Bad request',
+        if (err instanceof RequestValidationError) {
+          sendJson(res, err.statusCode, {
+            error: err.code,
+            message: err.message,
+          });
+          return;
+        }
+        sendJson(res, 500, {
+          error: 'INTERNAL_SERVER_ERROR',
+          message: err instanceof Error ? err.message : 'Internal server error',
         });
       }
       return;
@@ -608,9 +677,16 @@ export function createServerApp(
         const deletedLists = (await repo.deleteWorkspace?.(callerKey, callerUserId)) ?? 0;
         sendJson(res, 200, { ok: true, deletedLists });
       } catch (err) {
-        sendJson(res, 400, {
-          error: 'INVALID_DELETE_REQUEST',
-          message: err instanceof Error ? err.message : 'Bad request',
+        if (err instanceof RequestValidationError) {
+          sendJson(res, err.statusCode, {
+            error: err.code,
+            message: err.message,
+          });
+          return;
+        }
+        sendJson(res, 500, {
+          error: 'INTERNAL_SERVER_ERROR',
+          message: err instanceof Error ? err.message : 'Internal server error',
         });
       }
       return;
@@ -782,6 +858,7 @@ export function createServerApp(
             requestUrl,
             config,
             repo,
+            req.headers['accept-language'],
           );
           res.writeHead(200, {
             ...SECURITY_HEADERS,

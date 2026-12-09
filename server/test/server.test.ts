@@ -1356,3 +1356,89 @@ test('HTTP server returns 400 on malformed percent-encoding without crashing', a
     );
   }
 });
+
+test('HTTP server returns 500 on unexpected repository errors and respects TRUST_PROXY', async () => {
+  const cfg = loadServerConfig({ PORT: '0', TRUST_PROXY: 'false' });
+  assert.equal(cfg.trustProxy, false);
+
+  const failingRepo = {
+    applyAndPullDeltas: async () => {
+      throw new Error('SQLITE_BUSY: database is locked');
+    },
+  } as unknown as InMemorySyncRepository;
+  const server = createServerApp(cfg, failingRepo);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+
+  try {
+    const port = (server.address() as AddressInfo).port;
+    const res = await fetch(`http://127.0.0.1:${port}/api/v1/sync`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        userId: 'u-1',
+        listIds: [],
+        clientTasks: [],
+      }),
+    });
+    assert.equal(res.status, 500);
+    const body = (await res.json()) as { error: string };
+    assert.equal(body.error, 'INTERNAL_SERVER_ERROR');
+  } finally {
+    await new Promise<void>((resolve, reject) =>
+      server.close((err) => (err ? reject(err) : resolve())),
+    );
+  }
+});
+
+test('server supports English OG tags via Accept-Language and SQLite HLC delta pull', async () => {
+  const repo = new SqliteSyncRepository(':memory:');
+  const tmpDist = fs.mkdtempSync(path.join(os.tmpdir(), 'plinglist-og-'));
+  fs.writeFileSync(
+    path.join(tmpDist, 'index.html'),
+    '<!doctype html><html><head><meta name="description" content="x" /><meta property="og:title" content="x" /><meta property="og:description" content="x" /><meta property="og:url" content="x" /><meta property="og:image" content="x" /><meta name="twitter:title" content="x" /><meta name="twitter:description" content="x" /><meta name="twitter:image" content="x" /></head><body></body></html>',
+  );
+  const server = createServerApp(loadServerConfig({ PORT: '0' }), repo, tmpDist);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+
+  try {
+    const port = (server.address() as AddressInfo).port;
+    const baseUrl = `http://127.0.0.1:${port}`;
+    const enPairHtml = await (
+      await fetch(`${baseUrl}/?pair=pling-test-1234-5678-9012`, {
+        headers: { 'Accept-Language': 'en-US,en;q=0.9' },
+      })
+    ).text();
+    assert.match(enPairHtml, /Pair device with Plinglist/);
+
+    const h1 = formatHlc(1000, 0, 'dev-1');
+    const h2 = formatHlc(2000, 0, 'dev-1');
+    await repo.applyAndPullDeltas({
+      userId: 'dev-1',
+      syncKey: 'pling-delta-test-key',
+      listIds: ['l1'],
+      clientLists: [makeList('l1', h1)],
+      clientTasks: [makeTask('t1', h1, { listId: 'l1' }), makeTask('t2', h2, { listId: 'l1' })],
+      sinceHlc: null,
+    });
+
+    const deltaPull = await repo.applyAndPullDeltas({
+      userId: 'dev-1',
+      syncKey: 'pling-delta-test-key',
+      listIds: ['l1'],
+      clientLists: [],
+      clientTasks: [],
+      sinceHlc: h1,
+    });
+    assert.deepEqual(
+      deltaPull.serverTasks.map((t) => t.id),
+      ['t2'],
+    );
+    assert.equal(deltaPull.cursorHlc, h2);
+  } finally {
+    await new Promise<void>((resolve, reject) =>
+      server.close((err) => (err ? reject(err) : resolve())),
+    );
+    fs.rmSync(tmpDist, { recursive: true, force: true });
+    repo.close();
+  }
+});

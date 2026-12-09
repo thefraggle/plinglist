@@ -4,6 +4,10 @@ const ASSETS = [
   './index.html',
   './styles.css',
   './favicon.svg',
+  './apple-touch-icon.png',
+  './icon-192.png',
+  './icon-512.png',
+  './audio/pling.wav',
   './og-image.png',
   './manifest.webmanifest',
   './app/src/web-app.js',
@@ -11,6 +15,26 @@ const ASSETS = [
   './app/src/i18n.js',
   './app/src/config.js',
   './app/src/audio.js',
+  './app/src/locales/bn.js',
+  './app/src/locales/da.js',
+  './app/src/locales/es.js',
+  './app/src/locales/fr.js',
+  './app/src/locales/hi.js',
+  './app/src/locales/id.js',
+  './app/src/locales/it.js',
+  './app/src/locales/ja.js',
+  './app/src/locales/ko.js',
+  './app/src/locales/mr.js',
+  './app/src/locales/nl.js',
+  './app/src/locales/no.js',
+  './app/src/locales/pl.js',
+  './app/src/locales/pt.js',
+  './app/src/locales/ru.js',
+  './app/src/locales/sv.js',
+  './app/src/locales/tr.js',
+  './app/src/locales/uk.js',
+  './app/src/locales/vi.js',
+  './app/src/locales/zh-CN.js',
   './packages/core/src/index.js',
   './packages/core/src/types.js',
   './packages/core/src/hlc.js',
@@ -97,8 +121,8 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(title, {
       body,
-      icon: './favicon.svg',
-      badge: './favicon.svg',
+      icon: './icon-192.png',
+      badge: './icon-192.png',
       data,
     }),
   );
@@ -106,6 +130,10 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
+  const targetUrl =
+    typeof event.notification.data?.url === 'string' && event.notification.data.url
+      ? event.notification.data.url
+      : './';
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
       for (const client of clients) {
@@ -114,7 +142,7 @@ self.addEventListener('notificationclick', (event) => {
         }
       }
       if (self.clients.openWindow) {
-        return self.clients.openWindow('./');
+        return self.clients.openWindow(targetUrl);
       }
       return undefined;
     }),

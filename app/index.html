@@ -34,7 +34,7 @@
     />
     <meta name="twitter:image" content="https://plinglist.app/og-image.png" />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
-    <link rel="apple-touch-icon" href="./favicon.svg" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="stylesheet" href="./styles.css" />
     <link rel="modulepreload" href="./app/src/web-app.js" />
@@ -162,7 +162,7 @@
 
         <div class="lists-section">
           <p id="customListsHeading" class="section-label" data-i18n="nav.lists">Listen</p>
-          <nav id="customListsNav" class="nav-group" aria-label="Lists"></nav>
+          <nav id="customListsNav" class="nav-group" data-i18n-aria="nav.lists" aria-label="Lists"></nav>
 
           <form id="newListForm" class="new-list-form">
             <div class="inline-add-row">
@@ -384,13 +384,13 @@
             <button type="button" id="batchSelectAllBtn" class="btn-secondary btn-compact" data-i18n="batch.selectAll">Alle</button>
             <button type="button" id="batchCompleteBtn" class="btn-secondary btn-compact" data-i18n="batch.complete">Erledigen</button>
             <button type="button" id="batchMyDayBtn" class="btn-secondary btn-compact" data-i18n="batch.myDay">Mein Tag</button>
-            <select id="batchMoveSelect" class="sort-select batch-move-select" aria-label="Move selected tasks"></select>
+            <select id="batchMoveSelect" class="sort-select batch-move-select" data-i18n-aria="batch.moveTo" aria-label="Move selected tasks"></select>
             <button type="button" id="batchDeleteBtn" class="btn-danger btn-compact" data-i18n="batch.delete">Löschen</button>
             <button type="button" id="batchCancelBtn" class="btn-ghost btn-compact" data-i18n="batch.cancel">Fertig</button>
           </div>
         </div>
 
-        <div id="plannedFilterBar" class="filter-chip-bar" role="group" aria-label="Planned filters" hidden>
+        <div id="plannedFilterBar" class="filter-chip-bar" role="group" data-i18n-aria="nav.planned" aria-label="Planned filters" hidden>
           <button type="button" class="filter-chip" data-planned-filter="all" aria-pressed="true"><span data-i18n="planned.filterAll">Alles geplant</span><span class="filter-chip-count" hidden>0</span></button>
           <button type="button" class="filter-chip" data-planned-filter="overdue" aria-pressed="false"><span data-i18n="planned.filterOverdue">Überfällig</span><span class="filter-chip-count" hidden>0</span></button>
           <button type="button" class="filter-chip" data-planned-filter="today" aria-pressed="false"><span data-i18n="planned.filterToday">Heute</span><span class="filter-chip-count" hidden>0</span></button>
@@ -449,6 +449,7 @@
               required
             />
           </div>
+          <div id="quickAddSuggestions" class="quick-add-suggestions" role="listbox" hidden></div>
           <div class="quick-add-controls">
             <select
               id="newTaskListSelect"
@@ -579,6 +580,34 @@
               <button type="button" id="moveListUpBtn" class="btn-secondary btn-compact" data-i18n="list.moveUpBtn">↑ Nach oben</button>
               <button type="button" id="moveListDownBtn" class="btn-secondary btn-compact" data-i18n="list.moveDownBtn">↓ Nach unten</button>
             </div>
+          </div>
+          <div class="dialog-footer">
+            <button type="submit" class="btn-primary btn-compact" data-i18n="settings.save">Speichern</button>
+          </div>
+        </form>
+      </div>
+    </dialog>
+
+    <!-- Rename Folder Modal -->
+    <dialog id="renameFolderDialog" closedby="any" aria-labelledby="renameFolderDialogTitle">
+      <div class="dialog-shell">
+        <div class="dialog-header">
+          <h2 id="renameFolderDialogTitle" data-i18n="list.renameFolderTitle">Ordner umbenennen</h2>
+          <button type="button" class="btn-ghost btn-compact" data-close-dialog="renameFolderDialog" data-i18n="dialog.close">
+            Schließen
+          </button>
+        </div>
+        <form id="renameFolderForm" class="dialog-body">
+          <div class="field-group">
+            <label for="renameFolderInput" data-i18n="list.folderLabel">Ordner / Gruppe (optional)</label>
+            <input
+              id="renameFolderInput"
+              type="text"
+              autocomplete="off"
+              maxlength="60"
+              data-i18n-placeholder="list.folderPlaceholder"
+              placeholder="z. B. Arbeit, Projekte, Familie"
+            />
           </div>
           <div class="dialog-footer">
             <button type="submit" class="btn-primary btn-compact" data-i18n="settings.save">Speichern</button>
@@ -725,6 +754,7 @@
                 <button type="button" id="presetDueTodayBtn" class="preset-pill" data-i18n="preset.today">Heute</button>
                 <button type="button" id="presetDueTomorrowBtn" class="preset-pill" data-i18n="preset.tomorrow">Morgen</button>
                 <button type="button" id="presetDueNextWeekBtn" class="preset-pill" data-i18n="preset.nextWeek">Nächste Woche</button>
+                <button type="button" id="clearDueDateBtn" class="preset-pill" data-i18n-aria="preset.clear" aria-label="Clear">×</button>
               </div>
             </div>
             <div class="field-group">
@@ -734,6 +764,7 @@
                 <button type="button" id="presetRemPlus1hBtn" class="preset-pill" data-i18n="preset.inOneHour">+1 Std.</button>
                 <button type="button" id="presetRemTodayBtn" class="preset-pill" data-i18n="preset.laterToday">Heute 18:00</button>
                 <button type="button" id="presetRemTomorrowBtn" class="preset-pill" data-i18n="preset.tomorrowMorning">Morgen 09:00</button>
+                <button type="button" id="clearReminderBtn" class="preset-pill" data-i18n-aria="preset.clear" aria-label="Clear">×</button>
               </div>
             </div>
             <div class="field-group">
@@ -837,7 +868,7 @@
         </div>
 
         <form id="settingsForm" class="dialog-body">
-          <div class="settings-tabs" role="tablist" aria-label="Settings sections">
+          <div class="settings-tabs" role="tablist" data-i18n-aria="settings.title" aria-label="Settings sections">
             <button
               type="button"
               id="settingsTabGeneral"
@@ -1070,11 +1101,13 @@
             <p class="settings-about-intro" data-i18n="settings.aboutIntro"></p>
             <div class="settings-meta-links settings-about-apps">
               <span data-i18n="settings.aboutAppsLabel">Apps:</span>
-              <a href="https://apps.apple.com/us/app/plinglist-to-do-checklist/id6839056838" target="_blank" rel="noopener noreferrer" class="link-inline">iOS &amp; iPadOS</a>
+              <a id="aboutIosAppLink" href="https://apps.apple.com/us/app/plinglist-to-do-checklist/id6839056838" target="_blank" rel="noopener noreferrer" class="link-inline">iOS &amp; iPadOS</a>
               <span aria-hidden="true">·</span>
-              <span data-i18n="settings.aboutMacSoon">macOS</span>
+              <a id="aboutMacAppLink" href="https://apps.apple.com/us/app/plinglist-to-do-checklist/id6839056838" target="_blank" rel="noopener noreferrer" class="link-inline" data-i18n="settings.aboutMacSoon">macOS</a>
               <span aria-hidden="true">·</span>
               <span data-i18n="settings.aboutAndroidSoon">Android (Beta)</span>
+              <span aria-hidden="true">·</span>
+              <span>Windows</span>
             </div>
             <div class="settings-about-actions">
               <button
@@ -1184,7 +1217,7 @@
         </div>
 
         <div class="dialog-body">
-          <div class="settings-tabs" role="tablist" aria-label="Legal &amp; Privacy">
+          <div class="settings-tabs" role="tablist" data-i18n-aria="legal.title" aria-label="Legal &amp; Privacy">
             <button
               type="button"
               id="legalTabImprint"
@@ -1281,7 +1314,7 @@
               <p class="prose-note" data-i18n="legal.priv3Body"></p>
             </div>
             <div class="info-block">
-              <h3 data-i18n="legal.priv4Heading">4. Anonyme Diagnosedaten (Umami)</h3>
+              <h3 data-i18n="legal.priv4Heading">4. Anonyme Diagnosedaten (Aptabase)</h3>
               <p class="prose-note" data-i18n="legal.priv4Body"></p>
             </div>
             <div class="info-block">

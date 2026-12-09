@@ -34,6 +34,7 @@ export type ListAccessRole = 'owner' | 'editor' | 'viewer';
 export const FREE_MAX_DEVICES = 2;
 export const FREE_MAX_OWNED_SHARED_LISTS = 1;
 export const FREE_TRASH_RETENTION_DAYS = 7;
+export const SCRUBBED_TOMBSTONE_MAX_AGE_DAYS = 90;
 export const PRO_SNAPSHOT_RETENTION_DAYS = 30;
 
 export interface WorkspaceSnapshotMeta {
@@ -87,6 +88,7 @@ export interface TaskItem {
   steps: TaskStep[];
   assignee?: string | null;
   position?: number;
+  completionHistory?: string[];
   createdAt: string;
   updatedAt: string;
   deletedAt: string | null;

@@ -133,6 +133,8 @@ export class SqliteSyncRepository implements SyncRepository {
     this.db.exec(
       'CREATE INDEX IF NOT EXISTS idx_lists_readonly_invite ON lists(readonly_invite_token)',
     );
+    this.db.exec('CREATE INDEX IF NOT EXISTS idx_lists_hlc ON lists(hlc)');
+    this.db.exec('CREATE INDEX IF NOT EXISTS idx_tasks_hlc ON tasks(hlc)');
   }
 
   setChangeListener(listener: (event: SyncChangeNotification) => void): void {
@@ -631,16 +633,41 @@ export class SqliteSyncRepository implements SyncRepository {
     }
 
     const placeholders = pullIds.map(() => '?').join(', ');
-    const listRows = this.db
-      .prepare(`SELECT payload_json FROM lists WHERE id IN (${placeholders})`)
-      .all(...pullIds) as Array<{ payload_json: string }>;
-    const taskRows = this.db
-      .prepare(`SELECT payload_json FROM tasks WHERE list_id IN (${placeholders})`)
-      .all(...pullIds) as Array<{ payload_json: string }>;
+    const canSqlDeltaFilter = Boolean(
+      request.sinceHlc && /^\d{15}:\d{5}:.+$/.test(request.sinceHlc),
+    );
+    const maxListPullRow = this.db
+      .prepare(`SELECT MAX(hlc) AS max_hlc FROM lists WHERE id IN (${placeholders})`)
+      .get(...pullIds) as { max_hlc: string | null } | undefined;
+    const maxTaskPullRow = this.db
+      .prepare(`SELECT MAX(hlc) AS max_hlc FROM tasks WHERE list_id IN (${placeholders})`)
+      .get(...pullIds) as { max_hlc: string | null } | undefined;
+
+    const listRows = (
+      canSqlDeltaFilter
+        ? this.db
+            .prepare(`SELECT payload_json FROM lists WHERE id IN (${placeholders}) AND hlc > ?`)
+            .all(...pullIds, request.sinceHlc!)
+        : this.db
+            .prepare(`SELECT payload_json FROM lists WHERE id IN (${placeholders})`)
+            .all(...pullIds)
+    ) as Array<{ payload_json: string }>;
+    const taskRows = (
+      canSqlDeltaFilter
+        ? this.db
+            .prepare(`SELECT payload_json FROM tasks WHERE list_id IN (${placeholders}) AND hlc > ?`)
+            .all(...pullIds, request.sinceHlc!)
+        : this.db
+            .prepare(`SELECT payload_json FROM tasks WHERE list_id IN (${placeholders})`)
+            .all(...pullIds)
+    ) as Array<{ payload_json: string }>;
 
     const serverLists: TaskList[] = [];
     const serverTasks: TaskItem[] = [];
-    let maxHlc: HlcTimestamp | null = request.sinceHlc ?? null;
+    let maxHlc: HlcTimestamp | null = pickHigherHlc(
+      pickHigherHlc(request.sinceHlc ?? null, maxListPullRow?.max_hlc ?? null),
+      maxTaskPullRow?.max_hlc ?? null,
+    );
 
     for (const row of listRows) {
       const list = JSON.parse(row.payload_json) as TaskList;

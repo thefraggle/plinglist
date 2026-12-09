@@ -14,6 +14,7 @@ export interface ServerConfig {
   appleTeamId: string;
   appBundleId: string;
   androidCertSha256Fingerprints: string[];
+  trustProxy: boolean;
 }
 
 export function loadServerConfig(env: Record<string, string | undefined> = process.env): ServerConfig {
@@ -33,5 +34,6 @@ export function loadServerConfig(env: Record<string, string | undefined> = proce
     appBundleId: env.APP_BUNDLE_ID?.trim() || 'de.goork.plinglist',
     androidCertSha256Fingerprints:
       fingerprints.length > 0 ? fingerprints : DEFAULT_ANDROID_CERT_SHA256_FINGERPRINTS,
+    trustProxy: env.TRUST_PROXY === 'true',
   };
 }

@@ -17,6 +17,8 @@
   --border-input-dark: #636e6a;
   --brand-light: #0d6b58;
   --brand-dark: #48c9ad;
+  --brand-soft-light: rgba(13, 107, 88, 0.12);
+  --brand-soft-dark: rgba(72, 201, 173, 0.16);
   --brand-ink-light: #ffffff;
   --brand-ink-dark: #07261f;
   --star-light: #b45309;
@@ -39,6 +41,7 @@
   --border-color: var(--border-light);
   --border-input: var(--border-input-light);
   --brand: var(--brand-light);
+  --brand-soft: var(--brand-soft-light);
   --brand-ink: var(--brand-ink-light);
   --star-color: var(--star-light);
   --danger: var(--danger-light);
@@ -55,6 +58,7 @@
     --border-color: var(--border-dark);
     --border-input: var(--border-input-dark);
     --brand: var(--brand-dark);
+    --brand-soft: var(--brand-soft-dark);
     --brand-ink: var(--brand-ink-dark);
     --star-color: var(--star-dark);
     --danger: var(--danger-dark);
@@ -72,6 +76,7 @@
     --border-color: light-dark(var(--border-light), var(--border-dark));
     --border-input: light-dark(var(--border-input-light), var(--border-input-dark));
     --brand: light-dark(var(--brand-light), var(--brand-dark));
+    --brand-soft: light-dark(var(--brand-soft-light), var(--brand-soft-dark));
     --brand-ink: light-dark(var(--brand-ink-light), var(--brand-ink-dark));
     --star-color: light-dark(var(--star-light), var(--star-dark));
     --danger: light-dark(var(--danger-light), var(--danger-dark));
@@ -91,6 +96,7 @@
   --border-color: var(--border-light);
   --border-input: var(--border-input-light);
   --brand: var(--brand-light);
+  --brand-soft: var(--brand-soft-light);
   --brand-ink: var(--brand-ink-light);
   --star-color: var(--star-light);
   --danger: var(--danger-light);
@@ -109,6 +115,7 @@
   --border-color: var(--border-dark);
   --border-input: var(--border-input-dark);
   --brand: var(--brand-dark);
+  --brand-soft: var(--brand-soft-dark);
   --brand-ink: var(--brand-ink-dark);
   --star-color: var(--star-dark);
   --danger: var(--danger-dark);
@@ -127,6 +134,7 @@
   --border-color: #242927;
   --border-input: #525c58;
   --brand: var(--brand-dark);
+  --brand-soft: var(--brand-soft-dark);
   --brand-ink: var(--brand-ink-dark);
   --star-color: var(--star-dark);
   --danger: var(--danger-dark);
@@ -1273,7 +1281,8 @@ details:not([open])::details-content {
   inset: auto 0 0 0;
   z-index: 20;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
   background-color: var(--bg-surface);
   border-top: 1px solid var(--border-color);
   box-shadow: 0 -4px 14px rgba(0, 0, 0, 0.08);
@@ -1732,8 +1741,8 @@ input[type="text"].step-title-input:focus-visible {
 }
 
 .toast-snooze-btn {
-  min-height: 1.9rem;
-  padding: 0.18rem 0.55rem;
+  min-height: 2.5rem;
+  padding: 0.35rem 0.75rem;
   border-radius: 0.4rem;
   border: 1px solid rgba(255, 255, 255, 0.35);
   background: rgba(255, 255, 255, 0.14);
@@ -1819,7 +1828,7 @@ input[type="text"].step-title-input:focus-visible {
   display: grid;
   gap: 0.25rem;
   padding-top: 0.75rem;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--border-color);
   font-size: 0.78rem;
   color: var(--text-muted);
 }
@@ -1940,8 +1949,8 @@ a.link-inline:hover {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  min-height: 2.25rem;
-  padding: 0.25rem 0.7rem;
+  min-height: 2.75rem;
+  padding: 0.25rem 0.75rem;
   border-radius: 999px;
   font-size: 0.82rem;
   background-color: var(--bg-surface);
@@ -1991,7 +2000,16 @@ a.link-inline:hover {
   gap: 0.2rem;
 }
 
+.list-folder-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem;
+}
+
 .list-folder-summary {
+  flex: 1 1 auto;
+  min-width: 0;
   list-style: none;
   cursor: pointer;
   display: flex;
@@ -2004,6 +2022,24 @@ a.link-inline:hover {
   font-weight: 600;
   color: var(--text-muted);
   user-select: none;
+}
+
+.list-folder-edit-btn {
+  min-width: 2.25rem;
+  min-height: 2.25rem;
+  padding: 0.25rem;
+  flex-shrink: 0;
+  opacity: 0.65;
+}
+
+.list-folder-edit-btn:hover,
+.list-folder-edit-btn:focus-visible {
+  opacity: 1;
+}
+
+.search-match-context {
+  font-style: italic;
+  color: var(--text-muted);
 }
 
 .list-folder-summary::-webkit-details-marker {
@@ -2126,7 +2162,7 @@ a.link-inline:hover {
   padding: 0.55rem 0.75rem;
   margin-bottom: 0.65rem;
   border-radius: 0.65rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-color);
   background: var(--bg-subtle);
 }
 
@@ -2137,7 +2173,7 @@ a.link-inline:hover {
 .batch-selected-count {
   font-size: 0.85rem;
   font-weight: 600;
-  color: var(--text-strong);
+  color: var(--text-primary);
 }
 
 .batch-action-controls {
@@ -2191,9 +2227,71 @@ a.link-inline:hover {
 }
 
 .task-select-checkbox {
-  width: 1.15rem;
-  height: 1.15rem;
+  width: 1.35rem;
+  height: 1.35rem;
+  margin: 0.45rem;
   accent-color: var(--brand);
   cursor: pointer;
   flex-shrink: 0;
+}
+
+.quick-add-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0.25rem 0.15rem;
+  width: 100%;
+}
+
+.quick-add-suggestions[hidden] {
+  display: none;
+}
+
+.quick-add-suggestions-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-right: 0.15rem;
+}
+
+.quick-add-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 2.25rem;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-subtle);
+  color: var(--text-primary);
+  font-size: 0.84rem;
+  font-weight: 500;
+  box-shadow: none;
+}
+
+.quick-add-chip:hover:not(:disabled) {
+  border-color: var(--brand);
+  background-color: var(--brand-soft);
+}
+
+.quick-add-chip.is-active,
+.quick-add-chip[aria-selected="true"] {
+  border-color: var(--brand);
+  background-color: var(--brand-soft);
+  color: var(--brand);
+}
+
+.quick-add-chip.is-due-cadence {
+  border-color: var(--brand);
+}
+
+.quick-add-chip.is-open-duplicate {
+  color: var(--text-muted);
+}
+
+.quick-add-chip-meta {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
 }

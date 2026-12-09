@@ -2773,3 +2773,159 @@ test('PWA manifest defines share_target, sw.js handles push notifications, and A
   assert.match(winWorkflow, /Name="Goork\.Plinglist"/);
   assert.match(winWorkflow, /makeappx\.exe/);
 });
+
+test('Paket 1: unique userId nodeId, corrupt storage backup, multi-tab reloadFromStorage, 90-day tombstone GC, and full recurring task cloning', () => {
+  const storage = createMemoryStorage();
+  const storeA = new PlinglistStore({ storage, locale: 'de' });
+  const listId = storeA.getDefaultTasksListId();
+
+  // Unique nodeId derived from userId rather than shared 'web-local'
+  const tNode = storeA.addTask({ listId, title: 'Node check' });
+  assert.ok(tNode.hlc.endsWith(`:${storeA.userId}`), `Expected HLC to end with userId ${storeA.userId}, got ${tNode.hlc}`);
+
+  // Corrupt storage creates backup before seeding defaults
+  const corruptStorage = createMemoryStorage();
+  corruptStorage.setItem('plinglist.local.v1', '{not-valid-json');
+  const recovered = new PlinglistStore({ storage: corruptStorage, locale: 'de' });
+  assert.equal(corruptStorage.getItem('plinglist.local.corrupt_backup'), '{not-valid-json');
+  assert.ok(recovered.getActiveLists().length >= 2);
+
+  // Multi-tab reloadFromStorage merges without firing onLocalMutation
+  let mutationCount = 0;
+  const tabAStorage = createMemoryStorage();
+  const tabA = new PlinglistStore({
+    storage: tabAStorage,
+    locale: 'de',
+    onLocalMutation: () => {
+      mutationCount += 1;
+    },
+  });
+  const tabB = new PlinglistStore({ storage: tabAStorage, locale: 'de' });
+  const tabBTask = tabB.addTask({ listId: tabB.getDefaultTasksListId(), title: 'Aus Tab B' });
+  mutationCount = 0;
+  assert.equal(tabA.reloadFromStorage(), true);
+  assert.equal(mutationCount, 0);
+  assert.ok(tabA.tasks.some((t) => t.id === tabBTask.id && t.title === 'Aus Tab B'));
+
+  // Recurring task preserves assignee, unchecked steps, shifted reminder, deterministic ID, and completionHistory
+  const recTask = tabA.addTask({
+    listId: tabA.getDefaultTasksListId(),
+    title: 'Wochenplan',
+    dueDate: '2026-12-01',
+    reminderAt: '2026-12-01T08:30',
+    recurrence: 'weekly',
+    assignee: 'Daniel',
+    steps: [{ title: 'Punkt 1', completed: true }, { title: 'Punkt 2', completed: false }],
+  });
+  const { completedTask, nextRecurringTask } = tabA.toggleTaskCompleted(recTask.id, '2026-12-01');
+  assert.ok(completedTask.completionHistory?.includes('2026-12-01'));
+  assert.ok(nextRecurringTask);
+  assert.ok(nextRecurringTask.id.startsWith('task-rec-'));
+  assert.equal(nextRecurringTask.assignee, 'Daniel');
+  assert.equal(nextRecurringTask.reminderAt, '2026-12-08T08:30');
+  assert.equal(nextRecurringTask.steps.length, 2);
+  assert.equal(nextRecurringTask.steps.every((s) => !s.completed), true);
+
+  // 90-day tombstone GC in local-only mode removes old scrubbed tombstones
+  tabA.setPreferences({ syncEnabled: false });
+  const oldTask = tabA.addTask({ listId: tabA.getDefaultTasksListId(), title: 'Alt' });
+  tabA.deleteTask(oldTask.id, { permanent: true });
+  const scrubbedRef = tabA.tasks.find((t) => t.id === oldTask.id)!;
+  scrubbedRef.deletedAt = new Date(Date.now() - 95 * 86_400_000).toISOString();
+  const gcCount = tabA.purgeExpiredTrash(Date.now());
+  assert.ok(gcCount >= 1);
+  assert.equal(tabA.tasks.some((t) => t.id === oldTask.id), false);
+});
+
+test('Paket 2: Windows store rate URL, Tauri CSP/deep-link/22 MSIX locales, iOS 60-cap, notification tap, and detail clear buttons', () => {
+  assert.match(String(getStoreRateUrl('Windows', true)), /apps\.microsoft\.com\/detail\/9PMXSLWXSQ8J/);
+  assert.equal(getStoreRateUrl('Windows', false), null);
+
+  const indexHtml = fs.readFileSync(path.resolve('app/index.html'), 'utf8');
+  assert.match(indexHtml, /id="clearDueDateBtn"/);
+  assert.match(indexHtml, /id="clearReminderBtn"/);
+
+  const tauriConf = JSON.parse(fs.readFileSync(path.resolve('src-tauri/tauri.conf.json'), 'utf8')) as {
+    app: { security: { csp: string | null } };
+  };
+  assert.ok(typeof tauriConf.app.security.csp === 'string' && tauriConf.app.security.csp.includes("default-src 'self'"));
+
+  const libRs = fs.readFileSync(path.resolve('src-tauri/src/lib.rs'), 'utf8');
+  assert.match(libRs, /__PLINGLIST_LAUNCH_URL__/);
+  assert.match(libRs, /Neue Aufgabe/);
+
+  const winWorkflow = fs.readFileSync(path.resolve('.github/workflows/build-windows.yml'), 'utf8');
+  assert.match(winWorkflow, /<Resource Language="fr-fr"/);
+  assert.match(winWorkflow, /<Resource Language="ja-jp"/);
+
+  const webAppSrc = fs.readFileSync(path.resolve('app/src/web-app.ts'), 'utf8');
+  assert.match(webAppSrc, /\.slice\(0,\s*60\)/);
+  assert.match(webAppSrc, /localNotificationActionPerformed/);
+  assert.match(webAppSrc, /SHARED_LIST_LIMIT_REACHED/);
+});
+
+test('Paket 3: local folders for joined lists, renameFolder, collapsedFolders, and global search', () => {
+  const storage = createMemoryStorage();
+  const store = new PlinglistStore({ storage, locale: 'de' });
+  const ownList = store.addList('Steuer', 'Finanzen');
+  const joinedList: TaskList = {
+    id: 'list-foreign-1',
+    title: 'WG Einkauf',
+    folder: null,
+    shared: true,
+    inviteToken: 'inv-foreign-1',
+    accessRole: 'editor',
+    createdAt: '2026-12-01T10:00:00Z',
+    updatedAt: '2026-12-01T10:00:00Z',
+    deletedAt: null,
+    hlc: '000000000001000:00000:owner-1',
+  };
+  store.lists.push(joinedList);
+
+  // Foreign joined list can be assigned to a local folder without mutating remote list.folder
+  store.setListFolder(joinedList.id, 'Haushalt');
+  assert.equal(joinedList.folder, null);
+  assert.equal(store.getEffectiveListFolder(joinedList), 'Haushalt');
+  assert.ok(store.getListFolders().includes('Haushalt'));
+
+  // renameFolder updates owned lists, local overrides, collapsedFolders, and folderFocus
+  store.setPreferences({ collapsedFolders: ['Finanzen'], folderFocus: 'folder:Finanzen' });
+  const renamedCount = store.renameFolder('Finanzen', 'Steuern & Recht');
+  assert.equal(renamedCount, 1);
+  assert.equal(store.lists.find((l) => l.id === ownList.id)?.folder, 'Steuern & Recht');
+  assert.deepEqual(store.preferences.collapsedFolders, ['Steuern & Recht']);
+  assert.equal(store.preferences.folderFocus, 'folder:Steuern & Recht');
+
+  const indexHtml = fs.readFileSync(path.resolve('app/index.html'), 'utf8');
+  assert.match(indexHtml, /id="renameFolderDialog"/);
+  const webAppSrc = fs.readFileSync(path.resolve('app/src/web-app.ts'), 'utf8');
+  assert.match(webAppSrc, /findTaskSearchMatchContext\(/);
+  assert.match(webAppSrc, /collapsedFolders/);
+});
+
+test('Paket 4: reactivateTask reopens completed tasks without creating duplicates and wires quickAddSuggestions', () => {
+  const store = new PlinglistStore({ storage: createMemoryStorage(), locale: 'de' });
+  const listId = store.getDefaultTasksListId();
+  const milk = store.addTask({
+    listId,
+    title: 'Milch',
+    steps: [{ title: 'Bio 3,5%', completed: false }],
+  });
+  store.toggleTaskStep(milk.id, milk.steps[0].id);
+  store.toggleTaskCompleted(milk.id, '2026-12-01');
+  assert.equal(store.tasks.find((t) => t.id === milk.id)?.completed, true);
+
+  const reopened = store.reactivateTask(milk.id, { myDayDate: '2026-12-09' });
+  assert.equal(reopened.id, milk.id);
+  assert.equal(reopened.completed, false);
+  assert.equal(reopened.completedAt, null);
+  assert.equal(reopened.myDayDate, '2026-12-09');
+  assert.equal(reopened.steps[0].completed, false);
+  assert.equal(store.tasks.filter((t) => t.title === 'Milch').length, 1);
+
+  const indexHtml = fs.readFileSync(path.resolve('app/index.html'), 'utf8');
+  assert.match(indexHtml, /id="quickAddSuggestions"/);
+  const webAppSrc = fs.readFileSync(path.resolve('app/src/web-app.ts'), 'utf8');
+  assert.match(webAppSrc, /getQuickAddSuggestions\(/);
+  assert.match(webAppSrc, /store\.reactivateTask\(/);
+});

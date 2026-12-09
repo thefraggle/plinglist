@@ -144,6 +144,18 @@ export function mergeTaskLww(local: TaskItem, incoming: TaskItem): TaskItem {
   result.createdAt = local.createdAt <= incoming.createdAt ? local.createdAt : incoming.createdAt;
   result.updatedAt = local.updatedAt >= incoming.updatedAt ? local.updatedAt : incoming.updatedAt;
 
+  if (local.completionHistory?.length || incoming.completionHistory?.length) {
+    const mergedHistory = Array.from(
+      new Set([...(local.completionHistory ?? []), ...(incoming.completionHistory ?? [])]),
+    )
+      .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))
+      .sort()
+      .slice(-6);
+    if (mergedHistory.length > 0) {
+      result.completionHistory = mergedHistory;
+    }
+  }
+
   return result;
 }
 

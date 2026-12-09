@@ -2,8 +2,10 @@ import {
   FREE_MAX_OWNED_SHARED_LISTS,
   FREE_TRASH_RETENTION_DAYS,
   HlcClock,
+  SCRUBBED_TOMBSTONE_MAX_AGE_DAYS,
   compareHlc,
   computeNextDueDate,
+  computeNextReminderAt,
   deriveSyncTopic,
   exportPlinglistBackupJson,
   exportPlinglistCsv,
@@ -13,6 +15,7 @@ import {
   importWunderlistJson,
   mergeListLww,
   mergeTaskLww,
+  sha256Hex,
   type HlcTimestamp,
   type ListAccessRole,
   type RecurrencePattern,
@@ -54,6 +57,8 @@ export interface PlinglistPreferences {
   syncEnabled: boolean;
   displayName: string;
   folderFocus: string;
+  collapsedFolders: string[];
+  localListFolders: Record<string, string>;
   theme: PlinglistTheme;
 }
 
@@ -69,6 +74,8 @@ export const DEFAULT_PREFERENCES: PlinglistPreferences = {
   syncEnabled: true,
   displayName: '',
   folderFocus: '',
+  collapsedFolders: [],
+  localListFolders: {},
   theme: 'system',
 };
 
@@ -110,17 +117,21 @@ interface PersistedState {
 }
 
 export interface AddTaskInput {
+  id?: string;
   title: string;
   listId: string;
   starred?: boolean;
   myDayDate?: string | null;
   dueDate?: string | null;
+  reminderAt?: string | null;
   recurrence?: RecurrencePattern | null;
   note?: string;
   assignee?: string | null;
+  steps?: Array<{ title: string; completed?: boolean }>;
 }
 
 const STORAGE_KEY = 'plinglist.local.v1';
+const CORRUPT_BACKUP_KEY = 'plinglist.local.corrupt_backup';
 
 const DEFAULT_TASKS_TITLES = new Set(Object.values(LOCALE_META).map((m) => m.defaultTasksTitle));
 const DEFAULT_GROCERIES_TITLES = new Set(
@@ -226,7 +237,22 @@ export class PlinglistStore {
   }) {
     this.storage = options?.storage ?? null;
     this.onLocalMutation = options?.onLocalMutation;
-    this.clock = new HlcClock(options?.nodeId ?? 'web-local');
+    let persistedUserId: string | undefined;
+    if (!options?.nodeId && this.storage) {
+      try {
+        const raw = this.storage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw) as { userId?: unknown };
+          if (typeof parsed?.userId === 'string' && parsed.userId.trim()) {
+            persistedUserId = parsed.userId.trim();
+            this.userId = persistedUserId;
+          }
+        }
+      } catch {
+        // load() below will back up and recover corrupt storage
+      }
+    }
+    this.clock = new HlcClock(options?.nodeId ?? persistedUserId ?? this.userId);
     if (options?.locale) {
       this.locale = options.locale;
     }
@@ -435,11 +461,17 @@ export class PlinglistStore {
 
   private load(): boolean {
     if (!this.storage) return false;
+    let raw: string | null = null;
     try {
-      const raw = this.storage.getItem(STORAGE_KEY);
+      raw = this.storage.getItem(STORAGE_KEY);
       if (!raw) return false;
       const parsed = JSON.parse(raw) as PersistedState;
       if (parsed.version !== 1 || !Array.isArray(parsed.lists) || !Array.isArray(parsed.tasks)) {
+        try {
+          this.storage.setItem(CORRUPT_BACKUP_KEY, raw);
+        } catch {
+          // Ignore storage quota errors
+        }
         return false;
       }
       this.userId = parsed.userId || this.userId;
@@ -470,6 +502,15 @@ export class PlinglistStore {
       this.preferences = {
         ...DEFAULT_PREFERENCES,
         ...(parsed.preferences ?? {}),
+        collapsedFolders: Array.isArray(parsed.preferences?.collapsedFolders)
+          ? parsed.preferences.collapsedFolders.filter((f): f is string => typeof f === 'string')
+          : [],
+        localListFolders:
+          parsed.preferences?.localListFolders &&
+          typeof parsed.preferences.localListFolders === 'object' &&
+          !Array.isArray(parsed.preferences.localListFolders)
+            ? { ...parsed.preferences.localListFolders }
+            : {},
         theme: normalizeThemePreference(parsed.preferences?.theme),
       };
       if (this.isTelemetrySupported() && parsed.preferences?.telemetryOptedOut !== true) {
@@ -497,6 +538,79 @@ export class PlinglistStore {
         this.persist(true);
       }
       return this.lists.length > 0;
+    } catch {
+      if (raw) {
+        try {
+          this.storage.setItem(CORRUPT_BACKUP_KEY, raw);
+        } catch {
+          // Ignore storage quota errors
+        }
+      }
+      return false;
+    }
+  }
+
+  /**
+   * Merges external localStorage updates (e.g. from another browser tab) into memory
+   * using LWW without triggering persist() or onLocalMutation loops.
+   */
+  reloadFromStorage(): boolean {
+    if (!this.storage) return false;
+    try {
+      const raw = this.storage.getItem(STORAGE_KEY);
+      if (!raw) return false;
+      const parsed = JSON.parse(raw) as PersistedState;
+      if (parsed.version !== 1 || !Array.isArray(parsed.lists) || !Array.isArray(parsed.tasks)) {
+        return false;
+      }
+      if (parsed.syncKey?.trim()) {
+        const cleaned = extractSyncKeyFromInput(parsed.syncKey.trim());
+        if (cleaned) this.syncKey = cleaned;
+      }
+      if (parsed.cursorHlc !== undefined) {
+        this.cursorHlc = parsed.cursorHlc;
+      }
+      if (parsed.entitlementPlan === 'pro_yearly' || parsed.entitlementPlan === 'pro_lifetime' || parsed.entitlementPlan === 'free') {
+        this.entitlementPlan = parsed.entitlementPlan;
+      }
+      if (Array.isArray(parsed.leftListIds)) {
+        this.leftListIds = parsed.leftListIds.filter((id): id is string => typeof id === 'string');
+      }
+      this.locale = normalizeSupportedLocale(parsed.locale, this.locale);
+      if (parsed.serverUrl) {
+        this.serverUrl = normalizeServerUrl(parsed.serverUrl);
+      }
+      if (typeof parsed.soundEnabled === 'boolean') {
+        this.soundEnabled = parsed.soundEnabled;
+      }
+      if (parsed.preferences) {
+        this.preferences = {
+          ...DEFAULT_PREFERENCES,
+          ...parsed.preferences,
+          theme: normalizeThemePreference(parsed.preferences.theme),
+        };
+      }
+
+      for (const incomingList of parsed.lists) {
+        this.clock.receive(incomingList.hlc);
+        const idx = this.lists.findIndex((l) => l.id === incomingList.id);
+        if (idx >= 0) {
+          this.lists[idx] = mergeListLww(this.lists[idx], incomingList);
+        } else {
+          this.lists.push(incomingList);
+        }
+      }
+      for (const incomingTask of parsed.tasks) {
+        this.clock.receive(incomingTask.hlc);
+        const idx = this.tasks.findIndex((t) => t.id === incomingTask.id);
+        if (idx >= 0) {
+          this.tasks[idx] = mergeTaskLww(this.tasks[idx], incomingTask);
+        } else {
+          this.tasks.unshift(incomingTask);
+        }
+      }
+      this.consolidateWorkspaceLists();
+      return true;
     } catch {
       return false;
     }
@@ -640,10 +754,18 @@ export class PlinglistStore {
 
     const nowIso = new Date().toISOString();
     const hlc = this.clock.now();
-    if (!this.isForeignJoinedList(dragged)) {
-      const targetFolder = target.folder?.trim() || null;
-      const draggedFolder = dragged.folder?.trim() || null;
-      if (draggedFolder !== targetFolder) {
+    const targetFolder = this.getEffectiveListFolder(target);
+    const draggedFolder = this.getEffectiveListFolder(dragged);
+    if (draggedFolder !== targetFolder) {
+      if (this.isForeignJoinedList(dragged)) {
+        const nextLocal = { ...(this.preferences.localListFolders ?? {}) };
+        if (targetFolder) {
+          nextLocal[dragged.id] = targetFolder;
+        } else {
+          delete nextLocal[dragged.id];
+        }
+        this.preferences = { ...this.preferences, localListFolders: nextLocal };
+      } else {
         dragged.folder = targetFolder;
       }
     }
@@ -666,8 +788,8 @@ export class PlinglistStore {
     const customLists = this.getCustomLists();
     const current = customLists.find((l) => l.id === listId);
     if (!current) return false;
-    const currentFolder = current.folder?.trim() || null;
-    const siblings = customLists.filter((l) => (l.folder?.trim() || null) === currentFolder);
+    const currentFolder = this.getEffectiveListFolder(current);
+    const siblings = customLists.filter((l) => this.getEffectiveListFolder(l) === currentFolder);
     const idx = siblings.findIndex((l) => l.id === listId);
     const targetIdx = direction === 'up' ? idx - 1 : idx + 1;
     if (idx < 0 || targetIdx < 0 || targetIdx >= siblings.length) {
@@ -676,17 +798,97 @@ export class PlinglistStore {
     return this.moveListOrder(listId, siblings[targetIdx].id);
   }
 
+  getEffectiveListFolder(list: Pick<TaskList, 'id' | 'folder' | 'accessRole'>): string | null {
+    if (list.accessRole === 'editor' || list.accessRole === 'viewer') {
+      const localOverride = this.preferences.localListFolders?.[list.id]?.trim();
+      if (localOverride) return localOverride;
+    }
+    return list.folder?.trim() || null;
+  }
+
   setListFolder(listId: string, folder: string | null): TaskList | null {
     if (this.isSystemTasksList(listId)) return null;
     const list = this.lists.find((item) => item.id === listId && item.deletedAt === null);
-    if (!list || this.isForeignJoinedList(list)) return null;
+    if (!list) return null;
     const nextFolder = folder?.trim() || null;
+    if (this.isForeignJoinedList(list)) {
+      const currentLocal = this.preferences.localListFolders?.[listId]?.trim() || null;
+      if (currentLocal === nextFolder) return list;
+      const nextMap = { ...(this.preferences.localListFolders ?? {}) };
+      if (nextFolder) {
+        nextMap[listId] = nextFolder;
+      } else {
+        delete nextMap[listId];
+      }
+      this.preferences = { ...this.preferences, localListFolders: nextMap };
+      this.persist(true);
+      return list;
+    }
     if ((list.folder?.trim() || null) === nextFolder) return list;
     list.folder = nextFolder;
     list.updatedAt = new Date().toISOString();
     list.hlc = this.clock.now();
     this.persist();
     return list;
+  }
+
+  renameFolder(oldFolder: string, nextFolder: string | null): number {
+    const oldClean = oldFolder.trim();
+    const oldLower = oldClean.toLowerCase();
+    const nextClean = nextFolder?.trim() || null;
+    if (!oldClean || (nextClean && nextClean === oldClean)) return 0;
+
+    const nowIso = new Date().toISOString();
+    const hlc = this.clock.now();
+    let updatedCount = 0;
+
+    for (const list of this.lists) {
+      if (list.deletedAt !== null || this.isSystemTasksList(list.id) || this.isForeignJoinedList(list)) {
+        continue;
+      }
+      if ((list.folder?.trim() || '').toLowerCase() === oldLower) {
+        list.folder = nextClean;
+        list.updatedAt = nowIso;
+        list.hlc = hlc;
+        updatedCount += 1;
+      }
+    }
+
+    const nextLocal = { ...(this.preferences.localListFolders ?? {}) };
+    let localChanged = false;
+    for (const [id, folderVal] of Object.entries(nextLocal)) {
+      if (folderVal.trim().toLowerCase() === oldLower) {
+        if (nextClean) {
+          nextLocal[id] = nextClean;
+        } else {
+          delete nextLocal[id];
+        }
+        localChanged = true;
+        updatedCount += 1;
+      }
+    }
+
+    const nextCollapsed = (this.preferences.collapsedFolders ?? [])
+      .map((f) => (f.trim().toLowerCase() === oldLower ? nextClean : f))
+      .filter((f): f is string => Boolean(f));
+
+    let nextFocus = this.preferences.folderFocus;
+    if (nextFocus.toLowerCase() === `folder:${oldLower}`) {
+      nextFocus = nextClean ? `folder:${nextClean}` : '';
+    } else if (nextFocus.toLowerCase() === `exclude:${oldLower}`) {
+      nextFocus = nextClean ? `exclude:${nextClean}` : '';
+    }
+
+    if (updatedCount > 0 || localChanged || nextFocus !== this.preferences.folderFocus) {
+      this.preferences = {
+        ...this.preferences,
+        localListFolders: nextLocal,
+        collapsedFolders: Array.from(new Set(nextCollapsed)),
+        folderFocus: nextFocus,
+      };
+      this.persist(updatedCount === 0);
+    }
+    return updatedCount;
   }
 
   getOwnedSharedLists(): TaskList[] {
@@ -838,7 +1040,7 @@ export class PlinglistStore {
   getListFolders(): string[] {
     const folders = new Set<string>();
     for (const list of this.getCustomLists()) {
-      const folder = list.folder?.trim();
+      const folder = this.getEffectiveListFolder(list);
       if (folder) folders.add(folder);
     }
     return Array.from(folders).sort((a, b) => a.localeCompare(b));
@@ -985,7 +1187,7 @@ export class PlinglistStore {
     const hlc = this.clock.now();
     const cleanAssignee = input.assignee?.trim().replace(/^@+/, '') || null;
     const task: TaskItem = {
-      id: createId('task'),
+      id: input.id?.trim() || createId('task'),
       listId: input.listId,
       title: cleanTitle,
       completed: false,
@@ -993,10 +1195,17 @@ export class PlinglistStore {
       starred: Boolean(input.starred),
       myDayDate: input.myDayDate ?? null,
       dueDate: input.dueDate ?? null,
-      reminderAt: null,
+      reminderAt: input.reminderAt ?? null,
       recurrence: input.recurrence ?? null,
       note: input.note ?? '',
-      steps: [],
+      steps: (input.steps ?? [])
+        .map((s, idx) => ({
+          id: createId('step'),
+          title: s.title.trim(),
+          completed: Boolean(s.completed),
+          position: idx,
+        }))
+        .filter((s) => s.title.length > 0),
       assignee: cleanAssignee,
       createdAt: nowIso,
       updatedAt: nowIso,
@@ -1027,6 +1236,43 @@ export class PlinglistStore {
     return task;
   }
 
+  private appendCompletionHistory(task: TaskItem, isoDate: string): void {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return;
+    task.completionHistory = Array.from(new Set([...(task.completionHistory ?? []), isoDate]))
+      .sort()
+      .slice(-6);
+  }
+
+  private spawnNextRecurringTask(task: TaskItem, todayIsoDate: string): TaskItem | null {
+    if (!task.recurrence) return null;
+    const baseDue = task.dueDate ?? todayIsoDate;
+    const nextDueDate = computeNextDueDate(baseDue, task.recurrence);
+    const deterministicId = `task-rec-${sha256Hex(`${task.id}:${nextDueDate}`).slice(0, 12)}`;
+    const existing = this.tasks.find((t) => t.id === deterministicId && t.deletedAt === null);
+    if (existing) {
+      return existing;
+    }
+    const nextReminderAt = computeNextReminderAt(
+      task.reminderAt,
+      task.dueDate,
+      nextDueDate,
+      task.recurrence,
+    );
+    return this.addTask({
+      id: deterministicId,
+      title: task.title,
+      listId: task.listId,
+      starred: task.starred,
+      myDayDate: task.myDayDate === todayIsoDate ? nextDueDate : null,
+      dueDate: nextDueDate,
+      reminderAt: nextReminderAt,
+      recurrence: task.recurrence,
+      note: task.note,
+      assignee: task.assignee ?? null,
+      steps: task.steps.map((step) => ({ title: step.title, completed: false })),
+    });
+  }
+
   toggleTaskCompleted(
     taskId: string,
     todayIsoDate = getLocalIsoDate(),
@@ -1038,6 +1284,9 @@ export class PlinglistStore {
 
     task.completed = nextCompleted;
     task.completedAt = nextCompleted ? nowIso : null;
+    if (nextCompleted) {
+      this.appendCompletionHistory(task, todayIsoDate);
+    }
     task.updatedAt = nowIso;
     task.hlc = hlc;
     task.fieldHlcs = {
@@ -1048,22 +1297,67 @@ export class PlinglistStore {
 
     let nextRecurringTask: TaskItem | null = null;
     if (nextCompleted && task.recurrence) {
-      const baseDue = task.dueDate ?? todayIsoDate;
-      const nextDueDate = computeNextDueDate(baseDue, task.recurrence);
-      nextRecurringTask = this.addTask({
-        title: task.title,
-        listId: task.listId,
-        starred: task.starred,
-        myDayDate: task.myDayDate === todayIsoDate ? nextDueDate : null,
-        dueDate: nextDueDate,
-        recurrence: task.recurrence,
-        note: task.note,
-      });
+      nextRecurringTask = this.spawnNextRecurringTask(task, todayIsoDate);
     } else {
       this.persist();
     }
 
     return { completedTask: task, nextRecurringTask };
+  }
+
+  /**
+   * Reopens a completed task in place instead of spawning duplicate history entries.
+   */
+  reactivateTask(
+    taskId: string,
+    patch?: {
+      starred?: boolean;
+      myDayDate?: string | null;
+      dueDate?: string | null;
+      assignee?: string | null;
+    },
+  ): TaskItem {
+    const task = this.requireWritableTask(taskId);
+    const nowIso = new Date().toISOString();
+    const hlc = this.clock.now();
+    const nextFieldHlcs = { ...task.fieldHlcs, completed: hlc, completedAt: hlc };
+
+    task.completed = false;
+    task.completedAt = null;
+    if (task.steps.length > 0) {
+      task.steps = task.steps.map((s) => ({ ...s, completed: false }));
+      nextFieldHlcs.steps = hlc;
+    }
+    if (patch?.starred !== undefined && patch.starred !== task.starred) {
+      task.starred = patch.starred;
+      nextFieldHlcs.starred = hlc;
+    }
+    if (patch?.myDayDate !== undefined && patch.myDayDate !== task.myDayDate) {
+      task.myDayDate = patch.myDayDate;
+      nextFieldHlcs.myDayDate = hlc;
+    }
+    if (patch?.dueDate !== undefined && patch.dueDate !== task.dueDate) {
+      task.dueDate = patch.dueDate;
+      nextFieldHlcs.dueDate = hlc;
+    }
+    if (patch?.assignee !== undefined) {
+      const cleanAssignee = patch.assignee?.trim().replace(/^@+/, '') || null;
+      if (cleanAssignee !== task.assignee) {
+        task.assignee = cleanAssignee;
+        nextFieldHlcs.assignee = hlc;
+      }
+    }
+    task.updatedAt = nowIso;
+    task.hlc = hlc;
+    task.fieldHlcs = nextFieldHlcs;
+
+    const idx = this.tasks.findIndex((t) => t.id === task.id);
+    if (idx > 0 && this.preferences.addNewTasksOnTop) {
+      this.tasks.splice(idx, 1);
+      this.tasks.unshift(task);
+    }
+    this.persist();
+    return task;
   }
 
   toggleTaskStarred(taskId: string): TaskItem {
@@ -1345,6 +1639,9 @@ export class PlinglistStore {
       const hlc = this.clock.now();
       task.completed = completed;
       task.completedAt = completed ? nowIso : null;
+      if (completed) {
+        this.appendCompletionHistory(task, todayIsoDate);
+      }
       task.updatedAt = nowIso;
       task.hlc = hlc;
       task.fieldHlcs = {
@@ -1357,17 +1654,7 @@ export class PlinglistStore {
       }
     }
     for (const task of recurringToSpawn) {
-      const baseDue = task.dueDate ?? todayIsoDate;
-      const nextDueDate = computeNextDueDate(baseDue, task.recurrence!);
-      this.addTask({
-        title: task.title,
-        listId: task.listId,
-        starred: task.starred,
-        myDayDate: task.myDayDate === todayIsoDate ? nextDueDate : null,
-        dueDate: nextDueDate,
-        recurrence: task.recurrence,
-        note: task.note,
-      });
+      this.spawnNextRecurringTask(task, todayIsoDate);
     }
     if (recurringToSpawn.length === 0) {
       this.persist();
@@ -1589,6 +1876,36 @@ export class PlinglistStore {
         purged += 1;
       }
     }
+    const canGcSyncedTombstone = (hlc: HlcTimestamp): boolean =>
+      !this.preferences.syncEnabled ||
+      (this.lastPushedHlc !== null && compareHlc(hlc, this.lastPushedHlc) <= 0);
+
+    const beforeLists = this.lists.length;
+    this.lists = this.lists.filter((list) => {
+      if (
+        list.deletedAt !== null &&
+        isListScrubbed(list) &&
+        !isWithinRetentionWindow(list.deletedAt, nowMs, SCRUBBED_TOMBSTONE_MAX_AGE_DAYS) &&
+        canGcSyncedTombstone(list.hlc)
+      ) {
+        return false;
+      }
+      return true;
+    });
+    const beforeTasks = this.tasks.length;
+    this.tasks = this.tasks.filter((task) => {
+      if (
+        task.deletedAt !== null &&
+        isTaskScrubbed(task) &&
+        !isWithinRetentionWindow(task.deletedAt, nowMs, SCRUBBED_TOMBSTONE_MAX_AGE_DAYS) &&
+        canGcSyncedTombstone(task.hlc)
+      ) {
+        return false;
+      }
+      return true;
+    });
+    purged += beforeLists - this.lists.length + (beforeTasks - this.tasks.length);
+
     if (purged > 0) {
       this.persist();
     }

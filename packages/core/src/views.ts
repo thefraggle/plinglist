@@ -60,6 +60,38 @@ export function computeNextDueDate(
 }
 
 /**
+ * Advances a local YYYY-MM-DDTHH:mm reminder timestamp when a recurring task is completed,
+ * keeping the same offset relative to dueDate (or advancing by the recurrence pattern).
+ */
+export function computeNextReminderAt(
+  currentReminderAt: string | null,
+  currentDueDate: string | null,
+  nextDueDate: string,
+  recurrence: RecurrencePattern,
+): string | null {
+  if (!currentReminderAt) return null;
+  const match = currentReminderAt.trim().match(/^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/);
+  if (!match) return null;
+  const remDate = match[1];
+  const timePart = match[2];
+
+  if (currentDueDate && /^\d{4}-\d{2}-\d{2}$/.test(currentDueDate)) {
+    if (remDate === currentDueDate) {
+      return `${nextDueDate}T${timePart}`;
+    }
+    const curDueMs = Date.parse(`${currentDueDate}T00:00:00Z`);
+    const nextDueMs = Date.parse(`${nextDueDate}T00:00:00Z`);
+    const remDateMs = Date.parse(`${remDate}T00:00:00Z`);
+    if (Number.isFinite(curDueMs) && Number.isFinite(nextDueMs) && Number.isFinite(remDateMs)) {
+      const shifted = new Date(remDateMs + (nextDueMs - curDueMs));
+      return `${shifted.toISOString().slice(0, 10)}T${timePart}`;
+    }
+  }
+
+  return `${computeNextDueDate(remDate, recurrence)}T${timePart}`;
+}
+
+/**
  * Midnight reset is implicit and timezone-safe: a task is in "My Day" when
  * its myDayDate matches the user's current local calendar date (YYYY-MM-DD),
  * or optionally when its dueDate matches today.
@@ -149,7 +181,7 @@ export function filterPlannedTasks(
 export function extractHashtags(text: string): string[] {
   const tags: string[] = [];
   const seen = new Set<string>();
-  const regex = /(?:^|\s)(#[a-zA-Z0-9_\u00C0-\u017F-]+)/g;
+  const regex = /(?:^|\s)(#[\p{L}\p{N}\p{M}_-]+)/gu;
   let match: RegExpExecArray | null;
   while ((match = regex.exec(text)) !== null) {
     const raw = match[1].trim();
@@ -181,15 +213,107 @@ export function getAllOpenTasks(tasks: TaskItem[]): TaskItem[] {
   return tasks.filter((task) => isActive(task) && !task.completed);
 }
 
-export function filterTasksByQuery(tasks: TaskItem[], rawQuery: string): TaskItem[] {
-  const q = rawQuery.trim().toLowerCase();
-  if (!q) return tasks;
-  return tasks.filter((task) => {
-    if (task.title.toLowerCase().includes(q)) return true;
-    if (task.note.toLowerCase().includes(q)) return true;
-    if (task.assignee && task.assignee.toLowerCase().includes(q.replace(/^@+/, ''))) return true;
-    return task.steps.some((step) => step.title.toLowerCase().includes(q));
-  });
+/**
+ * Normalizes text for accent- and NFD/NFC-tolerant search without stripping
+ * non-Latin combining vowel signs (e.g. Hindi/Marathi/Bengali matras).
+ */
+export function normalizeSearchText(input: string): string {
+  return input
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/ß/g, 'ss')
+    .normalize('NFC')
+    .toLowerCase()
+    .trim();
+}
+
+export function filterTasksByQuery(
+  tasks: TaskItem[],
+  rawQuery: string,
+  options?: {
+    listMetaById?: ReadonlyMap<string, { title: string; folder?: string | null }>;
+  },
+): TaskItem[] {
+  const normalizedQuery = normalizeSearchText(rawQuery);
+  if (!normalizedQuery) return tasks;
+  const tokens = normalizedQuery.split(/\s+/).filter(Boolean);
+  if (tokens.length === 0) return tasks;
+
+  const scored: Array<{ task: TaskItem; score: number; index: number }> = [];
+  for (let i = 0; i < tasks.length; i += 1) {
+    const task = tasks[i];
+    const normTitle = normalizeSearchText(task.title);
+    const normNote = normalizeSearchText(task.note);
+    const normDue = normalizeSearchText(task.dueDate ?? '');
+    const normAssignee = task.assignee ? normalizeSearchText(task.assignee.replace(/^@+/, '')) : '';
+    const normSteps = task.steps.map((s) => normalizeSearchText(s.title));
+    const listMeta = options?.listMetaById?.get(task.listId);
+    const normList = listMeta
+      ? normalizeSearchText(`${listMeta.title} ${listMeta.folder ?? ''}`)
+      : '';
+
+    const matchesAll = tokens.every((token) => {
+      const cleanToken = token.startsWith('@') && token.length > 1 ? token.slice(1) : token;
+      if (normTitle.includes(token)) return true;
+      if (normNote.includes(token)) return true;
+      if (normDue && normDue.includes(token)) return true;
+      if (normAssignee && normAssignee.includes(cleanToken)) return true;
+      if (normSteps.some((s) => s.includes(token))) return true;
+      if (normList && normList.includes(token)) return true;
+      return false;
+    });
+    if (!matchesAll) continue;
+
+    let score = 1;
+    if (normTitle === normalizedQuery) {
+      score = 100;
+    } else if (normTitle.startsWith(normalizedQuery)) {
+      score = 80;
+    } else if (tokens.every((t) => normTitle.split(/\s+/).some((w) => w.startsWith(t)))) {
+      score = 60;
+    } else if (tokens.every((t) => normTitle.includes(t))) {
+      score = 40;
+    } else if (normSteps.some((s) => tokens.some((t) => s.includes(t)))) {
+      score = 20;
+    } else if (normAssignee || normList) {
+      score = 10;
+    }
+    scored.push({ task, score, index: i });
+  }
+
+  scored.sort((a, b) => (b.score !== a.score ? b.score - a.score : a.index - b.index));
+  return scored.map((entry) => entry.task);
+}
+
+/**
+ * Returns a short step or note snippet explaining why a task matched when
+ * at least one search token is outside the task title.
+ */
+export function findTaskSearchMatchContext(task: TaskItem, rawQuery: string): string | null {
+  const normalizedQuery = normalizeSearchText(rawQuery);
+  if (!normalizedQuery) return null;
+  const tokens = normalizedQuery.split(/\s+/).filter(Boolean);
+  if (tokens.length === 0) return null;
+  const normTitle = normalizeSearchText(task.title);
+  if (tokens.every((token) => normTitle.includes(token))) {
+    return null;
+  }
+
+  for (const step of task.steps) {
+    const normStep = normalizeSearchText(step.title);
+    if (tokens.some((token) => normStep.includes(token))) {
+      return step.title.length > 64 ? `${step.title.slice(0, 61)}...` : step.title;
+    }
+  }
+
+  if (task.note.trim()) {
+    const normNote = normalizeSearchText(task.note);
+    if (tokens.some((token) => normNote.includes(token))) {
+      const compact = task.note.replace(/\s+/g, ' ').trim();
+      return compact.length > 64 ? `${compact.slice(0, 61)}...` : compact;
+    }
+  }
+  return null;
 }
 
 function compareNullableStringsAsc(a: string | null, b: string | null): number {
@@ -811,4 +935,194 @@ export function parseQuickActionDeepLink(
   const starred = starredRaw === '1' || starredRaw === 'true';
 
   return { action: 'new', title, dueDate, starred };
+}
+
+export interface QuickAddSuggestion {
+  kind: 'already-open' | 'reactivate';
+  taskId: string;
+  title: string;
+  completedCount: number;
+  cadenceDays: number | null;
+  isDueByCadence: boolean;
+  lastCompletedMs: number;
+}
+
+/**
+ * Computes list-local quick-add suggestions from existing open items (duplicate guard)
+ * and completed history (1-tap reactivation + deterministic cadence hints).
+ */
+export function getQuickAddSuggestions(
+  tasks: readonly TaskItem[],
+  options: {
+    listId: string;
+    query: string;
+    nowMs: number;
+    limit?: number;
+  },
+): QuickAddSuggestion[] {
+  const limit = options.limit ?? 5;
+  const listTasks = tasks.filter(
+    (t) => t.deletedAt === null && t.listId === options.listId && t.title.trim().length > 0,
+  );
+  if (listTasks.length === 0) return [];
+
+  interface GroupBucket {
+    normTitle: string;
+    displayTitle: string;
+    openTask: TaskItem | null;
+    completedTasks: TaskItem[];
+    completionDays: Set<string>;
+    lastCompletedMs: number;
+  }
+
+  const groups = new Map<string, GroupBucket>();
+  for (const task of listTasks) {
+    const normTitle = normalizeSearchText(task.title);
+    if (!normTitle) continue;
+    let bucket = groups.get(normTitle);
+    if (!bucket) {
+      bucket = {
+        normTitle,
+        displayTitle: task.title.trim(),
+        openTask: null,
+        completedTasks: [],
+        completionDays: new Set<string>(),
+        lastCompletedMs: 0,
+      };
+      groups.set(normTitle, bucket);
+    }
+    if (!task.completed) {
+      if (!bucket.openTask) bucket.openTask = task;
+    } else {
+      bucket.completedTasks.push(task);
+      const completedMs = Date.parse(task.completedAt ?? task.updatedAt);
+      if (Number.isFinite(completedMs) && completedMs > bucket.lastCompletedMs) {
+        bucket.lastCompletedMs = completedMs;
+        bucket.displayTitle = task.title.trim();
+      }
+      if (task.completedAt && /^\d{4}-\d{2}-\d{2}/.test(task.completedAt)) {
+        bucket.completionDays.add(task.completedAt.slice(0, 10));
+      }
+    }
+    for (const day of task.completionHistory ?? []) {
+      if (/^\d{4}-\d{2}-\d{2}$/.test(day)) {
+        bucket.completionDays.add(day);
+        const dayMs = Date.parse(`${day}T12:00:00Z`);
+        if (Number.isFinite(dayMs) && dayMs > bucket.lastCompletedMs && !task.completedAt) {
+          bucket.lastCompletedMs = dayMs;
+        }
+      }
+    }
+  }
+
+  const buildSuggestion = (bucket: GroupBucket): QuickAddSuggestion | null => {
+    const sortedDays = Array.from(bucket.completionDays).sort();
+    const completedCount = Math.max(bucket.completedTasks.length, sortedDays.length);
+    let cadenceDays: number | null = null;
+    let isDueByCadence = false;
+    if (sortedDays.length >= 3) {
+      const diffs: number[] = [];
+      for (let i = 1; i < sortedDays.length; i += 1) {
+        const prevMs = Date.parse(`${sortedDays[i - 1]}T00:00:00Z`);
+        const curMs = Date.parse(`${sortedDays[i]}T00:00:00Z`);
+        const diffDays = Math.round((curMs - prevMs) / 86_400_000);
+        if (diffDays >= 1) diffs.push(diffDays);
+      }
+      if (diffs.length >= 2) {
+        diffs.sort((a, b) => a - b);
+        const median = diffs[Math.floor(diffs.length / 2)];
+        if (median >= 1 && median <= 60) {
+          cadenceDays = median;
+          if (bucket.lastCompletedMs > 0) {
+            isDueByCadence = options.nowMs - bucket.lastCompletedMs >= cadenceDays * 0.85 * 86_400_000;
+          }
+        }
+      }
+    }
+
+    if (bucket.openTask) {
+      return {
+        kind: 'already-open',
+        taskId: bucket.openTask.id,
+        title: bucket.openTask.title,
+        completedCount,
+        cadenceDays,
+        isDueByCadence: false,
+        lastCompletedMs: bucket.lastCompletedMs,
+      };
+    }
+
+    if (bucket.completedTasks.length === 0) return null;
+    const newestCompleted = [...bucket.completedTasks].sort(
+      (a, b) => Date.parse(b.completedAt ?? b.updatedAt) - Date.parse(a.completedAt ?? a.updatedAt),
+    )[0];
+
+    return {
+      kind: 'reactivate',
+      taskId: newestCompleted.id,
+      title: newestCompleted.title,
+      completedCount,
+      cadenceDays,
+      isDueByCadence,
+      lastCompletedMs: bucket.lastCompletedMs,
+    };
+  };
+
+  let cleanQuery = options.query.trim();
+  if (cleanQuery) {
+    const stripped = cleanQuery
+      .replace(/(?:^|\s)\/[^\s/]+(?=\s|$)/g, ' ')
+      .replace(/(?:^|\s)@[\p{L}\p{N}_-]{1,32}(?=\s|$)/gu, ' ')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
+    if (stripped) cleanQuery = stripped;
+  }
+  const normalizedQuery = normalizeSearchText(cleanQuery);
+
+  if (!normalizedQuery) {
+    const frequent: QuickAddSuggestion[] = [];
+    for (const bucket of groups.values()) {
+      const suggestion = buildSuggestion(bucket);
+      if (suggestion && suggestion.kind === 'reactivate' && suggestion.completedCount >= 2) {
+        frequent.push(suggestion);
+      }
+    }
+    frequent.sort((a, b) => {
+      if (a.isDueByCadence !== b.isDueByCadence) return a.isDueByCadence ? -1 : 1;
+      if (b.completedCount !== a.completedCount) return b.completedCount - a.completedCount;
+      return b.lastCompletedMs - a.lastCompletedMs;
+    });
+    return frequent.slice(0, limit);
+  }
+
+  const tokens = normalizedQuery.split(/\s+/).filter(Boolean);
+  const ranked: Array<{ suggestion: QuickAddSuggestion; score: number }> = [];
+  for (const bucket of groups.values()) {
+    if (!tokens.every((token) => bucket.normTitle.includes(token))) {
+      continue;
+    }
+    const suggestion = buildSuggestion(bucket);
+    if (!suggestion) continue;
+    let score = 10;
+    if (bucket.normTitle === normalizedQuery) {
+      score = 100;
+    } else if (bucket.normTitle.startsWith(normalizedQuery)) {
+      score = 80;
+    } else if (tokens.every((t) => bucket.normTitle.split(/\s+/).some((w) => w.startsWith(t)))) {
+      score = 60;
+    }
+    if (suggestion.kind === 'already-open') score += 5;
+    if (suggestion.isDueByCadence) score += 3;
+    ranked.push({ suggestion, score });
+  }
+
+  ranked.sort((a, b) => {
+    if (b.score !== a.score) return b.score - a.score;
+    if (b.suggestion.completedCount !== a.suggestion.completedCount) {
+      return b.suggestion.completedCount - a.suggestion.completedCount;
+    }
+    return b.suggestion.lastCompletedMs - a.suggestion.lastCompletedMs;
+  });
+
+  return ranked.slice(0, limit).map((entry) => entry.suggestion);
 }
