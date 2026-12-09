@@ -54,6 +54,8 @@ interface MicrosoftToDoRaw {
       importance?: string;
       completedDateTime?: { dateTime?: string } | null;
       dueDateTime?: { dateTime?: string } | null;
+      isReminderOn?: boolean;
+      reminderDateTime?: { dateTime?: string; timeZone?: string } | null;
       body?: { content?: string } | null;
       recurrence?: { pattern?: { type?: string } } | null;
       checklistItems?: Array<{
@@ -90,6 +92,12 @@ function mapRecurrence(raw: string | null | undefined): RecurrencePattern | null
 function normalizeIsoDate(raw: string | null | undefined): string | null {
   if (!raw) return null;
   const match = raw.match(/^\d{4}-\d{2}-\d{2}/);
+  return match ? match[0] : null;
+}
+
+function normalizeIsoDateTime(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const match = raw.match(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/);
   return match ? match[0] : null;
 }
 
@@ -202,7 +210,10 @@ export function importMicrosoftToDoJson(rawJson: string, nowHlc: HlcTimestamp): 
         starred: rawTask.importance === 'high',
         myDayDate: null,
         dueDate: normalizeIsoDate(rawTask.dueDateTime?.dateTime),
-        reminderAt: null,
+        reminderAt:
+          rawTask.isReminderOn === false
+            ? null
+            : normalizeIsoDateTime(rawTask.reminderDateTime?.dateTime),
         recurrence: mapRecurrence(rawTask.recurrence?.pattern?.type),
         note: rawTask.body?.content ?? '',
         steps,

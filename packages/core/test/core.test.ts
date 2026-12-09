@@ -186,8 +186,17 @@ test('1-click importers preserve lists, steps, starred status, due dates, and no
             status: 'notStarted',
             importance: 'high',
             dueDateTime: { dateTime: '2026-11-30T00:00:00' },
+            isReminderOn: true,
+            reminderDateTime: { dateTime: '2026-11-30T09:00:00.0000000', timeZone: 'Europe/Berlin' },
             body: { content: 'Strom & Gas' },
             checklistItems: [{ id: 'c1', displayName: 'Foto machen', isChecked: true }],
+          },
+          {
+            id: 't2',
+            title: 'Ohne aktiven Reminder',
+            status: 'notStarted',
+            isReminderOn: false,
+            reminderDateTime: { dateTime: '2026-12-01T10:30:00.0000000', timeZone: 'UTC' },
           },
         ],
       },
@@ -198,8 +207,10 @@ test('1-click importers preserve lists, steps, starred status, due dates, and no
   assert.equal(msImported.lists[0].title, 'Haushalt');
   assert.equal(msImported.tasks[0].starred, true);
   assert.equal(msImported.tasks[0].dueDate, '2026-11-30');
+  assert.equal(msImported.tasks[0].reminderAt, '2026-11-30T09:00');
   assert.equal(msImported.tasks[0].note, 'Strom & Gas');
   assert.equal(msImported.tasks[0].steps[0].completed, true);
+  assert.equal(msImported.tasks[1].reminderAt, null);
 });
 
 test('computeNextDueDate advances daily, weekly, weekdays, monthly and yearly cleanly', () => {

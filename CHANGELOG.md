@@ -2,6 +2,16 @@
 
 All notable changes to **Plinglist** are documented in this file.
 
+## [0.1.56] - 2026-12-09
+
+### Deutsch
+- Microsoft-To-Do-JSON-Import übernimmt nun auch aktive Erinnerungen (`reminderDateTime`, sofern `isReminderOn` nicht deaktiviert ist).
+- Importer-Hilfe um Hinweise zur lokalen Verarbeitung ohne Microsoft-Login sowie zu „Mein Tag“ und geteilten Listen ergänzt.
+
+### English
+- Microsoft To Do JSON import now also preserves active reminders (`reminderDateTime`, unless `isReminderOn` is false).
+- Updated in-app importer help with notes on local processing without Microsoft sign-in, My Day, and re-sharing imported lists.
+
 ## [0.1.55] - 2026-12-08
 
 ### Deutsch
