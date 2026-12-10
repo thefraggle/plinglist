@@ -2931,9 +2931,14 @@ test('Paket 3: local folders for joined lists, renameFolder, collapsedFolders, a
 
   const indexHtml = fs.readFileSync(path.resolve('app/index.html'), 'utf8');
   assert.match(indexHtml, /id="renameFolderDialog"/);
+  assert.match(indexHtml, /<details id="suggestionsDetails">\s*<summary>/);
+  assert.match(indexHtml, /<details id="completedSection"[^>]*>\s*<summary>/);
   const webAppSrc = fs.readFileSync(path.resolve('app/src/web-app.ts'), 'utf8');
   assert.match(webAppSrc, /findTaskSearchMatchContext\(/);
   assert.match(webAppSrc, /collapsedFolders/);
+  assert.match(webAppSrc, /summary\.append\(summaryTitle,\s*editFolderBtn\)/);
+  assert.match(webAppSrc, /details\.append\(summary,\s*itemsWrap\)/);
+  assert.doesNotMatch(webAppSrc, /details\.append\(summaryRow/);
 });
 
 test('Paket 4: reactivateTask reopens completed tasks without creating duplicates and wires quickAddSuggestions', () => {

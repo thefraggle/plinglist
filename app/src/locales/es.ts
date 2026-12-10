@@ -225,7 +225,7 @@ const es: TranslationDictionary = {
   'sync.error': 'Sincronización en pausa – revisa la conexión o los ajustes',
   'confirm.emptyTrashPrompt': '¿Seguro que quieres vaciar la papelera de forma permanente? No se puede deshacer.',
   'preset.clear': 'Borrar',
-'settings.aboutFooter': 'Plinglist v0.1.58',
+'settings.aboutFooter': 'Plinglist v0.1.59',
   'settings.save': 'Guardar',
   'confirm.deleteTitle': 'Confirmar eliminación',
   'confirm.deleteTaskPrompt': '¿Seguro que quieres eliminar esta tarea?',

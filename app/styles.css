@@ -2000,13 +2000,6 @@ a.link-inline:hover {
   gap: 0.2rem;
 }
 
-.list-folder-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.25rem;
-}
-
 .list-folder-summary {
   flex: 1 1 auto;
   min-width: 0;
@@ -2025,6 +2018,7 @@ a.link-inline:hover {
 }
 
 .list-folder-edit-btn {
+  margin-inline-start: auto;
   min-width: 2.25rem;
   min-height: 2.25rem;
   padding: 0.25rem;

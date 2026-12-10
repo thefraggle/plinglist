@@ -225,7 +225,7 @@ const hi: TranslationDictionary = {
   'sync.error': 'सिंक रुका हुआ है – कनेक्शन या सेटिंग्स जांचें',
   'confirm.emptyTrashPrompt': 'क्या आप वाकई ट्रैश को स्थायी रूप से खाली करना चाहते हैं? इसे पूर्ववत नहीं किया जा सकता।',
   'preset.clear': 'साफ़ करें',
-'settings.aboutFooter': 'Plinglist v0.1.58',
+'settings.aboutFooter': 'Plinglist v0.1.59',
   'settings.save': 'सहेजें',
   'confirm.deleteTitle': 'हटाने की पुष्टि करें',
   'confirm.deleteTaskPrompt': 'क्या आप वाकई इस कार्य को हटाना चाहते हैं?',

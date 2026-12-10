@@ -223,7 +223,7 @@ const ko: TranslationDictionary = {
   'sync.error': '동기화 일시 중지됨 – 연결 또는 설정을 확인하세요',
   'confirm.emptyTrashPrompt': '휴지통을 영구적으로 비우시겠습니까? 이 작업은 되돌릴 수 없습니다.',
   'preset.clear': '지우기',
-'settings.aboutFooter': 'Plinglist v0.1.58',
+'settings.aboutFooter': 'Plinglist v0.1.59',
   'settings.save': '저장',
   'confirm.deleteTitle': '삭제 확인',
   'confirm.deleteTaskPrompt': '이 할 일을 정말 삭제하시겠습니까?',

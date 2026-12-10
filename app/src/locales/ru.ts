@@ -225,7 +225,7 @@ const ru: TranslationDictionary = {
   'sync.error': 'Синхронизация приостановлена – проверьте соединение или настройки',
   'confirm.emptyTrashPrompt': 'Действительно очистить корзину безвозвратно? Это действие нельзя отменить.',
   'preset.clear': 'Очистить',
-'settings.aboutFooter': 'Plinglist v0.1.58',
+'settings.aboutFooter': 'Plinglist v0.1.59',
   'settings.save': 'Сохранить',
   'confirm.deleteTitle': 'Подтвердите удаление',
   'confirm.deleteTaskPrompt': 'Вы действительно хотите удалить эту задачу?',

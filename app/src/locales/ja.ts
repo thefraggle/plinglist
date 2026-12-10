@@ -223,7 +223,7 @@ const ja: TranslationDictionary = {
   'sync.error': '同期が一時停止中 – 接続または設定を確認してください',
   'confirm.emptyTrashPrompt': 'ゴミ箱を完全に空にしますか？この操作は元に戻せません。',
   'preset.clear': 'クリア',
-'settings.aboutFooter': 'Plinglist v0.1.58',
+'settings.aboutFooter': 'Plinglist v0.1.59',
   'settings.save': '保存',
   'confirm.deleteTitle': '削除の確認',
   'confirm.deleteTaskPrompt': 'このタスクを本当に削除しますか？',

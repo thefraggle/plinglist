@@ -1885,10 +1885,7 @@ function initApp(initialLocale: SupportedLocale): void {
         renameFolderDialog?.showModal();
       });
 
-      const summaryRow = document.createElement('div');
-      summaryRow.className = 'list-folder-header';
-      summary.appendChild(summaryTitle);
-      summaryRow.append(summary, editFolderBtn);
+      summary.append(summaryTitle, editFolderBtn);
 
       summary.addEventListener('dragover', (event) => {
         if (draggedListId) {
@@ -1913,7 +1910,7 @@ function initApp(initialLocale: SupportedLocale): void {
       for (const list of folderLists) {
         itemsWrap.appendChild(createCustomListNavButton(list));
       }
-      details.append(summaryRow, itemsWrap);
+      details.append(summary, itemsWrap);
       listsNav.appendChild(details);
     }
     for (const list of ungroupedLists) {
