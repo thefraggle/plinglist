@@ -5,10 +5,10 @@ All notable changes to **Plinglist** are documented in this file.
 ## [0.1.59] - 2026-12-10
 
 ### Deutsch
-- Listen-Ordner in der Seitenleiste rendern `<summary>` nun direkt unter `<details>`, sodass Browser und WebViews kein Fallback-Label „Details“ mehr anzeigen und der Ordner-Pfeil wieder korrekt dreht.
+- Listen-Ordner in der Seitenleiste zeigen statt „Details“ wieder direkt den Ordnernamen und drehen den Ordner-Pfeil beim Auf- und Zuklappen korrekt.
 
 ### English
-- Sidebar list folders now render `<summary>` as a direct child of `<details>`, preventing browsers and WebViews from showing a fallback "Details" disclosure label and restoring folder chevron rotation.
+- Sidebar list folders now display the folder name directly instead of a fallback "Details" label and rotate the folder chevron properly when toggled.
 
 ## [0.1.58] - 2026-12-10
 
