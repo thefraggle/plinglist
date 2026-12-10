@@ -2,6 +2,16 @@
 
 All notable changes to **Plinglist** are documented in this file.
 
+## [0.1.58] - 2026-12-10
+
+### Deutsch
+- Microsoft-Store-Link für Windows (`9PMXSLWXSQ8J`) und zusammengefasster Apple-App-Store-Link (`iOS, iPadOS & macOS`) jetzt direkt in Einstellungen → Über, Hilfe & Schnellstart sowie Teilen & Geräte koppeln verlinkt.
+- Direkt-Link zum Plinglist-Guide in Einstellungen → Über und Hilfe & Schnellstart ergänzt; Hilfetext zum Gerätekoppeln um alle unterstützten Plattformen erweitert.
+
+### English
+- Linked the Windows Microsoft Store release (`9PMXSLWXSQ8J`) and unified the Apple App Store link (`iOS, iPadOS & macOS`) across Settings → About, Help & Quickstart, and Share & Pair Devices.
+- Added direct Guide links in Settings → About and Help & Quickstart, and updated the pairing help copy to list all supported platforms.
+
 ## [0.1.57] - 2026-12-09
 
 ### Deutsch

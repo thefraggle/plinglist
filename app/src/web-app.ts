@@ -43,6 +43,7 @@ import {
   APP_VERSION,
   APTABASE_APP_KEY,
   APTABASE_HOST,
+  WINDOWS_STORE_URL,
   detectNativeOsInfo,
   extractInviteTokenFromInput,
   extractSyncKeyFromInput,
@@ -998,16 +999,25 @@ function initApp(initialLocale: SupportedLocale): void {
     }
 
     const websiteUrl = LOCALE_META[store.locale]?.websiteOriginUrl ?? 'https://plinglist.com';
-    const aboutWebsiteLink = document.getElementById('aboutWebsiteLink') as HTMLAnchorElement | null;
-    if (aboutWebsiteLink) aboutWebsiteLink.href = websiteUrl;
-    const helpWebsiteLink = document.getElementById('helpWebsiteLink') as HTMLAnchorElement | null;
-    if (helpWebsiteLink) helpWebsiteLink.href = websiteUrl;
+    const guideUrl = store.locale === 'de' ? 'https://plinglist.com/de/guide/' : 'https://plinglist.com/guide/';
+    for (const id of ['aboutWebsiteLink', 'helpWebsiteLink']) {
+      const el = document.getElementById(id) as HTMLAnchorElement | null;
+      if (el) el.href = websiteUrl;
+    }
+    for (const id of ['aboutGuideLink', 'helpGuideLink']) {
+      const el = document.getElementById(id) as HTMLAnchorElement | null;
+      if (el) el.href = guideUrl;
+    }
     const storeLocaleSegment = store.locale === 'de' ? 'de' : 'us';
     const appStoreUrl = `https://apps.apple.com/${storeLocaleSegment}/app/plinglist-to-do-checklist/id6839056838`;
-    const aboutIosAppLink = document.getElementById('aboutIosAppLink') as HTMLAnchorElement | null;
-    if (aboutIosAppLink) aboutIosAppLink.href = appStoreUrl;
-    const aboutMacAppLink = document.getElementById('aboutMacAppLink') as HTMLAnchorElement | null;
-    if (aboutMacAppLink) aboutMacAppLink.href = appStoreUrl;
+    for (const id of ['aboutIosAppLink', 'helpIosAppLink', 'shareIosAppLink']) {
+      const el = document.getElementById(id) as HTMLAnchorElement | null;
+      if (el) el.href = appStoreUrl;
+    }
+    for (const id of ['aboutWinAppLink', 'helpWinAppLink', 'shareWinAppLink']) {
+      const el = document.getElementById(id) as HTMLAnchorElement | null;
+      if (el) el.href = WINDOWS_STORE_URL;
+    }
     const aboutRateAppLink = document.getElementById('aboutRateAppLink') as HTMLAnchorElement | null;
     if (aboutRateAppLink) {
       const rateUrl = getStoreRateUrl();

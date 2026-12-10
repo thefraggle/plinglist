@@ -223,7 +223,7 @@ const zhCN: TranslationDictionary = {
   'sync.error': '同步已暂停 – 请检查网络或设置',
   'confirm.emptyTrashPrompt': '确定要永久清空回收站吗？此操作无法撤销。',
   'preset.clear': '清除',
-'settings.aboutFooter': 'Plinglist v0.1.57',
+'settings.aboutFooter': 'Plinglist v0.1.58',
   'settings.save': '保存',
   'confirm.deleteTitle': '确认删除',
   'confirm.deleteTaskPrompt': '确定要删除此任务吗？',

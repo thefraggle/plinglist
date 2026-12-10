@@ -2634,6 +2634,26 @@ test('initApp renders My Day, Trash -> My Day transitions, All grouping, copy ac
       dom.clipboardWrites.some((entry) => entry === 'https://plinglist.de'),
       'aboutShareAppBtn must copy website URL via copyWithFeedback',
     );
+    assert.equal(
+      (dom.elementsById.get('helpIosAppLink') as any)?.href,
+      'https://apps.apple.com/de/app/plinglist-to-do-checklist/id6839056838',
+    );
+    assert.equal(
+      (dom.elementsById.get('shareIosAppLink') as any)?.href,
+      'https://apps.apple.com/de/app/plinglist-to-do-checklist/id6839056838',
+    );
+    assert.equal(
+      (dom.elementsById.get('helpWinAppLink') as any)?.href,
+      'https://apps.microsoft.com/store/detail/9PMXSLWXSQ8J?cid=DevShareMCLPCS',
+    );
+    assert.equal(
+      (dom.elementsById.get('helpGuideLink') as any)?.href,
+      'https://plinglist.com/de/guide/',
+    );
+    assert.equal(
+      (dom.elementsById.get('aboutGuideLink') as any)?.href,
+      'https://plinglist.com/de/guide/',
+    );
 
     // 2) Deep-link startup on ?view=trash&action=new&title=...&due=tomorrow&starred=1 must switch to My Day, clean URL, prefill & focus #newTaskTitle
     const quickDom = setupDom('?view=trash&action=new&title=Milch%20kaufen&due=tomorrow&starred=1');
@@ -2844,6 +2864,19 @@ test('Paket 2: Windows store rate URL, Tauri CSP/deep-link/22 MSIX locales, iOS 
   const indexHtml = fs.readFileSync(path.resolve('app/index.html'), 'utf8');
   assert.match(indexHtml, /id="clearDueDateBtn"/);
   assert.match(indexHtml, /id="clearReminderBtn"/);
+  assert.doesNotMatch(indexHtml, /id="aboutMacAppLink"/);
+  for (const id of ['aboutIosAppLink', 'helpIosAppLink', 'shareIosAppLink']) {
+    assert.match(indexHtml, new RegExp(`id="${id}"[^>]*>iOS, iPadOS &amp; macOS<\\/a>`));
+  }
+  for (const id of ['aboutWinAppLink', 'helpWinAppLink', 'shareWinAppLink']) {
+    assert.match(
+      indexHtml,
+      new RegExp(`id="${id}"[^>]*href="https:\\/\\/apps\\.microsoft\\.com\\/store\\/detail\\/9PMXSLWXSQ8J\\?cid=DevShareMCLPCS"`),
+    );
+  }
+  for (const id of ['aboutGuideLink', 'helpGuideLink']) {
+    assert.match(indexHtml, new RegExp(`id="${id}"[^>]*href="https:\\/\\/plinglist\\.com\\/guide\\/"`));
+  }
 
   const tauriConf = JSON.parse(fs.readFileSync(path.resolve('src-tauri/tauri.conf.json'), 'utf8')) as {
     app: { security: { csp: string | null } };

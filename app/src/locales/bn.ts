@@ -225,7 +225,7 @@ const bn: TranslationDictionary = {
   'sync.error': 'সিঙ্ক বিরতি – সংযোগ বা সেটিংস পরীক্ষা করুন',
   'confirm.emptyTrashPrompt': 'আপনি কি নিশ্চিতভাবে ট্র্যাশ স্থায়ীভাবে খালি করতে চান? এটি পূর্বাবস্থায় ফেরানো যাবে না।',
   'preset.clear': 'মুছুন',
-'settings.aboutFooter': 'Plinglist v0.1.57',
+'settings.aboutFooter': 'Plinglist v0.1.58',
   'settings.save': 'সংরক্ষণ করুন',
   'confirm.deleteTitle': 'মুছে ফেলা নিশ্চিত করুন',
   'confirm.deleteTaskPrompt': 'আপনি কি সত্যিই এই কাজটি মুছে ফেলতে চান?',

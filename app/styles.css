@@ -2117,8 +2117,16 @@ a.link-inline:hover {
   text-underline-offset: 2px;
 }
 
-.help-website-row {
+.help-apps-row {
   margin-top: 0.75rem;
+}
+
+.help-website-row {
+  margin-top: 0.35rem;
+}
+
+.share-apps-row {
+  margin-top: 0.5rem;
 }
 
 .completed-actions-row {

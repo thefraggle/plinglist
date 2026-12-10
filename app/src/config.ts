@@ -2,13 +2,15 @@ export const DEFAULT_SERVER_URL = 'https://api.plinglist.app';
 export const OFFICIAL_APP_ORIGIN = 'https://plinglist.app';
 export const APTABASE_HOST = 'https://telemetry-apps.goork.de';
 export const APTABASE_APP_KEY = 'A-SH-5202606573';
-export const APP_VERSION = '0.1.57';
+export const APP_VERSION = '0.1.58';
 export const IOS_APP_STORE_REVIEW_URL =
   'https://apps.apple.com/app/id6839056838?action=write-review';
 export const ANDROID_PLAY_STORE_URL =
   'https://play.google.com/store/apps/details?id=de.goork.plinglist';
 export const WINDOWS_STORE_REVIEW_URL =
   'https://apps.microsoft.com/detail/9PMXSLWXSQ8J';
+export const WINDOWS_STORE_URL =
+  'https://apps.microsoft.com/store/detail/9PMXSLWXSQ8J?cid=DevShareMCLPCS';
 
 /**
  * Diagnostic telemetry is strictly limited to the official hosted plinglist.app instance.

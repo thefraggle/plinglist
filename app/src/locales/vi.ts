@@ -225,7 +225,7 @@ const vi: TranslationDictionary = {
   'sync.error': 'Đồng bộ tạm dừng – kiểm tra kết nối hoặc cài đặt',
   'confirm.emptyTrashPrompt': 'Bạn có chắc muốn dọn sạch thùng rác vĩnh viễn không? Không thể hoàn tác thao tác này.',
   'preset.clear': 'Xóa',
-'settings.aboutFooter': 'Plinglist v0.1.57',
+'settings.aboutFooter': 'Plinglist v0.1.58',
   'settings.save': 'Lưu',
   'confirm.deleteTitle': 'Xác nhận xóa',
   'confirm.deleteTaskPrompt': 'Bạn có chắc muốn xóa công việc này không?',

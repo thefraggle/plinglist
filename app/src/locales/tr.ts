@@ -225,7 +225,7 @@ const tr: TranslationDictionary = {
   'sync.error': 'Eşitleme duraklatıldı – bağlantıyı veya ayarları kontrol edin',
   'confirm.emptyTrashPrompt': 'Çöp kutusunu kalıcı olarak boşaltmak istediğinizden emin misiniz? Bu işlem geri alınamaz.',
   'preset.clear': 'Temizle',
-'settings.aboutFooter': 'Plinglist v0.1.57',
+'settings.aboutFooter': 'Plinglist v0.1.58',
   'settings.save': 'Kaydet',
   'confirm.deleteTitle': 'Silmeyi onayla',
   'confirm.deleteTaskPrompt': 'Bu görevi gerçekten silmek istiyor musunuz?',

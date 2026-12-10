@@ -225,7 +225,7 @@ const pt: TranslationDictionary = {
   'sync.error': 'Sincronização pausada – verifique a conexão ou configurações',
   'confirm.emptyTrashPrompt': 'Deseja mesmo esvaziar a lixeira permanentemente? Isso não pode ser desfeito.',
   'preset.clear': 'Limpar',
-'settings.aboutFooter': 'Plinglist v0.1.57',
+'settings.aboutFooter': 'Plinglist v0.1.58',
   'settings.save': 'Salvar',
   'confirm.deleteTitle': 'Confirmar exclusão',
   'confirm.deleteTaskPrompt': 'Deseja mesmo excluir esta tarefa?',
