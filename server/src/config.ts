@@ -10,6 +10,8 @@ export interface ServerConfig {
   cloudExtensionEnabled: boolean;
   cloudEnforceEntitlements: boolean;
   cloudWebhookSecret: string;
+  stripeWebhookSecret: string;
+  revenuecatWebhookSecret: string;
   publicBaseUrl: string;
   appleTeamId: string;
   appBundleId: string;
@@ -29,6 +31,8 @@ export function loadServerConfig(env: Record<string, string | undefined> = proce
     cloudExtensionEnabled: env.CLOUD_EXTENSION_ENABLED === 'true',
     cloudEnforceEntitlements: env.CLOUD_ENFORCE_ENTITLEMENTS === 'true',
     cloudWebhookSecret: env.CLOUD_WEBHOOK_SECRET?.trim() || '',
+    stripeWebhookSecret: env.STRIPE_WEBHOOK_SECRET?.trim() || '',
+    revenuecatWebhookSecret: env.REVENUECAT_WEBHOOK_SECRET?.trim() || '',
     publicBaseUrl: (env.PUBLIC_BASE_URL?.trim() || 'http://localhost:8080').replace(/\/+$/, ''),
     appleTeamId: env.APPLE_TEAM_ID?.trim() || '296C735W8C',
     appBundleId: env.APP_BUNDLE_ID?.trim() || 'de.goork.plinglist',

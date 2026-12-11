@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import {
   HlcClock,
+  MERGEABLE_FIELDS,
   SCRUBBED_TOMBSTONE_MAX_AGE_DAYS,
   SHARED_RECENTLY_COMPLETED_WINDOW_MS,
   compareHlc,
@@ -1126,4 +1127,77 @@ test('extractHashtags supports Cyrillic, CJK, Devanagari, and Vietnamese scripts
     extractHashtags('Milch #покупки #買い物 #खरीदारी #muasắm'),
     ['#покупки', '#買い物', '#खरीदारी', '#muasắm'],
   );
+});
+
+test('HlcClock rolls over counter > 99999 into wallMs + 1 on now() and receive()', () => {
+  assert.equal(MERGEABLE_FIELDS.length, 14);
+  const clock = new HlcClock('dev-roll', 1_000_000, 99_999);
+  const rolled = clock.now(1_000_000);
+  assert.equal(rolled, formatHlc(1_000_001, 0, 'dev-roll'));
+
+  const remoteMax = formatHlc(2_000_000, 99_999, 'dev-remote');
+  const clock2 = new HlcClock('dev-roll', 2_000_000, 10);
+  const received = clock2.receive(remoteMax, 2_000_000);
+  assert.equal(received, formatHlc(2_000_001, 0, 'dev-roll'));
+});
+
+test('importPlinglistBackupJson preserves completionHistory and importMicrosoftToDoJson normalizes reminder timezones', () => {
+  const backup = exportPlinglistBackupJson(
+    [
+      {
+        id: 'l-1',
+        title: 'Einkauf',
+        folder: null,
+        shared: false,
+        inviteToken: null,
+        createdAt: '2026-12-01T10:00:00Z',
+        updatedAt: '2026-12-01T10:00:00Z',
+        deletedAt: null,
+        hlc: '000000000001000:00000:dev-1',
+      },
+    ],
+    [
+      makeTask({
+        id: 't-1',
+        listId: 'l-1',
+        title: 'Milch',
+        completionHistory: ['2026-11-20', '2026-11-27', '2026-12-04'],
+      }),
+    ],
+  );
+  const imported = importPlinglistBackupJson(backup, '000000000001000:00000:dev-1');
+  assert.deepEqual(imported.tasks[0]?.completionHistory, [
+    '2026-11-20',
+    '2026-11-27',
+    '2026-12-04',
+  ]);
+
+  const msTodoJson = JSON.stringify({
+    lists: [
+      {
+        id: 'ms-l-1',
+        displayName: 'Tasks',
+        tasks: [
+          {
+            id: 'ms-t-1',
+            title: 'UTC Reminder',
+            isReminderOn: true,
+            reminderDateTime: { dateTime: '2026-12-10T09:00:00.0000000', timeZone: 'UTC' },
+          },
+          {
+            id: 'ms-t-2',
+            title: 'Berlin Local Reminder',
+            isReminderOn: true,
+            reminderDateTime: {
+              dateTime: '2026-12-10T09:00:00.0000000',
+              timeZone: 'Europe/Berlin',
+            },
+          },
+        ],
+      },
+    ],
+  });
+  const msImported = importMicrosoftToDoJson(msTodoJson, '000000000001000:00000:dev-1');
+  assert.equal(msImported.tasks[0]?.reminderAt, '2026-12-10T09:00:00.000Z');
+  assert.equal(msImported.tasks[1]?.reminderAt, '2026-12-10T09:00');
 });

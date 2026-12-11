@@ -36,7 +36,7 @@ flowchart TB
     end
 
     subgraph Server["Self-Hosted Sync Server (server/)"]
-        HTTP["Node 22 HTTP Server\n(/api/health, /api/v1/sync, /api/v1/events, /api/v1/invites, 404)"]
+        HTTP["Node 22 HTTP Server\n(/api/health, /api/v1/sync, /api/v1/events, /api/v1/snapshots, /api/v1/invites, /robots.txt, 404)"]
         Repo["SqliteSyncRepository\n(node:sqlite WAL Mode)"]
         HTTP --> Repo
         Repo --> HLC
@@ -97,6 +97,9 @@ PRAGMA busy_timeout = 5000;
 | `GET /api/health` | Liveness & healthcheck | Returns `{ status: "ok", service: "plinglist-app", cloudExtensionEnabled }` |
 | `POST /api/v1/sync` | Idempotent HLC delta push & pull | Validates payload schema/bounds, enforces source/target list ownership on task moves, rate-limited (240 req/min/IP), returns `403 PRO_ENTITLEMENT_REQUIRED` when `CLOUD_ENFORCE_ENTITLEMENTS=true` without active entitlement |
 | `GET /api/v1/events` | Real-time SSE wakeup stream | Subscribes to 1..64 128-bit SHA-256 topic hashes (`ws` / `inv`) + optional `client` ID for self-echo suppression; streams zero task data (`event: sync` pokes + `25 s` `: ping` keepalive), `X-Accel-Buffering: no`, and 24 concurrent streams/IP cap |
+| `GET` / `POST /api/v1/snapshots` | List workspace snapshots | Reads `syncKey` from `Authorization: Bearer`, `POST` JSON body `{ syncKey }`, or query param; returns 30-day compressed snapshot metadata |
+| `POST /api/v1/snapshots/:id/restore` | Restore workspace snapshot | Restores a snapshot and resets all 14 `MERGEABLE_FIELDS` `fieldHlcs` entries cleanly |
+| `GET /robots.txt` | Crawler policy | Returns `User-agent: *` / `Allow: /` |
 | `DELETE /api/v1/sync` | GDPR workspace erasure | Deletes all lists owned by `syncKey` / `userId`, their tasks, and entitlements, returning `{ ok: true, deletedLists }` |
 | `POST /api/v1/invites/:token/join` | Resolve shared list invite | Rate-limited (60 req/min/IP); returns `{ list }` or `404 INVITE_NOT_FOUND` |
 | `GET /join/:token` | Browser invite entry | `302` redirect to `${PUBLIC_BASE_URL}/?join=<token>` |

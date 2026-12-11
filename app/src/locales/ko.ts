@@ -72,7 +72,7 @@ const ko: TranslationDictionary = {
     '클라우드 동기화를 켜면(설정 → 동기화 및 가져오기에서 언제든 전환 가능) 기기 간 동기화 및 공유 목록 제공 목적에 한해 독일 내 서버(Contabo GmbH, GDPR 제28조 DPA 체결)에 가명화된 Sync Key 또는 초대 토큰으로 저장됩니다(GDPR 제6조(1)(b)/(f)). 복구와 연결을 위해 30일 압축 스냅샷과 가명화된 연결 정보를 보관합니다. 삭제된 항목은 7일간 휴지통에 보관된 후 텍스트 내용이 자동 삭제되며, 언제든 휴지통을 비우거나 로컬·서버의 모든 데이터를 삭제할 수 있습니다.',
   'legal.priv4Heading': '4. 익명 진단 텔레메트리 (Aptabase)',
   'legal.priv4Body':
-    '공식 클라우드(plinglist.app 또는 api.plinglist.app을 사용하는 iOS/macOS/Android/Windows 네이티브 앱) 이용 시에만 독일 내 자체 호스팅 쿠키리스 Aptabase 분석(telemetry-apps.goork.de)을 실행합니다: 실행 횟수, 플랫폼/버전, 익명 기능 카운터만 집계합니다(app_started, task_created, task_completed, list_created, list_shared, list_joined, device_paired, import_completed; GDPR 제6조(1)(f)). 할 일 제목, 목록 이름, 메모, Sync Key는 절대 전송되지 않습니다. 설정 → 일반에서 언제든 끌 수 있으며 자체 호스팅 시 항상 비활성화됩니다.',
+    '공식 클라우드(plinglist.app 또는 api.plinglist.app을 사용하는 iOS/macOS/Android/Windows 네이티브 앱) 이용 시에만 독일 내 자체 호스팅 쿠키리스 Aptabase 분석(telemetry-apps.goork.de)을 실행합니다: 실행 횟수, 플랫폼/버전, 익명 기능 카운터만 집계합니다(app_started, task_created, task_completed, list_created, list_shared, list_joined, device_paired, import_completed, app_shared; GDPR 제6조(1)(f)). 할 일 제목, 목록 이름, 메모, Sync Key는 절대 전송되지 않습니다. 설정 → 일반에서 언제든 끌 수 있으며 자체 호스팅 시 항상 비활성화됩니다.',
   'legal.priv5Heading': '5. 정보주체의 권리 (GDPR)',
   'legal.priv5Body':
     '귀하는 열람권(제15조), 정정권(제16조), 삭제권(제17조), 처리 제한권(제18조), 데이터 이동권(제20조), 반대권(제21조) 및 개인정보 감독기구(예: LDI NRW)에 이의를 제기할 권리가 있습니다.',

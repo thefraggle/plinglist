@@ -12,7 +12,7 @@ export interface ParsedHlc {
   nodeId: string;
 }
 
-const MERGEABLE_FIELDS: readonly MergeableTaskField[] = [
+export const MERGEABLE_FIELDS: readonly MergeableTaskField[] = [
   'listId',
   'title',
   'completed',
@@ -66,12 +66,13 @@ export class HlcClock {
   private counter = 0;
   private readonly nodeId: string;
 
-  constructor(nodeId: string, initialWallMs = 0) {
+  constructor(nodeId: string, initialWallMs = 0, initialCounter = 0) {
     if (!nodeId.trim()) {
       throw new Error('HlcClock requires a non-empty nodeId');
     }
     this.nodeId = nodeId;
     this.wallMs = initialWallMs;
+    this.counter = initialCounter;
   }
 
   now(physicalWallMs = Date.now()): HlcTimestamp {
@@ -80,6 +81,10 @@ export class HlcClock {
       this.counter = 0;
     } else {
       this.counter += 1;
+      if (this.counter > 99_999) {
+        this.wallMs += 1;
+        this.counter = 0;
+      }
     }
     return formatHlc(this.wallMs, this.counter, this.nodeId);
   }
@@ -98,7 +103,12 @@ export class HlcClock {
       this.counter = 0;
     }
 
-    this.wallMs = maxWall;
+    if (this.counter > 99_999) {
+      this.wallMs = maxWall + 1;
+      this.counter = 0;
+    } else {
+      this.wallMs = maxWall;
+    }
     return formatHlc(this.wallMs, this.counter, this.nodeId);
   }
 }

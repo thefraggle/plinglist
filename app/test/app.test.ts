@@ -2967,3 +2967,110 @@ test('Paket 4: reactivateTask reopens completed tasks without creating duplicate
   assert.match(webAppSrc, /getQuickAddSuggestions\(/);
   assert.match(webAppSrc, /store\.reactivateTask\(/);
 });
+
+test('Paket 1 build & platform: clean-clone build-app fallback, Windows CI cloud overlay order, and Rust locale fallback', () => {
+  const buildWin = fs.readFileSync(path.resolve('.github/workflows/build-windows.yml'), 'utf8');
+  const overlayIdx = buildWin.indexOf('Checkout private cloud brand overlay');
+  const testIdx = buildWin.indexOf('Run unit tests & build web bundle');
+  assert.ok(overlayIdx !== -1 && testIdx !== -1 && overlayIdx < testIdx);
+  assert.match(buildWin, /generate-brand-icons\.mjs/);
+
+  const libRs = fs.readFileSync(path.resolve('src-tauri/src/lib.rs'), 'utf8');
+  assert.match(libRs, /LC_ALL/);
+  assert.match(libRs, /LC_MESSAGES/);
+
+  const buildScript = fs.readFileSync(path.resolve('scripts/build-app.mjs'), 'utf8');
+  assert.match(buildScript, /apple-touch-icon\.png/);
+  assert.match(buildScript, /icon-192\.png/);
+  assert.match(buildScript, /icon-512\.png/);
+  assert.match(buildScript, /pling\.wav/);
+});
+
+test('Paket 2 store & UI hardening: workspace isolation, pairWithSyncKey rollback, quick-add, IME, a11y, manifest, sw, locales', async () => {
+  const storage = createMemoryStorage();
+  const storeA = new PlinglistStore({ storage, locale: 'de' });
+  const initialKey = storeA.syncKey;
+  storeA.addTask({ listId: storeA.getDefaultTasksListId(), title: 'Old workspace task' });
+
+  // Simulate another tab pairing to a new syncKey and persisting different data
+  const storeB = new PlinglistStore({ storage, locale: 'de' });
+  storeB.setSyncKey('pling-new-workspace-1234-5678');
+  storeB.addTask({ listId: storeB.getDefaultTasksListId(), title: 'New workspace task' });
+  assert.notEqual(storeB.syncKey, initialKey);
+
+  // reloadFromStorage on storeA should adopt the new syncKey cleanly without keeping Old workspace task
+  assert.equal(storeA.reloadFromStorage(), true);
+  assert.equal(storeA.syncKey, 'pling-new-workspace-1234-5678');
+  assert.equal(
+    storeA.tasks.some((t) => t.title === 'Old workspace task'),
+    false,
+  );
+  assert.equal(
+    storeA.tasks.some((t) => t.title === 'New workspace task'),
+    true,
+  );
+
+  // pairWithSyncKey rolls back on failed sync (e.g. offline/500)
+  const beforeKey = storeA.syncKey;
+  const beforeCount = storeA.tasks.length;
+  const failingFetch: typeof fetch = async () => new Response('fail', { status: 503 });
+  const pairResult = await storeA.pairWithSyncKey('pling-failed-pair-key-9999', failingFetch);
+  assert.equal(pairResult.synced, false);
+  assert.equal(storeA.syncKey, beforeKey);
+  assert.equal(storeA.tasks.length, beforeCount);
+
+  // duplicateList preserves effective local folder of foreign joined list
+  const foreign: TaskList = {
+    id: 'foreign-dup-1',
+    title: 'Shared Team',
+    folder: null,
+    shared: true,
+    inviteToken: 'inv-dup-1',
+    accessRole: 'editor',
+    createdAt: '2026-12-01T10:00:00Z',
+    updatedAt: '2026-12-01T10:00:00Z',
+    deletedAt: null,
+    hlc: '000000000001000:00000:owner-1',
+  };
+  storeA.lists.push(foreign);
+  storeA.setListFolder(foreign.id, 'Work');
+  const dup = storeA.duplicateList(foreign.id, 'Shared Team Copy');
+  assert.equal(dup.folder, 'Work');
+
+  // Web-app & UI source checks
+  const webAppSrc = fs.readFileSync(path.resolve('app/src/web-app.ts'), 'utf8');
+  assert.match(webAppSrc, /pairWithSyncKey\(/);
+  assert.match(webAppSrc, /pointerdown/);
+  assert.match(webAppSrc, /presentation/);
+  assert.match(webAppSrc, /isComposing/);
+  assert.match(webAppSrc, /toReversed\(\)/);
+  assert.match(webAppSrc, /renameFolderDialog/);
+  assert.match(webAppSrc, /tabIndex\s*=\s*isSelected\s*\?\s*0\s*:\s*-1/);
+
+  const indexHtml = fs.readFileSync(path.resolve('app/index.html'), 'utf8');
+  assert.match(indexHtml, /aria-controls="listsTabPanel"/);
+  assert.match(indexHtml, /aria-controls="syncTabPanel"/);
+  assert.match(indexHtml, /tabindex="-1"/);
+
+  const stylesCss = fs.readFileSync(path.resolve('app/styles.css'), 'utf8');
+  assert.match(stylesCss, /\.link-btn:hover/);
+  assert.match(stylesCss, /min-height:\s*2\.75rem/);
+
+  const manifest = JSON.parse(fs.readFileSync(path.resolve('app/manifest.webmanifest'), 'utf8')) as {
+    icons: Array<{ src: string; type?: string }>;
+  };
+  assert.ok(manifest.icons.some((icon) => icon.src.includes('icon-192.png')));
+  assert.ok(manifest.icons.some((icon) => icon.src.includes('icon-512.png')));
+
+  const swJs = fs.readFileSync(path.resolve('app/sw.js'), 'utf8');
+  assert.match(swJs, /url\.searchParams\.has\('key'\)/);
+  assert.match(swJs, /navigate/);
+
+  const i18nSrc = fs.readFileSync(path.resolve('app/src/i18n.ts'), 'utf8');
+  assert.match(i18nSrc, /\bapp_shared\b/);
+  const localesDir = path.resolve('app/src/locales');
+  for (const file of fs.readdirSync(localesDir).filter((f) => f.endsWith('.ts'))) {
+    const content = fs.readFileSync(path.join(localesDir, file), 'utf8');
+    assert.match(content, /\bapp_shared\b/, `missing app_shared in ${file}`);
+  }
+});

@@ -3,18 +3,28 @@ import zlib from 'node:zlib';
 import {
   FREE_MAX_DEVICES,
   FREE_MAX_OWNED_SHARED_LISTS,
+  MERGEABLE_FIELDS,
   PRO_SNAPSHOT_RETENTION_DAYS,
   HlcClock,
   compareHlc,
   deriveSyncTopic,
   mergeListLww,
   mergeTaskLww,
+  type FieldHlcMap,
   type HlcTimestamp,
   type ListAccessRole,
   type TaskItem,
   type TaskList,
   type WorkspaceSnapshotMeta,
 } from '../../packages/core/src/index.ts';
+
+export function buildRestoredFieldHlcs(hlc: HlcTimestamp): FieldHlcMap {
+  const fieldHlcs: FieldHlcMap = {};
+  for (const field of MERGEABLE_FIELDS) {
+    fieldHlcs[field] = hlc;
+  }
+  return fieldHlcs;
+}
 
 export type CloudEntitlementGuard = (userId: string) => Promise<boolean> | boolean;
 
@@ -829,17 +839,7 @@ export class InMemorySyncRepository implements SyncRepository {
         deletedAt: null,
         updatedAt: nowIso,
         hlc,
-        fieldHlcs: {
-          ...task.fieldHlcs,
-          title: hlc,
-          note: hlc,
-          steps: hlc,
-          dueDate: hlc,
-          reminderAt: hlc,
-          myDayDate: hlc,
-          starred: hlc,
-          deletedAt: hlc,
-        },
+        fieldHlcs: buildRestoredFieldHlcs(hlc),
       });
       collectListSyncTopics(changedTopics, cleanKey, this.listsById.get(task.listId));
       maxHlc = pickHigherHlc(maxHlc, hlc);

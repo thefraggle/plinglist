@@ -95,10 +95,32 @@ function normalizeIsoDate(raw: string | null | undefined): string | null {
   return match ? match[0] : null;
 }
 
-function normalizeIsoDateTime(raw: string | null | undefined): string | null {
+function normalizeIsoDateTime(
+  raw: string | null | undefined,
+  timeZone?: string | null,
+): string | null {
   if (!raw) return null;
-  const match = raw.match(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/);
-  return match ? match[0] : null;
+  const trimmed = raw.trim();
+  const hasExplicitOffset = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(trimmed);
+  if (hasExplicitOffset) {
+    const parsed = new Date(trimmed);
+    return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
+  }
+  const match = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?/);
+  if (!match) return null;
+  if (timeZone?.trim().toUpperCase() === 'UTC') {
+    return new Date(
+      Date.UTC(
+        Number(match[1]),
+        Number(match[2]) - 1,
+        Number(match[3]),
+        Number(match[4]),
+        Number(match[5]),
+        Number(match[6] ?? '0'),
+      ),
+    ).toISOString();
+  }
+  return `${match[1]}-${match[2]}-${match[3]}T${match[4]}:${match[5]}`;
 }
 
 export function importWunderlistJson(rawJson: string, nowHlc: HlcTimestamp): ImportResult {
@@ -213,7 +235,10 @@ export function importMicrosoftToDoJson(rawJson: string, nowHlc: HlcTimestamp): 
         reminderAt:
           rawTask.isReminderOn === false
             ? null
-            : normalizeIsoDateTime(rawTask.reminderDateTime?.dateTime),
+            : normalizeIsoDateTime(
+                rawTask.reminderDateTime?.dateTime,
+                rawTask.reminderDateTime?.timeZone,
+              ),
         recurrence: mapRecurrence(rawTask.recurrence?.pattern?.type),
         note: rawTask.body?.content ?? '',
         steps,
@@ -728,6 +753,9 @@ export function importPlinglistBackupJson(
         : [],
       assignee: task.assignee ?? null,
       position: typeof task.position === 'number' ? task.position : undefined,
+      completionHistory: Array.isArray(task.completionHistory)
+        ? task.completionHistory.filter((d): d is string => typeof d === 'string')
+        : undefined,
       createdAt: task.createdAt || nowIso,
       updatedAt: nowIso,
       deletedAt: null,

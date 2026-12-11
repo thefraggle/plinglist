@@ -26,7 +26,7 @@ plinglist/
 ├── server/              # Node 22 HTTP static + SQLite WAL sync server, .well-known & invite endpoints
 │   └── src/
 │       ├── config.ts
-│       ├── index.ts     # HTTP server (/api/health, /api/v1/sync [POST/DELETE], /api/v1/events [SSE], /api/v1/invites, /join/:token, /.well-known/*, 404)
+│       ├── index.ts     # HTTP server (/api/health, /api/v1/sync [POST/DELETE], /api/v1/events [SSE], /api/v1/snapshots, /api/v1/invites, /join/:token, /.well-known/*, /robots.txt, 404)
 │       ├── sqlite-repo.ts
 │       └── sync-engine.ts
 ├── app/                 # 22-language local-first Web-App & PWA (index.html, styles.css, store.ts, web-app.ts, i18n.ts, locales/, sw.js)
@@ -97,11 +97,11 @@ docker compose up -d --build
 
 ## Documentation & Governance
 
-- [ARCHITECTURE.md](ARCHITECTURE.md) — System diagram, HLC conflict resolution, SQLite WAL schema, and API contract
-- [CHANGELOG.md](CHANGELOG.md) — Release history (`v0.1.0` – `v0.1.49`)
-- [CONTRIBUTING.md](CONTRIBUTING.md) — Coding, TDD, and i18n guidelines
-- [SECURITY.md](SECURITY.md) — Vulnerability disclosure policy
-- [TRADEMARK.md](TRADEMARK.md) — Mandatory rebranding policy for forks and public deployments
+- [ARCHITECTURE.md](ARCHITECTURE.md) · System diagram, HLC conflict resolution, SQLite WAL schema, and API contract
+- [CHANGELOG.md](CHANGELOG.md) · Release history (`v0.1.0` to `v0.1.59`)
+- [CONTRIBUTING.md](CONTRIBUTING.md) · Coding, TDD, and i18n guidelines
+- [SECURITY.md](SECURITY.md) · Vulnerability disclosure policy
+- [TRADEMARK.md](TRADEMARK.md) · Mandatory rebranding policy for forks and public deployments
 
 ---
 

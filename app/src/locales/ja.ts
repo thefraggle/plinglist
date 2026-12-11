@@ -72,7 +72,7 @@ const ja: TranslationDictionary = {
     'クラウド同期を有効にすると（設定 → 同期とインポート でいつでも切替可能）、リストとタスクは端末同期および共有リスト提供のためだけに、ドイツ国内サーバー（Contabo GmbH、GDPR 第28条に基づくDPA締結）上に匿名化された Sync Key または招待トークンで保存されます（GDPR 第6条(1)(b)/(f)）。復旧用に30日間の圧縮スナップショットと匿名化された端末・共有リスト紐付けを保持します。削除項目は7日間ゴミ箱に残った後、テキスト内容が自動消去されます。ゴミ箱を今すぐ空にするか、ローカルおよびサーバー上の全データをいつでも削除できます。',
   'legal.priv4Heading': '4. 匿名診断テレメトリ（Aptabase）',
   'legal.priv4Body':
-    '公式クラウド（plinglist.app または api.plinglist.app を利用する iOS/macOS/Android/Windows ネイティブアプリ）利用時に限り、ドイツ国内で Cookie 不要の独自 Aptabase 解析（telemetry-apps.goork.de）を運用しています：起動回数、プラットフォーム/バージョン、匿名機能カウンターのみを集計します（app_started, task_created, task_completed, list_created, list_shared, list_joined, device_paired, import_completed; GDPR 第6条(1)(f)）。タスク名、リスト名、メモ、Sync Key は一切送信されません。設定 → 一般 でいつでも無効化でき、セルフホスト時は常に無効です。',
+    '公式クラウド（plinglist.app または api.plinglist.app を利用する iOS/macOS/Android/Windows ネイティブアプリ）利用時に限り、ドイツ国内で Cookie 不要の独自 Aptabase 解析（telemetry-apps.goork.de）を運用しています：起動回数、プラットフォーム/バージョン、匿名機能カウンターのみを集計します（app_started, task_created, task_completed, list_created, list_shared, list_joined, device_paired, import_completed, app_shared; GDPR 第6条(1)(f)）。タスク名、リスト名、メモ、Sync Key は一切送信されません。設定 → 一般 でいつでも無効化でき、セルフホスト時は常に無効です。',
   'legal.priv5Heading': '5. お客様の権利 (GDPR)',
   'legal.priv5Body':
     'お客様にはアクセス権（第15条）、訂正権（第16条）、消去権（第17条）、処理制限権（第18条）、データポータビリティ権（第20条）、異議申立権（第21条）、およびデータ保護監督機関（例：LDI NRW）への苦情申立権があります。',

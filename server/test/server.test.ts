@@ -1,6 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { deriveSyncTopic, formatHlc, type TaskItem } from '../../packages/core/src/index.ts';
+import crypto from 'node:crypto';
+import {
+  MERGEABLE_FIELDS,
+  deriveSyncTopic,
+  formatHlc,
+  type TaskItem,
+} from '../../packages/core/src/index.ts';
 import {
   EntitlementRequiredError,
   InMemorySyncRepository,
@@ -1439,6 +1445,132 @@ test('server supports English OG tags via Accept-Language and SQLite HLC delta p
       server.close((err) => (err ? reject(err) : resolve())),
     );
     fs.rmSync(tmpDist, { recursive: true, force: true });
+    repo.close();
+  }
+});
+
+test('Paket 1 server hardening: strict sync validation, 14-field restoreSnapshot, snapshots auth, robots.txt, ?key=, Stripe HMAC', async () => {
+  const repo = new SqliteSyncRepository(':memory:');
+  const stripeSecret = 'whsec_test_secret_123';
+  const server = createServerApp(
+    loadServerConfig({
+      PORT: '0',
+      CLOUD_EXTENSION_ENABLED: 'true',
+      STRIPE_WEBHOOK_SECRET: stripeSecret,
+    }),
+    repo,
+  );
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+
+  try {
+    const port = (server.address() as AddressInfo).port;
+    const baseUrl = `http://127.0.0.1:${port}`;
+    const h1 = formatHlc(1000, 0, 'dev-1');
+
+    // 1. Strict validateSyncRequest checks
+    for (const invalidBody of [
+      { userId: 'dev-1', listIds: [], clientTasks: [{ ...makeTask('t1', 'not-an-hlc') }] },
+      {
+        userId: 'dev-1',
+        listIds: [],
+        clientLists: [{ ...makeList('l1', h1), title: 123 }],
+        clientTasks: [],
+      },
+      {
+        userId: 'dev-1',
+        listIds: [],
+        clientTasks: [{ ...makeTask('t1', h1), steps: [{ id: 's1', title: 42, completed: false }] }],
+      },
+      {
+        userId: 'dev-1',
+        listIds: [],
+        clientTasks: [{ ...makeTask('t1', h1), fieldHlcs: { title: 'bad-hlc' } }],
+      },
+    ]) {
+      const badRes = await fetch(`${baseUrl}/api/v1/sync`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(invalidBody),
+      });
+      assert.equal(badRes.status, 400);
+    }
+
+    // 2. restoreSnapshot resets all 14 fieldHlcs
+    const syncKey = 'pling-restore-14-fields';
+    await repo.applyAndPullDeltas({
+      userId: 'dev-1',
+      syncKey,
+      listIds: ['l1'],
+      clientLists: [makeList('l1', h1)],
+      clientTasks: [makeTask('t1', h1, { listId: 'l1', dueDate: '2026-12-20' })],
+    });
+    const snaps = await repo.listSnapshots(syncKey);
+    assert.ok(snaps.length >= 1);
+    const restored = await repo.restoreSnapshot(syncKey, snaps[0].id, 'l1');
+    assert.equal(restored.restoredTasks, 1);
+    const pulled = await repo.applyAndPullDeltas({
+      userId: 'dev-1',
+      syncKey,
+      listIds: ['l1'],
+      clientLists: [],
+      clientTasks: [],
+    });
+    const restoredTask = pulled.serverTasks.find((t) => t.id === 't1');
+    assert.ok(restoredTask?.fieldHlcs);
+    for (const field of MERGEABLE_FIELDS) {
+      assert.ok(restoredTask.fieldHlcs[field], `missing fieldHlc for ${field}`);
+    }
+
+    // 3. GET /api/v1/snapshots via Authorization: Bearer and POST /api/v1/snapshots via JSON body
+    const snapGetRes = await fetch(`${baseUrl}/api/v1/snapshots`, {
+      headers: { Authorization: `Bearer ${syncKey}` },
+    });
+    assert.equal(snapGetRes.status, 200);
+    const snapPostRes = await fetch(`${baseUrl}/api/v1/snapshots`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ syncKey }),
+    });
+    assert.equal(snapPostRes.status, 200);
+
+    // 4. GET /robots.txt
+    const robotsRes = await fetch(`${baseUrl}/robots.txt`);
+    assert.equal(robotsRes.status, 200);
+    assert.match(await robotsRes.text(), /User-agent:\s*\*/);
+
+    // 5. ?key= triggers no-store + no-referrer
+    const keyRes = await fetch(`${baseUrl}/?key=pling-test-key`);
+    assert.equal(keyRes.headers.get('cache-control'), 'no-store');
+    assert.equal(keyRes.headers.get('referrer-policy'), 'no-referrer');
+
+    // 6. Stripe webhook HMAC-SHA256 verification
+    const payload = JSON.stringify({
+      type: 'checkout.session.completed',
+      userId: syncKey,
+      priceTier: 'lifetime',
+    });
+    const badWebhook = await fetch(`${baseUrl}/api/v1/cloud/webhooks/stripe`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Stripe-Signature': 't=1,v1=deadbeef' },
+      body: payload,
+    });
+    assert.equal(badWebhook.status, 401);
+
+    const ts = Math.floor(Date.now() / 1000);
+    const sig = crypto
+      .createHmac('sha256', stripeSecret)
+      .update(`${ts}.${payload}`)
+      .digest('hex');
+    const goodWebhook = await fetch(`${baseUrl}/api/v1/cloud/webhooks/stripe`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Stripe-Signature': `t=${ts},v1=${sig}` },
+      body: payload,
+    });
+    assert.equal(goodWebhook.status, 200);
+  } finally {
+    await new Promise<void>((resolve, reject) =>
+      server.close((err) => (err ? reject(err) : resolve())),
+    );
     repo.close();
   }
 });

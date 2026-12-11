@@ -4,7 +4,7 @@ import http, { type IncomingMessage, type ServerResponse } from 'node:http';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { loadServerConfig, type ServerConfig } from './config.ts';
-import { isValidSyncTopic } from '../../packages/core/src/index.ts';
+import { isValidSyncTopic, parseHlc } from '../../packages/core/src/index.ts';
 import { SqliteSyncRepository } from './sqlite-repo.ts';
 import {
   DeviceLimitReachedError,
@@ -74,7 +74,8 @@ async function renderDynamicIndexHtml(
 ): Promise<{ html: string; hasSensitiveQuery: boolean }> {
   const joinToken = requestUrl.searchParams.get('join')?.trim() || '';
   const pairKey = requestUrl.searchParams.get('pair')?.trim() || '';
-  const hasSensitiveQuery = Boolean(joinToken || pairKey);
+  const keyParam = requestUrl.searchParams.get('key')?.trim() || '';
+  const hasSensitiveQuery = Boolean(joinToken || pairKey || keyParam);
   const useEn = prefersEnglishOg(acceptLanguage);
 
   let title = 'Plinglist · Pling. Done.';
@@ -212,8 +213,15 @@ function validateSyncRequest(raw: unknown): SyncRequest {
   if (raw.clientId !== undefined && (typeof raw.clientId !== 'string' || raw.clientId.length > 128)) {
     throw new RequestValidationError('clientId must be a string');
   }
-  if (raw.sinceHlc !== undefined && raw.sinceHlc !== null && typeof raw.sinceHlc !== 'string') {
-    throw new RequestValidationError('sinceHlc must be a string or null');
+  if (raw.sinceHlc !== undefined && raw.sinceHlc !== null) {
+    if (typeof raw.sinceHlc !== 'string') {
+      throw new RequestValidationError('sinceHlc must be a string or null');
+    }
+    try {
+      parseHlc(raw.sinceHlc);
+    } catch {
+      throw new RequestValidationError('sinceHlc must be a valid HLC timestamp');
+    }
   }
   if (raw.replaceOldestDevice !== undefined && typeof raw.replaceOldestDevice !== 'boolean') {
     throw new RequestValidationError('replaceOldestDevice must be a boolean');
@@ -255,8 +263,18 @@ function validateSyncRequest(raw: unknown): SyncRequest {
       throw new RequestValidationError('clientLists must be an array');
     }
     for (const list of raw.clientLists) {
-      if (!isPlainObject(list) || typeof list.id !== 'string' || typeof list.hlc !== 'string') {
-        throw new RequestValidationError('clientLists entries must have string id and hlc');
+      if (
+        !isPlainObject(list) ||
+        typeof list.id !== 'string' ||
+        typeof list.hlc !== 'string' ||
+        (list.title !== undefined && typeof list.title !== 'string')
+      ) {
+        throw new RequestValidationError('clientLists entries must have string id, hlc, and title');
+      }
+      try {
+        parseHlc(list.hlc);
+      } catch {
+        throw new RequestValidationError('clientLists hlc must be a valid HLC timestamp');
       }
     }
   }
@@ -268,9 +286,45 @@ function validateSyncRequest(raw: unknown): SyncRequest {
       !isPlainObject(task) ||
       typeof task.id !== 'string' ||
       typeof task.listId !== 'string' ||
-      typeof task.hlc !== 'string'
+      typeof task.hlc !== 'string' ||
+      (task.title !== undefined && typeof task.title !== 'string')
     ) {
-      throw new RequestValidationError('clientTasks entries must have string id, listId, and hlc');
+      throw new RequestValidationError('clientTasks entries must have string id, listId, hlc, and title');
+    }
+    try {
+      parseHlc(task.hlc);
+    } catch {
+      throw new RequestValidationError('clientTasks hlc must be a valid HLC timestamp');
+    }
+    if (task.steps !== undefined) {
+      if (!Array.isArray(task.steps)) {
+        throw new RequestValidationError('clientTasks steps must be an array');
+      }
+      for (const step of task.steps) {
+        if (
+          !isPlainObject(step) ||
+          typeof step.id !== 'string' ||
+          typeof step.title !== 'string' ||
+          typeof step.completed !== 'boolean'
+        ) {
+          throw new RequestValidationError('clientTasks steps entries must have id, title, and completed');
+        }
+      }
+    }
+    if (task.fieldHlcs !== undefined) {
+      if (!isPlainObject(task.fieldHlcs)) {
+        throw new RequestValidationError('clientTasks fieldHlcs must be an object');
+      }
+      for (const fieldHlc of Object.values(task.fieldHlcs)) {
+        if (typeof fieldHlc !== 'string') {
+          throw new RequestValidationError('clientTasks fieldHlcs values must be strings');
+        }
+        try {
+          parseHlc(fieldHlc);
+        } catch {
+          throw new RequestValidationError('clientTasks fieldHlcs entries must be valid HLC timestamps');
+        }
+      }
     }
   }
   return raw as unknown as SyncRequest;
@@ -326,7 +380,7 @@ function getClientIp(req: IncomingMessage, trustProxy: boolean): string {
   return remoteAddress;
 }
 
-async function readJsonBody<T>(req: IncomingMessage): Promise<T> {
+async function readRawBody(req: IncomingMessage): Promise<string> {
   const chunks: Buffer[] = [];
   let totalBytes = 0;
   for await (const chunk of req) {
@@ -337,11 +391,51 @@ async function readJsonBody<T>(req: IncomingMessage): Promise<T> {
     }
     chunks.push(buf);
   }
+  return Buffer.concat(chunks).toString('utf8');
+}
+
+async function readJsonBody<T>(req: IncomingMessage): Promise<T> {
+  const raw = await readRawBody(req);
   try {
-    return JSON.parse(Buffer.concat(chunks).toString('utf8')) as T;
+    return JSON.parse(raw) as T;
   } catch {
     throw new RequestValidationError('Invalid JSON body', 400, 'INVALID_JSON');
   }
+}
+
+function timingSafeHexEqual(expectedHex: string, actualHex: string): boolean {
+  if (!/^[0-9a-f]+$/i.test(expectedHex) || !/^[0-9a-f]+$/i.test(actualHex)) {
+    return false;
+  }
+  const expectedBuf = Buffer.from(expectedHex.toLowerCase(), 'utf8');
+  const actualBuf = Buffer.from(actualHex.toLowerCase(), 'utf8');
+  if (expectedBuf.length !== actualBuf.length) return false;
+  return crypto.timingSafeEqual(expectedBuf, actualBuf);
+}
+
+function verifyStripeSignature(
+  header: string | string[] | undefined,
+  rawBody: string,
+  secret: string,
+): boolean {
+  if (!secret) return false;
+  const rawHeader = Array.isArray(header) ? header[0] : header;
+  if (!rawHeader) return false;
+  let timestampStr = '';
+  const signatures: string[] = [];
+  for (const part of rawHeader.split(',')) {
+    const [k, v] = part.trim().split('=');
+    if (k === 't' && v) timestampStr = v;
+    if (k === 'v1' && v) signatures.push(v);
+  }
+  const ts = Number(timestampStr);
+  if (!Number.isFinite(ts) || signatures.length === 0) return false;
+  if (Math.abs(Math.floor(Date.now() / 1000) - ts) > 300) return false;
+  const expected = crypto
+    .createHmac('sha256', secret)
+    .update(`${timestampStr}.${rawBody}`)
+    .digest('hex');
+  return signatures.some((sig) => timingSafeHexEqual(expected, sig));
 }
 
 interface StripeWebhookPayload {
@@ -694,13 +788,32 @@ export function createServerApp(
 
     const webhookMatch = pathname.match(/^\/api\/v1\/cloud\/webhooks\/(stripe|revenuecat)$/);
     if (config.cloudExtensionEnabled && method === 'POST' && webhookMatch) {
-      if (!isValidBearerSecret(req.headers.authorization, config.cloudWebhookSecret)) {
+      const provider = webhookMatch[1] as 'stripe' | 'revenuecat';
+      const rawBody = await readRawBody(req);
+      let authorized = isValidBearerSecret(req.headers.authorization, config.cloudWebhookSecret);
+      if (provider === 'stripe' && config.stripeWebhookSecret) {
+        authorized = verifyStripeSignature(
+          req.headers['stripe-signature'],
+          rawBody,
+          config.stripeWebhookSecret,
+        );
+      } else if (provider === 'revenuecat' && config.revenuecatWebhookSecret) {
+        const rcSigHeader = req.headers['x-revenuecat-signature'];
+        const rcSig = Array.isArray(rcSigHeader) ? rcSigHeader[0] : (rcSigHeader ?? '');
+        const expectedRc = crypto
+          .createHmac('sha256', config.revenuecatWebhookSecret)
+          .update(rawBody)
+          .digest('hex');
+        authorized =
+          timingSafeHexEqual(expectedRc, rcSig) ||
+          isValidBearerSecret(req.headers.authorization, config.revenuecatWebhookSecret);
+      }
+      if (!authorized) {
         sendJson(res, 401, { error: 'UNAUTHORIZED_WEBHOOK' });
         return;
       }
       try {
-        const provider = webhookMatch[1] as 'stripe' | 'revenuecat';
-        const body = await readJsonBody<StripeWebhookPayload | RevenueCatWebhookPayload>(req);
+        const body = JSON.parse(rawBody) as StripeWebhookPayload | RevenueCatWebhookPayload;
         const entitlement = normalizeWebhookPayload(provider, body);
         repo.upsertEntitlement?.(entitlement);
         sendJson(res, 200, { ok: true, entitlement });
@@ -733,12 +846,23 @@ export function createServerApp(
       return;
     }
 
-    if (method === 'GET' && pathname === '/api/v1/snapshots') {
+    if ((method === 'GET' || method === 'POST') && pathname === '/api/v1/snapshots') {
       if (!syncRateLimiter(clientIp)) {
         sendJson(res, 429, { error: 'RATE_LIMIT_EXCEEDED' });
         return;
       }
-      const syncKey = requestUrl.searchParams.get('syncKey')?.trim() || '';
+      const authHeader = req.headers.authorization;
+      const bearerKey =
+        typeof authHeader === 'string' && authHeader.startsWith('Bearer ')
+          ? authHeader.slice(7).trim()
+          : '';
+      let bodyKey = '';
+      if (method === 'POST') {
+        const body = await readJsonBody<{ syncKey?: string }>(req);
+        bodyKey = typeof body.syncKey === 'string' ? body.syncKey.trim() : '';
+      }
+      const syncKey =
+        bearerKey || bodyKey || requestUrl.searchParams.get('syncKey')?.trim() || '';
       if (!syncKey) {
         sendJson(res, 400, { error: 'MISSING_WORKSPACE_KEY' });
         return;
@@ -805,6 +929,16 @@ export function createServerApp(
       return;
     }
 
+    if (method === 'GET' && pathname === '/robots.txt') {
+      res.writeHead(200, {
+        ...SECURITY_HEADERS,
+        'Content-Type': 'text/plain; charset=utf-8',
+        'Cache-Control': 'public, max-age=3600',
+      });
+      res.end('User-agent: *\nAllow: /\n');
+      return;
+    }
+
     if (method === 'GET' && pathname === '/.well-known/apple-app-site-association') {
       sendJson(res, 200, {
         applinks: {
@@ -863,7 +997,7 @@ export function createServerApp(
           res.writeHead(200, {
             ...SECURITY_HEADERS,
             'Content-Type': contentType,
-            'Cache-Control': hasSensitiveQuery ? 'no-cache, no-store' : 'no-cache',
+            'Cache-Control': hasSensitiveQuery ? 'no-store' : 'no-cache',
             'X-Robots-Tag': hasSensitiveQuery ? 'noindex, nofollow' : 'noindex, follow',
           });
           res.end(html);
@@ -883,7 +1017,15 @@ export function createServerApp(
         if (method === 'HEAD') {
           res.end();
         } else {
-          fs.createReadStream(targetFile).pipe(res);
+          fs.createReadStream(targetFile)
+            .on('error', () => {
+              if (!res.headersSent) {
+                sendJson(res, 500, { error: 'INTERNAL_SERVER_ERROR' });
+              } else {
+                res.destroy();
+              }
+            })
+            .pipe(res);
         }
         return;
       }
@@ -897,10 +1039,10 @@ export function createServerApp(
         '<!doctype html>',
         '<html lang="de">',
         '<head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />',
-        '<title>404 — Plinglist</title><link rel="icon" type="image/svg+xml" href="/favicon.svg" />',
+        '<title>404 · Plinglist</title><link rel="icon" type="image/svg+xml" href="/favicon.svg" />',
         '<link rel="stylesheet" href="/styles.css" /></head>',
         '<body><main class="main-view">',
-        '<h1>404 — Seite nicht gefunden</h1>',
+        '<h1>404 · Seite nicht gefunden</h1>',
         '<p class="empty-state">Dieser Pfad existiert auf Plinglist nicht.</p>',
         '<p><a href="/" class="btn-primary btn-compact">Zurück zu Plinglist</a></p>',
         '</main></body></html>',
@@ -942,4 +1084,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       `plinglist-app listening on http://0.0.0.0:${config.port} (sqlite=${config.sqlitePath})`,
     );
   });
+  const shutdown = () => {
+    server.close(() => {
+      repo.close();
+      process.exit(0);
+    });
+  };
+  process.on('SIGTERM', shutdown);
+  process.on('SIGINT', shutdown);
 }

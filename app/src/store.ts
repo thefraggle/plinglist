@@ -563,9 +563,14 @@ export class PlinglistStore {
       if (parsed.version !== 1 || !Array.isArray(parsed.lists) || !Array.isArray(parsed.tasks)) {
         return false;
       }
+      const prevSyncKey = this.syncKey;
+      let syncKeyChanged = false;
       if (parsed.syncKey?.trim()) {
         const cleaned = extractSyncKeyFromInput(parsed.syncKey.trim());
-        if (cleaned) this.syncKey = cleaned;
+        if (cleaned) {
+          syncKeyChanged = cleaned !== prevSyncKey;
+          this.syncKey = cleaned;
+        }
       }
       if (parsed.cursorHlc !== undefined) {
         this.cursorHlc = parsed.cursorHlc;
@@ -591,22 +596,34 @@ export class PlinglistStore {
         };
       }
 
-      for (const incomingList of parsed.lists) {
-        this.clock.receive(incomingList.hlc);
-        const idx = this.lists.findIndex((l) => l.id === incomingList.id);
-        if (idx >= 0) {
-          this.lists[idx] = mergeListLww(this.lists[idx], incomingList);
-        } else {
-          this.lists.push(incomingList);
+      if (syncKeyChanged) {
+        this.lists = parsed.lists.map((l) => {
+          this.clock.receive(l.hlc);
+          return l;
+        });
+        this.tasks = parsed.tasks.map((t) => {
+          this.clock.receive(t.hlc);
+          return t;
+        });
+        this.lastPushedHlc = null;
+      } else {
+        for (const incomingList of parsed.lists) {
+          this.clock.receive(incomingList.hlc);
+          const idx = this.lists.findIndex((l) => l.id === incomingList.id);
+          if (idx >= 0) {
+            this.lists[idx] = mergeListLww(this.lists[idx], incomingList);
+          } else {
+            this.lists.push(incomingList);
+          }
         }
-      }
-      for (const incomingTask of parsed.tasks) {
-        this.clock.receive(incomingTask.hlc);
-        const idx = this.tasks.findIndex((t) => t.id === incomingTask.id);
-        if (idx >= 0) {
-          this.tasks[idx] = mergeTaskLww(this.tasks[idx], incomingTask);
-        } else {
-          this.tasks.unshift(incomingTask);
+        for (const incomingTask of parsed.tasks) {
+          this.clock.receive(incomingTask.hlc);
+          const idx = this.tasks.findIndex((t) => t.id === incomingTask.id);
+          if (idx >= 0) {
+            this.tasks[idx] = mergeTaskLww(this.tasks[idx], incomingTask);
+          } else {
+            this.tasks.unshift(incomingTask);
+          }
         }
       }
       this.consolidateWorkspaceLists();
@@ -973,7 +990,7 @@ export class PlinglistStore {
     const duplicatedList: TaskList = {
       id: createId('list'),
       title: customTitle?.trim() || `${source.title} (2)`,
-      folder: source.folder ?? null,
+      folder: this.getEffectiveListFolder(source) ?? null,
       shared: false,
       inviteToken: null,
       readonlyInviteToken: null,
@@ -2093,6 +2110,53 @@ export class PlinglistStore {
 
     this.persist();
     return clean;
+  }
+
+  async pairWithSyncKey(
+    nextSyncKey: string,
+    fetchImpl: typeof fetch = fetch,
+    options?: { replaceOldestDevice?: boolean },
+  ): Promise<{ synced: boolean; pulledTasks: number; cleanKey: string }> {
+    const snapshot = {
+      syncKey: this.syncKey,
+      cursorHlc: this.cursorHlc,
+      lastPushedHlc: this.lastPushedHlc,
+      lists: structuredClone(this.lists),
+      tasks: structuredClone(this.tasks),
+      leftListIds: [...this.leftListIds],
+      entitlementPlan: this.entitlementPlan,
+      lastSyncErrorCode: this.lastSyncErrorCode,
+      preferences: structuredClone(this.preferences),
+    };
+    const cleanKey = this.setSyncKey(nextSyncKey, { forceReset: true });
+    try {
+      const res = await this.syncWithServer(fetchImpl, options ?? { replaceOldestDevice: true });
+      if (!res.synced) {
+        this.syncKey = snapshot.syncKey;
+        this.cursorHlc = snapshot.cursorHlc;
+        this.lastPushedHlc = snapshot.lastPushedHlc;
+        this.lists = snapshot.lists;
+        this.tasks = snapshot.tasks;
+        this.leftListIds = snapshot.leftListIds;
+        this.entitlementPlan = snapshot.entitlementPlan;
+        this.lastSyncErrorCode = snapshot.lastSyncErrorCode;
+        this.preferences = snapshot.preferences;
+        this.persist();
+      }
+      return { ...res, cleanKey };
+    } catch {
+      this.syncKey = snapshot.syncKey;
+      this.cursorHlc = snapshot.cursorHlc;
+      this.lastPushedHlc = snapshot.lastPushedHlc;
+      this.lists = snapshot.lists;
+      this.tasks = snapshot.tasks;
+      this.leftListIds = snapshot.leftListIds;
+      this.entitlementPlan = snapshot.entitlementPlan;
+      this.lastSyncErrorCode = snapshot.lastSyncErrorCode;
+      this.preferences = snapshot.preferences;
+      this.persist();
+      return { synced: false, pulledTasks: 0, cleanKey };
+    }
   }
 
   applyServerSync(response: {

@@ -884,6 +884,8 @@
               role="tab"
               data-settings-tab="general"
               aria-selected="true"
+              aria-controls="generalTabPanel"
+              tabindex="0"
               data-i18n="settings.tabGeneral"
             >
               Allgemein
@@ -895,6 +897,8 @@
               role="tab"
               data-settings-tab="lists"
               aria-selected="false"
+              aria-controls="listsTabPanel"
+              tabindex="-1"
               data-i18n="settings.tabLists"
             >
               Listen
@@ -906,6 +910,8 @@
               role="tab"
               data-settings-tab="sync"
               aria-selected="false"
+              aria-controls="syncTabPanel"
+              tabindex="-1"
               data-i18n="settings.tabSync"
             >
               Sync &amp; Import
@@ -917,6 +923,8 @@
               role="tab"
               data-settings-tab="about"
               aria-selected="false"
+              aria-controls="aboutTabPanel"
+              tabindex="-1"
               data-i18n="settings.tabAbout"
             >
               Über
@@ -924,6 +932,7 @@
           </div>
 
           <section
+            id="generalTabPanel"
             class="settings-panel"
             role="tabpanel"
             aria-labelledby="settingsTabGeneral"
@@ -1006,6 +1015,7 @@
           </section>
 
           <section
+            id="listsTabPanel"
             class="settings-panel"
             role="tabpanel"
             aria-labelledby="settingsTabLists"
@@ -1029,6 +1039,7 @@
           </section>
 
           <section
+            id="syncTabPanel"
             class="settings-panel"
             role="tabpanel"
             aria-labelledby="settingsTabSync"
@@ -1101,6 +1112,7 @@
 
           <section
             class="settings-panel"
+            id="aboutTabPanel"
             role="tabpanel"
             aria-labelledby="settingsTabAbout"
             data-settings-panel="about"
@@ -1243,6 +1255,8 @@
               role="tab"
               data-legal-tab="imprint"
               aria-selected="true"
+              aria-controls="imprintTabPanel"
+              tabindex="0"
               data-i18n="legal.tabImprint"
             >
               Impressum
@@ -1254,6 +1268,8 @@
               role="tab"
               data-legal-tab="privacy"
               aria-selected="false"
+              aria-controls="privacyTabPanel"
+              tabindex="-1"
               data-i18n="legal.tabPrivacy"
             >
               Datenschutz
@@ -1261,6 +1277,7 @@
           </div>
 
           <section
+            id="imprintTabPanel"
             class="legal-scroll-body"
             role="tabpanel"
             aria-labelledby="legalTabImprint"
@@ -1313,6 +1330,7 @@
           </section>
 
           <section
+            id="privacyTabPanel"
             class="legal-scroll-body"
             role="tabpanel"
             aria-labelledby="legalTabPrivacy"

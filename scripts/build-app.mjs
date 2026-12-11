@@ -78,9 +78,7 @@ const swStamped = swTemplate.replace(
 fs.writeFileSync(path.join(DIST_DIR, 'sw.js'), swStamped, 'utf8');
 copyDirectoryRecursive(path.join(ROOT, 'app', 'public'), DIST_DIR);
 
-if (!fs.existsSync(path.join(DIST_DIR, 'og-image.png'))) {
-  const width = 1200;
-  const height = 630;
+function generateCheckmarkPng(width, height) {
   const bg = [13, 107, 88];
   const fg = [255, 255, 255];
   const a = { x: 18 / 64, y: 33.5 / 64 };
@@ -107,7 +105,8 @@ if (!fs.existsSync(path.join(DIST_DIR, 'og-image.png'))) {
     const ny = 0.5 + (y + 0.5 - height / 2) / height;
     for (let x = 0; x < width; x += 1) {
       const nx = 0.5 + (x + 0.5 - width / 2) / height;
-      const d = Math.min(distSeg(nx, ny, sa.x, sa.y, sb.x, sb.y), distSeg(nx, ny, sb.x, sb.y, scPt.x, scPt.y)) - r;
+      const d =
+        Math.min(distSeg(nx, ny, sa.x, sa.y, sb.x, sb.y), distSeg(nx, ny, sb.x, sb.y, scPt.x, scPt.y)) - r;
       const alpha = Math.max(0, Math.min(1, 0.5 - d / aa));
       const off = row + 1 + x * 3;
       raw[off] = Math.round(bg[0] + (fg[0] - bg[0]) * alpha);
@@ -137,13 +136,59 @@ if (!fs.existsSync(path.join(DIST_DIR, 'og-image.png'))) {
   ihdr.writeUInt32BE(height, 4);
   ihdr[8] = 8;
   ihdr[9] = 2;
-  const png = Buffer.concat([
+  return Buffer.concat([
     Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
     chunk('IHDR', ihdr),
     chunk('IDAT', zlib.deflateSync(raw, { level: 9 })),
     chunk('IEND', Buffer.alloc(0)),
   ]);
-  fs.writeFileSync(path.join(DIST_DIR, 'og-image.png'), png);
+}
+
+function generateFallbackPlingWav() {
+  const sampleRate = 22050;
+  const numSamples = Math.floor(sampleRate * 0.16);
+  const dataSize = numSamples * 2;
+  const buf = Buffer.alloc(44 + dataSize);
+  buf.write('RIFF', 0);
+  buf.writeUInt32LE(36 + dataSize, 4);
+  buf.write('WAVE', 8);
+  buf.write('fmt ', 12);
+  buf.writeUInt32LE(16, 16);
+  buf.writeUInt16LE(1, 20);
+  buf.writeUInt16LE(1, 22);
+  buf.writeUInt32LE(sampleRate, 24);
+  buf.writeUInt32LE(sampleRate * 2, 28);
+  buf.writeUInt16LE(2, 32);
+  buf.writeUInt16LE(16, 34);
+  buf.write('data', 36);
+  buf.writeUInt32LE(dataSize, 40);
+  for (let i = 0; i < numSamples; i += 1) {
+    const t = i / sampleRate;
+    const env = Math.exp(-t * 24);
+    const sample = Math.sin(2 * Math.PI * 880 * t) * env * 0.35;
+    buf.writeInt16LE(Math.round(sample * 32767), 44 + i * 2);
+  }
+  return buf;
+}
+
+const fallbackPngTargets = [
+  ['og-image.png', 1200, 630],
+  ['apple-touch-icon.png', 180, 180],
+  ['icon-192.png', 192, 192],
+  ['icon-512.png', 512, 512],
+];
+
+for (const [filename, width, height] of fallbackPngTargets) {
+  const outPath = path.join(DIST_DIR, filename);
+  if (!fs.existsSync(outPath)) {
+    fs.writeFileSync(outPath, generateCheckmarkPng(width, height));
+  }
+}
+
+const fallbackWavPath = path.join(DIST_DIR, 'audio', 'pling.wav');
+if (!fs.existsSync(fallbackWavPath)) {
+  fs.mkdirSync(path.dirname(fallbackWavPath), { recursive: true });
+  fs.writeFileSync(fallbackWavPath, generateFallbackPlingWav());
 }
 
 console.log(`Built Plinglist web app into ${DIST_DIR}`);

@@ -36,6 +36,26 @@ fn is_german_locale() -> bool {
             }
         }
     }
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        if let Ok(output) = std::process::Command::new("powershell")
+            .args([
+                "-NoProfile",
+                "-Command",
+                "[System.Globalization.CultureInfo]::CurrentUICulture.TwoLetterISOLanguageName",
+            ])
+            .creation_flags(0x08000000)
+            .output()
+        {
+            if String::from_utf8_lossy(&output.stdout)
+                .trim()
+                .eq_ignore_ascii_case("de")
+            {
+                return true;
+            }
+        }
+    }
     false
 }
 

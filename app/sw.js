@@ -85,7 +85,12 @@ self.addEventListener('fetch', (event) => {
     (async () => {
       try {
         const networkResponse = await fetch(event.request, { cache: 'no-cache' });
-        if (networkResponse.ok && !url.searchParams.has('pair') && !url.searchParams.has('join')) {
+        if (
+          networkResponse.ok &&
+          !url.searchParams.has('pair') &&
+          !url.searchParams.has('join') &&
+          !url.searchParams.has('key')
+        ) {
           const cache = await caches.open(CACHE_NAME);
           const cacheKey = url.pathname === '/' ? './' : event.request;
           void cache.put(cacheKey, networkResponse.clone());
@@ -135,9 +140,12 @@ self.addEventListener('notificationclick', (event) => {
       ? event.notification.data.url
       : './';
   event.waitUntil(
-    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (clients) => {
       for (const client of clients) {
         if ('focus' in client) {
+          if (targetUrl !== './' && 'navigate' in client) {
+            await client.navigate(targetUrl).catch(() => {});
+          }
           return client.focus();
         }
       }

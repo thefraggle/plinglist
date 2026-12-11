@@ -1819,6 +1819,15 @@ input[type="text"].step-title-input:focus-visible {
   user-select: none;
 }
 
+.link-btn:hover {
+  background-color: var(--bg-hover);
+  border-color: var(--border-strong, var(--border-color));
+}
+
+.link-btn:active {
+  transform: translateY(1px);
+}
+
 .link-btn:focus-visible {
   outline: 2px solid var(--brand);
   outline-offset: 2px;

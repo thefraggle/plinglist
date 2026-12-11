@@ -23,6 +23,7 @@ import {
   isRecentlyCompletedTask,
   isTaskOverdue,
   normalizeFolderFocusFilter,
+  normalizeSearchText,
   parseFolderFocusFilter,
   parseMultilineTaskLines,
   parseQuickActionDeepLink,
@@ -1460,6 +1461,9 @@ function initApp(initialLocale: SupportedLocale): void {
     }
   }
 
+  const getActiveListsWithEffectiveFolders = (): TaskList[] =>
+    store.getActiveLists().map((l) => ({ ...l, folder: store.getEffectiveListFolder(l) }));
+
   function render(): void {
     if (recentlyCompletedTimer !== null) {
       window.clearTimeout(recentlyCompletedTimer);
@@ -2009,7 +2013,7 @@ function initApp(initialLocale: SupportedLocale): void {
       emptyTrashBtn.hidden = activeView !== 'trash' || trashCount === 0;
     }
 
-    const addTaskFormEl = document.getElementById('addTaskForm') as HTMLFormElement | null;
+  const addTaskFormEl = document.getElementById('addTaskForm') as HTMLFormElement | null;
     if (addTaskFormEl) {
       addTaskFormEl.hidden = activeView === 'trash' || isReadOnlyList;
     }
@@ -2023,7 +2027,7 @@ function initApp(initialLocale: SupportedLocale): void {
           activeView,
           activeListId,
           defaultTasksListId: store.getDefaultTasksListId(),
-          lists: store.getActiveLists(),
+          lists: getActiveListsWithEffectiveFolders(),
           folderFocus: store.preferences.folderFocus,
         });
         const hasValidSelection =
@@ -2068,9 +2072,10 @@ function initApp(initialLocale: SupportedLocale): void {
       viewSubtitle.textContent = t(store.locale, 'trash.subtitle');
       viewSubtitle.hidden = false;
 
-      const filteredDeletedLists = searchQuery.trim()
+      const normalizedTrashQuery = normalizeSearchText(searchQuery);
+      const filteredDeletedLists = normalizedTrashQuery
         ? deletedLists.filter((l) =>
-            l.title.toLowerCase().includes(searchQuery.trim().toLowerCase()),
+            normalizeSearchText(l.title).includes(normalizedTrashQuery),
           )
         : deletedLists;
       const filteredDeletedTasks = searchQuery.trim()
@@ -2129,12 +2134,13 @@ function initApp(initialLocale: SupportedLocale): void {
       visibleTasks = assignedItems;
     } else {
       viewTitle.textContent = currentList?.title ?? t(store.locale, 'nav.lists');
-      const folderPrefix = currentList?.folder?.trim() ? `${currentList.folder.trim()} · ` : '';
+      const effectiveFolder = currentList ? store.getEffectiveListFolder(currentList) ?? '' : '';
+      const folderPrefix = effectiveFolder ? `${effectiveFolder} · ` : '';
       viewSubtitle.textContent = isReadOnlyList
         ? `${folderPrefix}${t(store.locale, 'list.sharedBadge')} · ${t(store.locale, 'list.readOnlyBadge')}`
         : currentList?.shared
           ? `${folderPrefix}${t(store.locale, 'list.sharedBadge')}`
-          : currentList?.folder?.trim() ?? '';
+          : effectiveFolder;
       visibleTasks = currentList ? getListTasks(store.tasks, currentList.id) : [];
     }
     viewSubtitle.hidden = viewSubtitle.textContent.length === 0;
@@ -2448,6 +2454,7 @@ function initApp(initialLocale: SupportedLocale): void {
         }
       });
       stepInput.addEventListener('keydown', (event) => {
+        if (event.isComposing || event.keyCode === 229) return;
         if (event.key === 'Enter') {
           event.preventDefault();
           stepInput.blur();
@@ -2500,7 +2507,7 @@ function initApp(initialLocale: SupportedLocale): void {
       const ungrouped: TaskList[] = [];
       const byFolder = new Map<string, TaskList[]>();
       for (const list of activeLists) {
-        const folder = list.folder?.trim();
+        const folder = store.getEffectiveListFolder(list);
         if (!folder) {
           ungrouped.push(list);
         } else {
@@ -2662,7 +2669,7 @@ function initApp(initialLocale: SupportedLocale): void {
       activeView,
       activeListId,
       defaultTasksListId: store.getDefaultTasksListId(),
-      lists: store.getActiveLists(),
+      lists: getActiveListsWithEffectiveFolders(),
       folderFocus: store.preferences.folderFocus,
     });
     const newTaskListSelect = document.getElementById('newTaskListSelect') as HTMLSelectElement | null;
@@ -2853,7 +2860,7 @@ function initApp(initialLocale: SupportedLocale): void {
       activeView,
       activeListId,
       defaultTasksListId: store.getDefaultTasksListId(),
-      lists: store.getActiveLists(),
+      lists: getActiveListsWithEffectiveFolders(),
       folderFocus: store.preferences.folderFocus,
     });
     const newTaskListSelect = document.getElementById('newTaskListSelect') as HTMLSelectElement | null;
@@ -2937,6 +2944,7 @@ function initApp(initialLocale: SupportedLocale): void {
     if (!titleInput.value.trim()) {
       const label = document.createElement('span');
       label.className = 'quick-add-suggestions-label';
+      label.setAttribute('role', 'presentation');
       label.textContent = t(store.locale, 'quickAdd.frequentLabel');
       nodes.push(label);
     }
@@ -2971,7 +2979,17 @@ function initApp(initialLocale: SupportedLocale): void {
         btn.appendChild(meta);
       }
 
-      btn.addEventListener('mousedown', (event) => {
+      let quickAddChipHandled = false;
+      btn.addEventListener('pointerdown', (event) => {
+        event.preventDefault();
+        quickAddChipHandled = true;
+        applyQuickAddSuggestion(suggestion);
+      });
+      btn.addEventListener('click', (event) => {
+        if (quickAddChipHandled) {
+          quickAddChipHandled = false;
+          return;
+        }
         event.preventDefault();
         applyQuickAddSuggestion(suggestion);
       });
@@ -3002,6 +3020,7 @@ function initApp(initialLocale: SupportedLocale): void {
     renderQuickAddSuggestions();
   });
   newTaskTitleInput?.addEventListener('keydown', (event) => {
+    if (event.isComposing || event.keyCode === 229) return;
     if (!quickAddSuggestionsOpen || currentQuickAddSuggestions.length === 0) return;
     if (event.key === 'ArrowDown') {
       event.preventDefault();
@@ -3047,7 +3066,7 @@ function initApp(initialLocale: SupportedLocale): void {
       activeView,
       activeListId,
       defaultTasksListId: store.getDefaultTasksListId(),
-      lists: store.getActiveLists(),
+      lists: getActiveListsWithEffectiveFolders(),
       folderFocus: store.preferences.folderFocus,
     });
     const newTaskListSelect = document.getElementById('newTaskListSelect') as HTMLSelectElement | null;
@@ -3087,7 +3106,7 @@ function initApp(initialLocale: SupportedLocale): void {
       activeView,
       activeListId,
       defaultTasksListId: store.getDefaultTasksListId(),
-      lists: store.getActiveLists(),
+      lists: getActiveListsWithEffectiveFolders(),
       folderFocus: store.preferences.folderFocus,
     });
     const newTaskListSelect = document.getElementById('newTaskListSelect') as HTMLSelectElement | null;
@@ -3097,7 +3116,7 @@ function initApp(initialLocale: SupportedLocale): void {
         : defaultTargetId;
     const dueInput = document.getElementById('newTaskDueDate') as HTMLInputElement;
     const todayIso = getLocalIsoDate();
-    const orderedLines = store.preferences.addNewTasksOnTop ? [...lines].reverse() : lines;
+    const orderedLines = store.preferences.addNewTasksOnTop ? lines.toReversed() : lines;
     for (const entry of orderedLines) {
       const parsed = parseQuickAddTokens(entry.title, todayIso);
       const created = store.addTask({
@@ -3128,7 +3147,7 @@ function initApp(initialLocale: SupportedLocale): void {
     const current = customLists.find((l) => l.id === activeListId);
     const currentFolder = current ? store.getEffectiveListFolder(current) : null;
     const siblings = current
-      ? customLists.filter((l) => (l.folder?.trim() || null) === currentFolder)
+      ? customLists.filter((l) => store.getEffectiveListFolder(l) === currentFolder)
       : [];
     const idx = siblings.findIndex((l) => l.id === activeListId);
     if (upBtn) upBtn.disabled = idx <= 0;
@@ -3249,7 +3268,7 @@ function initApp(initialLocale: SupportedLocale): void {
     const writableLists = store.lists.filter(
       (list) => list.deletedAt === null && !store.isReadOnlyList(list.id),
     );
-    const ungrouped = writableLists.filter((list) => !list.folder);
+    const ungrouped = writableLists.filter((list) => !store.getEffectiveListFolder(list));
     for (const list of ungrouped) {
       const opt = document.createElement('option');
       opt.value = list.id;
@@ -3257,12 +3276,16 @@ function initApp(initialLocale: SupportedLocale): void {
       opts.push(opt);
     }
     const folders = Array.from(
-      new Set(writableLists.map((list) => list.folder).filter((f): f is string => Boolean(f))),
+      new Set(
+        writableLists
+          .map((list) => store.getEffectiveListFolder(list))
+          .filter((f): f is string => Boolean(f)),
+      ),
     );
     for (const folder of folders) {
       const group = document.createElement('optgroup');
       group.label = folder;
-      for (const list of writableLists.filter((l) => l.folder === folder)) {
+      for (const list of writableLists.filter((l) => store.getEffectiveListFolder(l) === folder)) {
         const opt = document.createElement('option');
         opt.value = list.id;
         opt.textContent = list.title;
@@ -3598,8 +3621,7 @@ function initApp(initialLocale: SupportedLocale): void {
         rawValue.includes('key=') ||
         extractSyncKeyFromInput(rawValue).startsWith('pling-');
       if (looksLikePairing) {
-        store.setSyncKey(rawValue, { forceReset: true });
-        const res = await store.syncWithServer(undefined, { replaceOldestDevice: true });
+        const res = await store.pairWithSyncKey(rawValue, undefined, { replaceOldestDevice: true });
         if (res.synced) {
           selectBestViewAfterPairing();
           hasSyncedOnce = true;
@@ -3931,7 +3953,9 @@ function initApp(initialLocale: SupportedLocale): void {
 
   function selectSettingsTab(tabName: 'general' | 'lists' | 'sync' | 'about'): void {
     document.querySelectorAll<HTMLButtonElement>('[data-settings-tab]').forEach((tab) => {
-      tab.setAttribute('aria-selected', String(tab.dataset.settingsTab === tabName));
+      const isSelected = tab.dataset.settingsTab === tabName;
+      tab.setAttribute('aria-selected', String(isSelected));
+      tab.tabIndex = isSelected ? 0 : -1;
     });
     document.querySelectorAll<HTMLElement>('[data-settings-panel]').forEach((panel) => {
       panel.hidden = panel.dataset.settingsPanel !== tabName;
@@ -4005,7 +4029,9 @@ function initApp(initialLocale: SupportedLocale): void {
 
   function selectLegalTab(tabName: 'imprint' | 'privacy'): void {
     document.querySelectorAll<HTMLButtonElement>('[data-legal-tab]').forEach((tab) => {
-      tab.setAttribute('aria-selected', String(tab.dataset.legalTab === tabName));
+      const isSelected = tab.dataset.legalTab === tabName;
+      tab.setAttribute('aria-selected', String(isSelected));
+      tab.tabIndex = isSelected ? 0 : -1;
     });
     document.querySelectorAll<HTMLElement>('[data-legal-panel]').forEach((panel) => {
       panel.hidden = panel.dataset.legalPanel !== tabName;
@@ -4092,16 +4118,16 @@ function initApp(initialLocale: SupportedLocale): void {
     }
 
     let shouldPairReset = false;
+    let syncKeyToPair: string | null = null;
     if (syncKeyInput) {
       const rawVal = syncKeyInput.value.trim();
       const candidate = extractSyncKeyFromInput(rawVal);
       const wasUnlocked = !syncKeyInput.readOnly || /[/:?=\s]/.test(rawVal);
       if (candidate !== store.syncKey || wasUnlocked) {
         try {
-          store.setSyncKey(rawVal, { forceReset: true });
-          syncKeyInput.value = store.syncKey;
-          syncKeyInput.readOnly = true;
-          if (editBtn) editBtn.hidden = false;
+          const clean = extractSyncKeyFromInput(rawVal);
+          if (clean.length < 8) throw new Error('Sync-Key too short');
+          syncKeyToPair = rawVal;
           shouldPairReset = true;
         } catch {
           if (errEl) {
@@ -4120,9 +4146,19 @@ function initApp(initialLocale: SupportedLocale): void {
       btn.dataset.loading = 'true';
     }
     try {
-      store.forceFullSync();
-      const res = await store.syncWithServer(undefined, { replaceOldestDevice: true });
+      let res: { synced: boolean; pulledTasks: number };
+      if (syncKeyToPair) {
+        res = await store.pairWithSyncKey(syncKeyToPair, undefined, { replaceOldestDevice: true });
+      } else {
+        store.forceFullSync();
+        res = await store.syncWithServer(undefined, { replaceOldestDevice: true });
+      }
       if (res.synced) {
+        if (syncKeyInput) {
+          syncKeyInput.value = store.syncKey;
+          syncKeyInput.readOnly = true;
+          if (editBtn) editBtn.hidden = false;
+        }
         hasSyncedOnce = true;
         deviceLimitNotified = false;
         if (shouldPairReset || res.pulledTasks > 0) {
@@ -4158,7 +4194,8 @@ function initApp(initialLocale: SupportedLocale): void {
           btn.dataset.loading = 'true';
         }
         try {
-          await store.deleteCloudAndResetLocal();
+          const ok = await store.deleteCloudAndResetLocal();
+          showToast(t(store.locale, ok ? 'toast.workspaceDeleted' : 'sync.offline'));
           hasSyncedOnce = false;
           syncRealtimeSubscription();
           activeView = 'my-day';
@@ -4166,7 +4203,6 @@ function initApp(initialLocale: SupportedLocale): void {
           searchQuery = '';
           if (searchInput) searchInput.value = '';
           if (settingsDialog.open) void closeTopLayer(settingsDialog);
-          showToast(t(store.locale, 'toast.workspaceDeleted'));
           render();
         } finally {
           if (btn) {
@@ -4235,10 +4271,17 @@ function initApp(initialLocale: SupportedLocale): void {
     const prevSyncKey = store.syncKey;
     let keyChanged = false;
     try {
-      const appliedKey = store.setSyncKey(nextSyncKey, { forceReset: wasEditingSyncKey });
-      keyChanged = appliedKey !== prevSyncKey || wasEditingSyncKey;
+      const clean = extractSyncKeyFromInput(nextSyncKey);
+      if (clean.length < 8) throw new Error('Sync-Key too short');
+      if (clean !== prevSyncKey || wasEditingSyncKey) {
+        const pairRes = await store.pairWithSyncKey(nextSyncKey, undefined, { replaceOldestDevice: true });
+        keyChanged = pairRes.synced;
+        if (!pairRes.synced) {
+          showToast(t(store.locale, 'toast.pairFailed'));
+        }
+      }
       if (syncKeyInputEl) {
-        syncKeyInputEl.value = appliedKey;
+        syncKeyInputEl.value = store.syncKey;
         syncKeyInputEl.readOnly = true;
       }
       if (editSyncKeyBtnEl) {
@@ -4552,6 +4595,7 @@ function initApp(initialLocale: SupportedLocale): void {
     for (const dlg of [
       confirmDeleteDialog,
       renameListDialog,
+      renameFolderDialog,
       taskDialog,
       shareDialog,
       importDialog,
@@ -4559,7 +4603,10 @@ function initApp(initialLocale: SupportedLocale): void {
       helpDialog,
       legalDialog,
     ]) {
-      if (dlg.open) void closeTopLayer(dlg);
+      if (dlg?.open) void closeTopLayer(dlg);
+    }
+    if (headerOverflowGroupEl?.classList.contains('is-open')) {
+      closeHeaderOverflowMenu();
     }
     if (sidebar.classList.contains('is-open')) {
       closeMobileDrawer();
@@ -4617,8 +4664,9 @@ function initApp(initialLocale: SupportedLocale): void {
     const pairCandidate = parsed.searchParams.get('pair') ?? parsed.searchParams.get('key');
     if (pairCandidate?.trim()) {
       try {
-        store.setSyncKey(extractSyncKeyFromInput(trimmed), { forceReset: true });
-        const res = await store.syncWithServer(undefined, { replaceOldestDevice: true });
+        const res = await store.pairWithSyncKey(extractSyncKeyFromInput(trimmed), undefined, {
+          replaceOldestDevice: true,
+        });
         if (res.synced) {
           selectBestViewAfterPairing();
           hasSyncedOnce = true;
@@ -4669,19 +4717,24 @@ function initApp(initialLocale: SupportedLocale): void {
   });
 
   function handleNativeBackNavigation(): boolean {
-    const openDialogOrder: HTMLDialogElement[] = [
+    const openDialogOrder = [
       confirmDeleteDialog,
       renameListDialog,
+      renameFolderDialog,
       taskDialog,
       shareDialog,
       importDialog,
       settingsDialog,
       helpDialog,
       legalDialog,
-    ];
+    ].filter((dlg): dlg is HTMLDialogElement => Boolean(dlg));
     const topmostOpen = openDialogOrder.find((dlg) => dlg.open);
     if (topmostOpen) {
       void closeTopLayer(topmostOpen);
+      return true;
+    }
+    if (headerOverflowGroupEl?.classList.contains('is-open')) {
+      closeHeaderOverflowMenu();
       return true;
     }
     if (sidebar.classList.contains('is-open')) {
@@ -4789,9 +4842,7 @@ function initApp(initialLocale: SupportedLocale): void {
       const cleanUrl = `${window.location.pathname}${cleanQuery ? `?${cleanQuery}` : ''}${window.location.hash}`;
       window.history.replaceState({}, '', cleanUrl);
       try {
-        // Apply syncKey synchronously before any await so focus/visibility listeners never sync the throwaway key.
-        store.setSyncKey(pairKey, { forceReset: true });
-        const res = await store.syncWithServer(undefined, { replaceOldestDevice: true });
+        const res = await store.pairWithSyncKey(pairKey, undefined, { replaceOldestDevice: true });
         didStartupSync = true;
         if (res.synced) {
           selectBestViewAfterPairing();

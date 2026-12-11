@@ -20,6 +20,7 @@ import {
   EntitlementRequiredError,
   SharedListLimitError,
   advanceWatermarkIfNeeded,
+  buildRestoredFieldHlcs,
   buildSnapshotPayloadBuffer,
   collectListSyncTopics,
   getCallerAccessRole,
@@ -567,8 +568,8 @@ export class SqliteSyncRepository implements SyncRepository {
               | undefined;
             if (!existingMembership || existingMembership.invite_token !== token) {
               collectListSyncTopics(changedTopics, callerKey);
+              upsertMembershipStmt.run(callerKey, listId, token, nowIso);
             }
-            upsertMembershipStmt.run(callerKey, listId, token, nowIso);
           }
         }
       } else if (row && isGuestShareRequest(listId, request)) {
@@ -820,17 +821,7 @@ export class SqliteSyncRepository implements SyncRepository {
           deletedAt: null,
           updatedAt: nowIso,
           hlc,
-          fieldHlcs: {
-            ...task.fieldHlcs,
-            title: hlc,
-            note: hlc,
-            steps: hlc,
-            dueDate: hlc,
-            reminderAt: hlc,
-            myDayDate: hlc,
-            starred: hlc,
-            deletedAt: hlc,
-          },
+          fieldHlcs: buildRestoredFieldHlcs(hlc),
         };
         upsertTaskStmt.run(
           restoredTask.id,

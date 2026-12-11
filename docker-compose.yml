@@ -10,8 +10,14 @@ services:
       - CLOUD_ENFORCE_ENTITLEMENTS=${CLOUD_ENFORCE_ENTITLEMENTS:-false}
       - CLOUD_WEBHOOK_SECRET=${CLOUD_WEBHOOK_SECRET:-}
       - PUBLIC_BASE_URL=${PUBLIC_BASE_URL:-http://localhost:3001}
+      - TRUST_PROXY=${TRUST_PROXY:-false}
     volumes:
       - ./data:/app/data
     ports:
       - "${PORT:-3001}:3001"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:' + (process.env.PORT || 3001) + '/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
     restart: unless-stopped
