@@ -225,7 +225,7 @@ const pl: TranslationDictionary = {
   'sync.error': 'Synchronizacja wstrzymana – sprawdź połączenie lub ustawienia',
   'confirm.emptyTrashPrompt': 'Czy na pewno chcesz trwale opróżnić kosz? Tej operacji nie można cofnąć.',
   'preset.clear': 'Wyczyść',
-'settings.aboutFooter': 'Plinglist v0.1.59',
+'settings.aboutFooter': 'Plinglist v0.1.60',
   'settings.save': 'Zapisz',
   'confirm.deleteTitle': 'Potwierdź usunięcie',
   'confirm.deleteTaskPrompt': 'Czy na pewno chcesz usunąć to zadanie?',

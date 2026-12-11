@@ -2,6 +2,18 @@
 
 All notable changes to **Plinglist** are documented in this file.
 
+## [0.1.60] - 2026-12-11
+
+### Deutsch
+- Sichere Geräte-Kopplung mit Rollback bei fehlgeschlagenem Sync sowie saubere Workspace-Trennung beim Sync-Key-Wechsel.
+- Verbesserte Bedienung: IME-Schutz, Touch-freundliche Quick-Add-Vorschläge, Roving-Tabindex und Back-Navigation.
+- Server- & Importer-Härtung: strikte Sync- und Webhook-Prüfung, 14-Feld-Snapshot-Restore sowie UTC-Reminder-Import.
+
+### English
+- Safer device pairing with state rollback on failed sync and clean workspace isolation when switching Sync Keys.
+- Improved input and accessibility: IME guards, touch-friendly quick-add chips, roving tabindex, and back navigation.
+- Server and importer hardening: strict sync and webhook validation, 14-field snapshot restore, and UTC reminder import.
+
 ## [0.1.59] - 2026-12-10
 
 ### Deutsch

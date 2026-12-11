@@ -225,7 +225,7 @@ const no: TranslationDictionary = {
   'sync.error': 'Synkronisering satt på pause – sjekk tilkobling eller innstillinger',
   'confirm.emptyTrashPrompt': 'Vil du virkelig tømme papirkurven permanent? Dette kan ikke angres.',
   'preset.clear': 'Tøm',
-'settings.aboutFooter': 'Plinglist v0.1.59',
+'settings.aboutFooter': 'Plinglist v0.1.60',
   'settings.save': 'Lagre',
   'confirm.deleteTitle': 'Bekreft sletting',
   'confirm.deleteTaskPrompt': 'Vil du virkelig slette denne oppgaven?',
