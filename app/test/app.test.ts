@@ -2874,6 +2874,12 @@ test('Paket 2: Windows store rate URL, Tauri CSP/deep-link/22 MSIX locales, iOS 
       new RegExp(`id="${id}"[^>]*href="https:\\/\\/apps\\.microsoft\\.com\\/store\\/detail\\/9PMXSLWXSQ8J\\?cid=DevShareMCLPCS"`),
     );
   }
+  for (const id of ['aboutAndroidAppLink', 'helpAndroidAppLink', 'shareAndroidAppLink']) {
+    assert.match(
+      indexHtml,
+      new RegExp(`id="${id}"[^>]*href="https:\\/\\/play\\.google\\.com\\/store\\/apps\\/details\\?id=de\\.goork\\.plinglist"`),
+    );
+  }
   for (const id of ['aboutGuideLink', 'helpGuideLink']) {
     assert.match(indexHtml, new RegExp(`id="${id}"[^>]*href="https:\\/\\/plinglist\\.com\\/guide\\/"`));
   }

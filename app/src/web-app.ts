@@ -44,6 +44,7 @@ import {
   APP_VERSION,
   APTABASE_APP_KEY,
   APTABASE_HOST,
+  ANDROID_PLAY_STORE_URL,
   WINDOWS_STORE_URL,
   detectNativeOsInfo,
   extractInviteTokenFromInput,
@@ -1018,6 +1019,10 @@ function initApp(initialLocale: SupportedLocale): void {
     for (const id of ['aboutWinAppLink', 'helpWinAppLink', 'shareWinAppLink']) {
       const el = document.getElementById(id) as HTMLAnchorElement | null;
       if (el) el.href = WINDOWS_STORE_URL;
+    }
+    for (const id of ['aboutAndroidAppLink', 'helpAndroidAppLink', 'shareAndroidAppLink']) {
+      const el = document.getElementById(id) as HTMLAnchorElement | null;
+      if (el) el.href = ANDROID_PLAY_STORE_URL;
     }
     const aboutRateAppLink = document.getElementById('aboutRateAppLink') as HTMLAnchorElement | null;
     if (aboutRateAppLink) {
