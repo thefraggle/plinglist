@@ -373,6 +373,62 @@ function initApp(initialLocale: SupportedLocale): void {
     }
   }
 
+  const PAIR_PROMPT_ELIGIBLE_KEY = 'plinglist.pair_prompt.eligible';
+  const PAIR_PROMPT_DISMISSED_KEY = 'plinglist.pair_prompt.dismissed';
+  let pairPromptEligibleMem = false;
+  let pairPromptDismissedMem = false;
+
+  function readFlag(key: string, memFallback: boolean): boolean {
+    try {
+      const val = window.localStorage?.getItem(key);
+      if (val === '1') return true;
+      if (val === '0') return false;
+    } catch {
+      // Ignore storage access restrictions
+    }
+    return memFallback;
+  }
+
+  function writeFlag(key: string, value: boolean): void {
+    try {
+      window.localStorage?.setItem(key, value ? '1' : '0');
+    } catch {
+      // Ignore storage access restrictions
+    }
+  }
+
+  function isPairPromptEligible(): boolean {
+    return readFlag(PAIR_PROMPT_ELIGIBLE_KEY, pairPromptEligibleMem);
+  }
+
+  function isPairPromptDismissed(): boolean {
+    return readFlag(PAIR_PROMPT_DISMISSED_KEY, pairPromptDismissedMem);
+  }
+
+  function markPairPromptEligible(): void {
+    pairPromptEligibleMem = true;
+    writeFlag(PAIR_PROMPT_ELIGIBLE_KEY, true);
+  }
+
+  function dismissPairPrompt(): void {
+    pairPromptDismissedMem = true;
+    writeFlag(PAIR_PROMPT_DISMISSED_KEY, true);
+  }
+
+  function syncMobileListsTabCurrent(): void {
+    mobileListsBtn?.setAttribute(
+      'aria-current',
+      sidebar.classList.contains('is-open') ||
+        activeView === 'lists' ||
+        activeView === 'tasks' ||
+        activeView === 'all' ||
+        activeView === 'assigned' ||
+        activeView === 'trash'
+        ? 'page'
+        : 'false',
+    );
+  }
+
   function openMobileDrawer(trigger: HTMLElement = openSidebarBtn): void {
     lastDrawerTrigger = trigger;
     sidebar.classList.add('is-open');
@@ -383,6 +439,7 @@ function initApp(initialLocale: SupportedLocale): void {
     if (mobileBarEl) mobileBarEl.inert = true;
     openSidebarBtn.setAttribute('aria-expanded', 'true');
     mobileListsBtn?.setAttribute('aria-expanded', 'true');
+    syncMobileListsTabCurrent();
     document.getElementById('closeSidebarBtn')?.focus();
   }
 
@@ -396,6 +453,7 @@ function initApp(initialLocale: SupportedLocale): void {
     if (mobileBarEl) mobileBarEl.inert = false;
     openSidebarBtn.setAttribute('aria-expanded', 'false');
     mobileListsBtn?.setAttribute('aria-expanded', 'false');
+    syncMobileListsTabCurrent();
     if (wasOpen) {
       lastDrawerTrigger?.focus();
     }
@@ -442,6 +500,55 @@ function initApp(initialLocale: SupportedLocale): void {
   sidebar.addEventListener('touchend', onDrawerTouchEnd, { passive: true });
   sidebarBackdrop.addEventListener('touchstart', onDrawerTouchStart, { passive: true });
   sidebarBackdrop.addEventListener('touchend', onDrawerTouchEnd, { passive: true });
+  let edgeSwipeStartX: number | null = null;
+  let edgeSwipeStartY: number | null = null;
+  document.addEventListener(
+    'touchstart',
+    (event: TouchEvent) => {
+      if (
+        sidebar.classList.contains('is-open') ||
+        window.innerWidth >= 768 ||
+        document.querySelector('dialog[open]') ||
+        event.touches.length !== 1
+      ) {
+        edgeSwipeStartX = null;
+        edgeSwipeStartY = null;
+        return;
+      }
+      const startX = event.touches[0].clientX;
+      if (startX <= 24) {
+        edgeSwipeStartX = startX;
+        edgeSwipeStartY = event.touches[0].clientY;
+      } else {
+        edgeSwipeStartX = null;
+        edgeSwipeStartY = null;
+      }
+    },
+    { passive: true },
+  );
+  document.addEventListener(
+    'touchend',
+    (event: TouchEvent) => {
+      if (
+        edgeSwipeStartX === null ||
+        edgeSwipeStartY === null ||
+        sidebar.classList.contains('is-open') ||
+        event.changedTouches.length !== 1
+      ) {
+        edgeSwipeStartX = null;
+        edgeSwipeStartY = null;
+        return;
+      }
+      const deltaX = event.changedTouches[0].clientX - edgeSwipeStartX;
+      const deltaY = event.changedTouches[0].clientY - edgeSwipeStartY;
+      edgeSwipeStartX = null;
+      edgeSwipeStartY = null;
+      if (deltaX >= 50 && Math.abs(deltaX) > Math.abs(deltaY) * 1.4) {
+        openMobileDrawer(openSidebarBtn);
+      }
+    },
+    { passive: true },
+  );
   window.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape') return;
     if (sidebar.classList.contains('is-open')) {
@@ -683,6 +790,9 @@ function initApp(initialLocale: SupportedLocale): void {
   }
 
   function trackDiagnostic(eventName: string): void {
+    if (eventName === 'device_paired') {
+      dismissPairPrompt();
+    }
     if (!store.isTelemetryActive()) return;
     void sendAptabaseEvent(eventName);
   }
@@ -741,23 +851,35 @@ function initApp(initialLocale: SupportedLocale): void {
     });
   });
 
+  let activeUndoHandler: (() => void) | null = null;
+  let activeStatusToastTimer = 0;
+
+  function clearStatusToasts(region: HTMLElement): void {
+    window.clearTimeout(activeStatusToastTimer);
+    activeStatusToastTimer = 0;
+    activeUndoHandler = null;
+    region.querySelectorAll('[data-toast-kind="status"]').forEach((el) => el.remove());
+  }
+
   function showToast(message: string): void {
     const region = document.getElementById('toastRegion');
     if (!region) return;
+    clearStatusToasts(region);
     const item = document.createElement('div');
     item.className = 'toast';
+    item.dataset.toastKind = 'status';
     item.textContent = message;
     region.appendChild(item);
-    window.setTimeout(() => item.remove(), 2600);
+    activeStatusToastTimer = window.setTimeout(() => item.remove(), 2600);
   }
 
-  let activeUndoHandler: (() => void) | null = null;
-
-  function showUndoToast(message: string, onUndo: () => void): void {
+  function showUndoToast(message: string, onUndo: () => void, durationMs = 5500): void {
     const region = document.getElementById('toastRegion');
     if (!region) return;
+    clearStatusToasts(region);
     const item = document.createElement('div');
     item.className = 'toast toast-reminder';
+    item.dataset.toastKind = 'status';
 
     const label = document.createElement('span');
     label.textContent = message;
@@ -789,7 +911,8 @@ function initApp(initialLocale: SupportedLocale): void {
         activeUndoHandler = null;
       }
       item.remove();
-    }, 5500);
+    }, durationMs);
+    activeStatusToastTimer = timerId;
   }
 
   function showReminderToast(task: TaskItem): void {
@@ -797,6 +920,7 @@ function initApp(initialLocale: SupportedLocale): void {
     if (!region) return;
     const item = document.createElement('div');
     item.className = 'toast toast-reminder';
+    item.dataset.toastKind = 'reminder';
 
     const label = document.createElement('span');
     label.textContent = `⏰ ${t(store.locale, 'task.reminderToastPrefix')}: ${task.title}`;
@@ -1239,10 +1363,14 @@ function initApp(initialLocale: SupportedLocale): void {
           const msg = nextRecurringTask
             ? `${t(store.locale, 'toast.plingDone')} (${t(store.locale, 'toast.nextRecurring')})`
             : t(store.locale, 'toast.plingDone');
-          showUndoToast(msg, () => {
-            store.undoTaskCompletion(task.id, nextRecurringTask?.id ?? null, prevHistory);
-            render();
-          });
+          showUndoToast(
+            msg,
+            () => {
+              store.undoTaskCompletion(task.id, nextRecurringTask?.id ?? null, prevHistory);
+              render();
+            },
+            3200,
+          );
         }
         render();
       });
@@ -1625,16 +1753,7 @@ function initApp(initialLocale: SupportedLocale): void {
       const isCurrent = btn.dataset.mobileView === activeView;
       btn.setAttribute('aria-current', isCurrent ? 'page' : 'false');
     });
-    mobileListsBtn?.setAttribute(
-      'aria-current',
-      activeView === 'lists' ||
-        activeView === 'tasks' ||
-        activeView === 'all' ||
-        activeView === 'assigned' ||
-        activeView === 'trash'
-        ? 'page'
-        : 'false',
-    );
+    syncMobileListsTabCurrent();
 
     const listsNav = document.getElementById('customListsNav') as HTMLElement;
     listsNav.replaceChildren();
@@ -1973,7 +2092,15 @@ function initApp(initialLocale: SupportedLocale): void {
       duplicateListBtn.hidden = !isCustomList || isForeignList;
     }
     if (shareListBtn) {
-      shareListBtn.hidden = !isCustomList || isForeignList;
+      shareListBtn.hidden = activeView === 'trash' || (isCustomList && isForeignList);
+    }
+    const pairPromptBanner = document.getElementById('pairPromptBanner') as HTMLElement | null;
+    if (pairPromptBanner) {
+      pairPromptBanner.hidden =
+        activeView === 'trash' ||
+        !store.preferences.syncEnabled ||
+        !isPairPromptEligible() ||
+        isPairPromptDismissed();
     }
     if (folderFocusSelect) {
       folderFocusSelect.hidden = !isSmartFocusView || availableFolders.length === 0;
@@ -2395,7 +2522,7 @@ function initApp(initialLocale: SupportedLocale): void {
     }
   }
 
-  function openShareModal(): void {
+  function openShareModal(options?: { focusPairing?: boolean }): void {
     const shareableLists = store
       .getActiveLists()
       .filter((list) => !store.isSystemTasksList(list.id) && !store.isForeignJoinedList(list));
@@ -2416,8 +2543,7 @@ function initApp(initialLocale: SupportedLocale): void {
       selectEl.value = initialListId;
       refreshShareDialogState(initialListId);
     } else {
-      (document.getElementById('shareInviteUrlInput') as HTMLInputElement).value = '';
-      (document.getElementById('unshareListBtn') as HTMLButtonElement).hidden = true;
+      refreshShareDialogState('');
     }
     (document.getElementById('sharePairUrlInput') as HTMLInputElement).value =
       store.getPairingUrl(getShareBaseOrigin(window.location.origin, store.serverUrl));
@@ -2430,6 +2556,11 @@ function initApp(initialLocale: SupportedLocale): void {
     store.forceFullSync();
     void runSyncNow();
     shareDialog.showModal();
+    if (options?.focusPairing) {
+      const pairSection = document.getElementById('sharePairSection');
+      pairSection?.scrollIntoView?.({ block: 'nearest' });
+      (document.getElementById('copyPairUrlBtn') as HTMLButtonElement | null)?.focus();
+    }
   }
 
   function renderDetailSteps(task: TaskItem): void {
@@ -2723,6 +2854,7 @@ function initApp(initialLocale: SupportedLocale): void {
       dueDate: parsed.dueDate ?? (activeView === 'planned' ? todayIso : null),
       assignee: parsed.assignee,
     });
+    markPairPromptEligible();
     window.clearTimeout(searchDebounceTimer);
     searchQuery = '';
     searchExpanded = false;
@@ -2953,6 +3085,7 @@ function initApp(initialLocale: SupportedLocale): void {
     quickAddStarred = false;
     setStarButtonState(newTaskStarBtn, false);
     quickAddSuggestionIndex = -1;
+    markPairPromptEligible();
     trackDiagnostic('task_created');
     render();
     renderQuickAddSuggestions();
@@ -3141,6 +3274,7 @@ function initApp(initialLocale: SupportedLocale): void {
     quickAddStarred = false;
     setStarButtonState(newTaskStarBtn, false);
     quickAddSuggestionIndex = -1;
+    markPairPromptEligible();
     trackDiagnostic('task_created');
     render();
     renderQuickAddSuggestions();
@@ -3179,6 +3313,7 @@ function initApp(initialLocale: SupportedLocale): void {
       if (entry.completed) {
         store.toggleTaskCompleted(created.id, todayIso);
       }
+      markPairPromptEligible();
       trackDiagnostic('task_created');
     }
     dueInput.value = '';
@@ -3542,7 +3677,14 @@ function initApp(initialLocale: SupportedLocale): void {
     await copyWithFeedback(pairUrl, input, 'share.pairCopied');
   });
 
-  document.getElementById('shareListBtn')?.addEventListener('click', openShareModal);
+  document.getElementById('shareListBtn')?.addEventListener('click', () => openShareModal());
+  document
+    .getElementById('openPairPromptBtn')
+    ?.addEventListener('click', () => openShareModal({ focusPairing: true }));
+  document.getElementById('dismissPairPromptBtn')?.addEventListener('click', () => {
+    dismissPairPrompt();
+    render();
+  });
   document.getElementById('shareListSelect')?.addEventListener('change', (event) => {
     refreshShareDialogState((event.target as HTMLSelectElement).value);
   });
@@ -3585,11 +3727,13 @@ function initApp(initialLocale: SupportedLocale): void {
   });
 
   document.getElementById('copyPairUrlBtn')?.addEventListener('click', async () => {
+    dismissPairPrompt();
     store.forceFullSync();
     void runSyncNow();
     const input = document.getElementById('sharePairUrlInput') as HTMLInputElement | null;
     const val = input?.value ?? '';
     await copyWithFeedback(val, input, 'share.pairCopied');
+    render();
   });
 
   document.getElementById('nativeShareInviteBtn')?.addEventListener('click', async () => {
@@ -3628,12 +3772,14 @@ function initApp(initialLocale: SupportedLocale): void {
   });
 
   document.getElementById('nativeSharePairBtn')?.addEventListener('click', async () => {
+    dismissPairPrompt();
     store.forceFullSync();
     void runSyncNow();
     const url = (document.getElementById('sharePairUrlInput') as HTMLInputElement).value;
     await navigator
       .share?.({ title: 'Plinglist Sync', text: t(store.locale, 'share.pairSectionTitle'), url })
       .catch(() => undefined);
+    render();
   });
 
   const joinSharedListInputEl = document.getElementById(

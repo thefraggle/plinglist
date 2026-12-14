@@ -3211,3 +3211,48 @@ test('web-app wires detail edit commit before toggles, visible sync errors, undo
   assert.match(webAppSrc, /navigator\.share\(\{\s*files:/);
   assert.match(webAppSrc, /pendingImportRawText/);
 });
+
+test('toggleTaskCompleted cleans up spawned recurring clone when unchecked directly in place', () => {
+  const store = new PlinglistStore({ storage: createMemoryStorage(), locale: 'en' });
+  const listId = store.getDefaultTasksListId();
+  const task = store.addTask({
+    listId,
+    title: 'Trash out',
+    dueDate: '2026-12-14',
+    recurrence: 'weekly',
+  });
+  const { nextRecurringTask } = store.toggleTaskCompleted(task.id, '2026-12-14');
+  assert.ok(nextRecurringTask);
+
+  store.toggleTaskCompleted(task.id, '2026-12-14');
+  const reopened = store.tasks.find((t) => t.id === task.id)!;
+  assert.equal(reopened.completed, false);
+  const clone = store.tasks.find((t) => t.id === nextRecurringTask.id)!;
+  assert.ok(clone.deletedAt !== null);
+  assert.equal(clone.title, '');
+});
+
+test('UI/UX v0.1.62: sticky 3-zone sidebar, panel icon, checklist mobile tab, single-slot toasts, edge swipe, and pairing prompt', () => {
+  const indexHtml = fs.readFileSync(path.resolve('app/index.html'), 'utf8');
+  const stylesCss = fs.readFileSync(path.resolve('app/styles.css'), 'utf8');
+  const webAppSrc = fs.readFileSync(path.resolve('app/src/web-app.ts'), 'utf8');
+
+  assert.match(indexHtml, /id="openSidebarBtn"[\s\S]{0,120}class="btn-icon mobile-only"/);
+  assert.doesNotMatch(indexHtml, /id="openSidebarBtn"[\s\S]{0,120}btn-icon-ghost/);
+  assert.match(indexHtml, /id="openSidebarBtn"[\s\S]{0,600}M9 3v18/);
+  assert.match(indexHtml, /id="mobileListsBtn"[\s\S]{0,600}M8 6h13M8 12h13M8 18h13/);
+  assert.match(indexHtml, /class="sidebar-scroll-body"/);
+  assert.match(indexHtml, /id="pairPromptBanner"/);
+  assert.match(indexHtml, /id="openPairPromptBtn"/);
+  assert.match(indexHtml, /id="dismissPairPromptBtn"/);
+
+  assert.match(stylesCss, /\.sidebar\s*\{[\s\S]*?overflow:\s*hidden/);
+  assert.match(stylesCss, /\.sidebar-scroll-body\s*\{[\s\S]*?overflow-y:\s*auto/);
+  assert.match(stylesCss, /\.pair-prompt-banner\s*\{/);
+
+  assert.match(webAppSrc, /clearStatusToasts/);
+  assert.match(webAppSrc, /dataset\.toastKind\s*=\s*'reminder'/);
+  assert.match(webAppSrc, /PAIR_PROMPT_ELIGIBLE_KEY/);
+  assert.match(webAppSrc, /shareListBtn\.hidden\s*=\s*activeView === 'trash'\s*\|\|\s*\(isCustomList && isForeignList\)/);
+  assert.match(webAppSrc, /syncMobileListsTabCurrent/);
+});

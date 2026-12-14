@@ -72,7 +72,8 @@
           </button>
         </div>
 
-        <nav class="nav-group" aria-label="Smart views">
+        <div class="sidebar-scroll-body">
+          <nav class="nav-group" aria-label="Smart views">
           <button type="button" class="nav-item" data-view="my-day" aria-current="page">
             <span class="nav-label-wrap">
               <span class="nav-glyph" aria-hidden="true">
@@ -206,6 +207,7 @@
             </div>
           </form>
         </div>
+        </div>
 
         <div class="sidebar-footer">
           <div class="sidebar-footer-actions">
@@ -245,14 +247,15 @@
             <button
               type="button"
               id="openSidebarBtn"
-              class="btn-icon btn-icon-ghost mobile-only"
+              class="btn-icon mobile-only"
               data-i18n-aria="nav.openMenu"
               aria-label="Navigationsmenü öffnen"
               aria-controls="appSidebar"
               aria-expanded="false"
             >
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M4 6h16M4 12h16M4 18h16" />
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect width="18" height="18" x="3" y="3" rx="2.5" />
+                <path d="M9 3v18" />
               </svg>
             </button>
             <div>
@@ -482,6 +485,37 @@
           </div>
         </form>
 
+        <div
+          id="pairPromptBanner"
+          class="pair-prompt-banner"
+          role="region"
+          data-i18n-aria="share.pairSectionTitle"
+          aria-label="Eigenes Handy &amp; PC synchronisieren"
+          hidden
+        >
+          <div class="pair-prompt-copy">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect width="14" height="20" x="5" y="2" rx="2" ry="2" />
+              <path d="M12 18h.01" />
+            </svg>
+            <span data-i18n="share.pairSectionTitle">Eigenes Handy &amp; PC synchronisieren</span>
+          </div>
+          <div class="pair-prompt-actions">
+            <button type="button" id="openPairPromptBtn" class="btn-secondary btn-compact" data-i18n="share.dialogTitle">
+              Teilen &amp; Geräte koppeln
+            </button>
+            <button
+              type="button"
+              id="dismissPairPromptBtn"
+              class="btn-icon btn-icon-ghost pair-prompt-close"
+              data-i18n-aria="dialog.close"
+              aria-label="Schließen"
+            >
+              ×
+            </button>
+          </div>
+        </div>
+
         <ul id="activeTasksList" class="task-list"></ul>
         <p id="emptyStateText" class="empty-state" hidden data-i18n="task.emptyView"></p>
         <div id="emptySearchRescueRow" class="empty-search-rescue" hidden>
@@ -539,7 +573,7 @@
       >
         <span class="mobile-tab-icon" aria-hidden="true">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M4 6h16M4 12h16M4 18h16" />
+            <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />
           </svg>
         </span>
         <span class="mobile-tab-label" data-i18n="nav.lists">Listen</span>
@@ -627,7 +661,7 @@
         </div>
 
         <div class="dialog-body">
-          <section class="share-block">
+          <section id="sharePairSection" class="share-block">
             <h3 class="share-heading" data-i18n="share.listSectionTitle">Personen zu einer Liste einladen</h3>
             <p class="prose-note" data-i18n="share.listSectionHint"></p>
             <div class="field-group">
@@ -661,7 +695,7 @@
 
           <div class="sidebar-divider"></div>
 
-          <section class="share-block">
+          <section id="sharePairSection" class="share-block">
             <h3 class="share-heading" data-i18n="share.pairSectionTitle">Eigenes Handy & PC synchronisieren</h3>
             <p class="prose-note" data-i18n="share.pairSectionHint"></p>
             <div class="copy-row">
@@ -688,7 +722,7 @@
 
           <div class="sidebar-divider"></div>
 
-          <section class="share-block">
+          <section id="sharePairSection" class="share-block">
             <h3 class="share-heading" data-i18n="share.joinSectionTitle">Geteilter Liste beitreten</h3>
             <p class="prose-note" data-i18n="share.joinSectionHint"></p>
             <form id="joinSharedListForm" class="copy-row">

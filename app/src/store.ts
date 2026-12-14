@@ -1321,6 +1321,19 @@ export class PlinglistStore {
     if (nextCompleted && task.recurrence) {
       nextRecurringTask = this.spawnNextRecurringTask(task, todayIsoDate);
     } else {
+      if (!nextCompleted && task.recurrence) {
+        const baseDue = task.dueDate ?? todayIsoDate;
+        const nextDueDate = computeNextDueDate(baseDue, task.recurrence);
+        const deterministicId = `task-rec-${sha256Hex(`${task.id}:${nextDueDate}`).slice(0, 12)}`;
+        if (deterministicId !== task.id) {
+          const spawned = this.tasks.find(
+            (item) => item.id === deterministicId && !item.completed && item.deletedAt === null,
+          );
+          if (spawned) {
+            this.scrubTaskFields(spawned, nowIso, this.clock.now());
+          }
+        }
+      }
       this.persist();
     }
 
