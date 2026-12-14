@@ -13,6 +13,7 @@ Thank you for your interest in contributing to Plinglist!
 
 ```bash
 npm test
+npm run typecheck
 ```
 
 ## Commit Style

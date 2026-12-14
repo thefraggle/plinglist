@@ -2,6 +2,18 @@
 
 All notable changes to **Plinglist** are documented in this file.
 
+## [0.1.61] - 2026-12-14
+
+### Deutsch
+- Zuverlässigerer Sync: Automatische Paketaufteilung für große Workspaces sowie klare Fehlermeldungen bei Netzwerk- oder Gerätelimits.
+- Bessere Bedienung: Rückgängig-Funktion direkt nach dem Abhaken (inklusive Strg/Cmd+Z), verlustfreie Detail-Aktionen und klickbare Links im Detailfenster.
+- Präziserer Import: Unterstützung weiterer Wiederholungsmuster, Standardlisten-Zuordnung und Bereinigung von HTML-Notizen sowie flüssigeres Laden großer Exportdateien.
+
+### English
+- More reliable sync: automatic batch chunking for large workspaces and clear error feedback on network issues or device limits.
+- Improved usability: instant undo after completing tasks (including Ctrl/Cmd+Z), safe detail-modal toggles, and clickable links in task details.
+- Smarter imports: support for additional recurrence patterns, default list mapping, HTML note cleanup, and smoother handling of large export files.
+
 ## [0.1.60] - 2026-12-11
 
 ### Deutsch

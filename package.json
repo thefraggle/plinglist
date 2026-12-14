@@ -1,6 +1,6 @@
 {
   "name": "plinglist",
-  "version": "0.1.60",
+  "version": "0.1.61",
   "private": true,
   "type": "module",
   "license": "AGPL-3.0-or-later",
@@ -12,7 +12,8 @@
   "scripts": {
     "build": "node scripts/build-app.mjs",
     "preview": "node scripts/build-app.mjs && npx -y serve app/dist -l 8080",
-    "test": "node --test --experimental-strip-types packages/core/test/*.test.ts server/test/*.test.ts app/test/*.test.ts"
+    "test": "node --test --experimental-strip-types packages/core/test/*.test.ts server/test/*.test.ts app/test/*.test.ts",
+    "typecheck": "npx -y -p typescript tsc --target ES2023 --module NodeNext --moduleResolution NodeNext --lib ES2023,DOM,DOM.Iterable --strict --skipLibCheck --rewriteRelativeImportExtensions --noEmit packages/core/src/index.ts app/src/web-app.ts"
   },
   "engines": {
     "node": ">=22.0.0"
