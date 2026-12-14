@@ -2,6 +2,18 @@
 
 All notable changes to **Plinglist** are documented in this file.
 
+## [0.1.62] - 2026-12-14
+
+### Deutsch
+- Klarere Navigation: Vollwertige Seitenleisten-Taste oben links, eigenständiges Listen-Symbol unten, fest verankerte Kopf- und Fußzeile in der Seitenleiste sowie Wischgeste vom linken Rand.
+- Sauberere Rückgängig-Hinweise: Neue Meldungen ersetzen die vorherige ohne Stapeln; direktes Ent-Haken räumt neu erzeugte Wiederholungen sauber auf.
+- Schneller Geräte koppeln: Teilen und Koppeln ist in allen Ansichten erreichbar, ergänzt durch einen dezenten Hinweis nach der ersten Aufgabe.
+
+### English
+- Clearer navigation: full sidebar toggle button at top left, distinct checklist tab icon, sticky sidebar header and footer, and left-edge swipe to open.
+- Cleaner undo toasts: status and undo messages replace the previous one without stacking, and unchecking a recurring task cleans up the newly spawned occurrence.
+- Faster device pairing: Share and Pair Devices is now accessible from every view, with a subtle pairing prompt after your first created task.
+
 ## [0.1.61] - 2026-12-14
 
 ### Deutsch
