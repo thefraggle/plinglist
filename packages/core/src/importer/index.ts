@@ -47,6 +47,7 @@ interface MicrosoftToDoRaw {
   lists?: Array<{
     id: string;
     displayName: string;
+    wellknownListName?: string | null;
     tasks?: Array<{
       id: string;
       title: string;
@@ -56,8 +57,8 @@ interface MicrosoftToDoRaw {
       dueDateTime?: { dateTime?: string } | null;
       isReminderOn?: boolean;
       reminderDateTime?: { dateTime?: string; timeZone?: string } | null;
-      body?: { content?: string } | null;
-      recurrence?: { pattern?: { type?: string } } | null;
+      body?: { content?: string; contentType?: string } | null;
+      recurrence?: { pattern?: { type?: string; daysOfWeek?: string[] } } | null;
       checklistItems?: Array<{
         id: string;
         displayName: string;
@@ -68,25 +69,90 @@ interface MicrosoftToDoRaw {
   }>;
 }
 
-function mapRecurrence(raw: string | null | undefined): RecurrencePattern | null {
+const WEEKDAY_NAMES = new Set(['monday', 'tuesday', 'wednesday', 'thursday', 'friday']);
+
+function isWeekdaysPattern(daysOfWeek?: readonly string[] | null): boolean {
+  if (!daysOfWeek || daysOfWeek.length !== 5) return false;
+  const normalized = new Set(daysOfWeek.map((d) => d.trim().toLowerCase()));
+  if (normalized.size !== 5) return false;
+  for (const day of WEEKDAY_NAMES) {
+    if (!normalized.has(day)) return false;
+  }
+  return true;
+}
+
+function mapRecurrence(
+  raw: string | null | undefined,
+  daysOfWeek?: readonly string[] | null,
+): RecurrencePattern | null {
   switch (raw?.toLowerCase()) {
     case 'day':
     case 'daily':
       return 'daily';
     case 'week':
     case 'weekly':
-      return 'weekly';
+      return isWeekdaysPattern(daysOfWeek) ? 'weekdays' : 'weekly';
     case 'weekdays':
       return 'weekdays';
     case 'month':
     case 'monthly':
+    case 'absolutemonthly':
+    case 'relativemonthly':
       return 'monthly';
     case 'year':
     case 'yearly':
+    case 'absoluteyearly':
+    case 'relativeyearly':
       return 'yearly';
     default:
       return null;
   }
+}
+
+function decodeHtmlEntities(text: string): string {
+  return text
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&#(\d+);/g, (_m, dec) => {
+      const code = Number(dec);
+      return Number.isFinite(code) ? String.fromCodePoint(code) : _m;
+    })
+    .replace(/&#x([0-9a-f]+);/gi, (_m, hex) => {
+      const code = Number.parseInt(hex, 16);
+      return Number.isFinite(code) ? String.fromCodePoint(code) : _m;
+    });
+}
+
+function normalizeTaskNoteBody(
+  content: string | undefined,
+  contentType?: string | null,
+): string {
+  if (!content) return '';
+  const looksLikeHtml =
+    contentType?.trim().toLowerCase() === 'html' ||
+    /<(?:html|body|div|p|br|span|ul|ol|li|a|table|tr|td|h[1-6])\b/i.test(content);
+  if (!looksLikeHtml) {
+    return content;
+  }
+  const stripped = content
+    .replace(/<head[\s\S]*?<\/head>/gi, '')
+    .replace(/<style[\s\S]*?<\/style>/gi, '')
+    .replace(/<script[\s\S]*?<\/script>/gi, '')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<li\b[^>]*>/gi, '- ')
+    .replace(/<\/(?:p|div|li|tr|h[1-6])>/gi, '\n')
+    .replace(/<[^>]+>/g, '');
+  return decodeHtmlEntities(stripped)
+    .replace(/\r\n/g, '\n')
+    .split('\n')
+    .map((line) => line.trimEnd())
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
 }
 
 function normalizeIsoDate(raw: string | null | undefined): string | null {
@@ -202,7 +268,8 @@ export function importMicrosoftToDoJson(rawJson: string, nowHlc: HlcTimestamp): 
   const tasks: TaskItem[] = [];
 
   for (const rawList of parsed.lists ?? []) {
-    const listId = `ms-list-${rawList.id}`;
+    const listId =
+      rawList.wellknownListName === 'defaultList' ? 'list-tasks' : `ms-list-${rawList.id}`;
     lists.push({
       id: listId,
       title: rawList.displayName,
@@ -239,8 +306,11 @@ export function importMicrosoftToDoJson(rawJson: string, nowHlc: HlcTimestamp): 
                 rawTask.reminderDateTime?.dateTime,
                 rawTask.reminderDateTime?.timeZone,
               ),
-        recurrence: mapRecurrence(rawTask.recurrence?.pattern?.type),
-        note: rawTask.body?.content ?? '',
+        recurrence: mapRecurrence(
+          rawTask.recurrence?.pattern?.type,
+          rawTask.recurrence?.pattern?.daysOfWeek,
+        ),
+        note: normalizeTaskNoteBody(rawTask.body?.content, rawTask.body?.contentType),
         steps,
         createdAt: rawTask.createdDateTime ?? nowIso,
         updatedAt: nowIso,

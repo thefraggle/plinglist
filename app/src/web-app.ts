@@ -466,7 +466,7 @@ function initApp(initialLocale: SupportedLocale): void {
 
     const syncLabel = document.getElementById('syncStatusText');
     if (syncLabel) {
-      syncLabel.hidden = navigator.onLine;
+      syncLabel.hidden = navigator.onLine && !store.lastSyncErrorCode;
       syncLabel.textContent = statusText;
     }
 
@@ -751,6 +751,8 @@ function initApp(initialLocale: SupportedLocale): void {
     window.setTimeout(() => item.remove(), 2600);
   }
 
+  let activeUndoHandler: (() => void) | null = null;
+
   function showUndoToast(message: string, onUndo: () => void): void {
     const region = document.getElementById('toastRegion');
     if (!region) return;
@@ -767,15 +769,27 @@ function initApp(initialLocale: SupportedLocale): void {
     undoBtn.type = 'button';
     undoBtn.className = 'toast-snooze-btn';
     undoBtn.textContent = t(store.locale, 'toast.undo');
-    undoBtn.addEventListener('click', () => {
+    let timerId = 0;
+    const triggerUndo = (): void => {
+      if (activeUndoHandler === triggerUndo) {
+        activeUndoHandler = null;
+      }
+      window.clearTimeout(timerId);
       item.remove();
       onUndo();
-    });
+    };
+    activeUndoHandler = triggerUndo;
+    undoBtn.addEventListener('click', triggerUndo);
     actions.appendChild(undoBtn);
     item.appendChild(actions);
 
     region.appendChild(item);
-    window.setTimeout(() => item.remove(), 5500);
+    timerId = window.setTimeout(() => {
+      if (activeUndoHandler === triggerUndo) {
+        activeUndoHandler = null;
+      }
+      item.remove();
+    }, 5500);
   }
 
   function showReminderToast(task: TaskItem): void {
@@ -1216,16 +1230,19 @@ function initApp(initialLocale: SupportedLocale): void {
 
       leftBtn.addEventListener('click', () => {
         const wasCompleted = task.completed;
+        const prevHistory = task.completionHistory ? [...task.completionHistory] : undefined;
         const { nextRecurringTask } = store.toggleTaskCompleted(task.id, getLocalIsoDate());
         if (!wasCompleted) {
           if (store.soundEnabled) playPlingChime();
           navigator.vibrate?.(15);
           trackDiagnostic('task_completed');
-          showToast(
-            nextRecurringTask
-              ? `${t(store.locale, 'toast.plingDone')} (${t(store.locale, 'toast.nextRecurring')})`
-              : t(store.locale, 'toast.plingDone'),
-          );
+          const msg = nextRecurringTask
+            ? `${t(store.locale, 'toast.plingDone')} (${t(store.locale, 'toast.nextRecurring')})`
+            : t(store.locale, 'toast.plingDone');
+          showUndoToast(msg, () => {
+            store.undoTaskCompletion(task.id, nextRecurringTask?.id ?? null, prevHistory);
+            render();
+          });
         }
         render();
       });
@@ -2583,6 +2600,21 @@ function initApp(initialLocale: SupportedLocale): void {
     }
 
     renderDetailSteps(task);
+    const detailLinksEl = document.getElementById('detailDetectedLinks');
+    if (detailLinksEl) {
+      detailLinksEl.replaceChildren();
+      const urls = extractTaskUrls(`${task.title}\n${task.note}`);
+      detailLinksEl.hidden = urls.length === 0;
+      for (const url of urls) {
+        const link = document.createElement('a');
+        link.href = url;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.className = 'task-link-chip';
+        link.textContent = url.replace(/^https?:\/\//i, '').replace(/\/$/, '');
+        detailLinksEl.appendChild(link);
+      }
+    }
     if (!taskDialog.open) {
       taskDialog.showModal();
     }
@@ -2735,6 +2767,18 @@ function initApp(initialLocale: SupportedLocale): void {
         titleInput?.focus();
         return;
       }
+    }
+
+    const isUndoShortcut =
+      !isTypingInField &&
+      (event.metaKey || event.ctrlKey) &&
+      !event.shiftKey &&
+      !event.altKey &&
+      event.key.toLowerCase() === 'z';
+    if (isUndoShortcut && activeUndoHandler) {
+      event.preventDefault();
+      activeUndoHandler();
+      return;
     }
 
     const isCmdK = (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k';
@@ -3666,6 +3710,7 @@ function initApp(initialLocale: SupportedLocale): void {
 
   document.getElementById('detailMyDayBtn')?.addEventListener('click', () => {
     if (!editingTaskId) return;
+    commitTaskDetailEdits();
     store.toggleTaskMyDay(editingTaskId, getLocalIsoDate());
     openTaskDetail(editingTaskId);
     render();
@@ -3673,6 +3718,7 @@ function initApp(initialLocale: SupportedLocale): void {
 
   document.getElementById('detailStarBtn')?.addEventListener('click', () => {
     if (!editingTaskId) return;
+    commitTaskDetailEdits();
     store.toggleTaskStarred(editingTaskId);
     openTaskDetail(editingTaskId);
     render();
@@ -3866,7 +3912,27 @@ function initApp(initialLocale: SupportedLocale): void {
     render();
   });
 
-  function triggerLocalBackupDownload(filename: string, content: string, mimeType: string): void {
+  async function triggerLocalBackupDownload(
+    filename: string,
+    content: string,
+    mimeType: string,
+  ): Promise<void> {
+    if (
+      isNativeShellOrigin() &&
+      !/Windows NT/i.test(navigator.userAgent ?? '') &&
+      typeof File === 'function' &&
+      typeof navigator.share === 'function'
+    ) {
+      try {
+        const file = new File([content], filename, { type: mimeType });
+        if (typeof navigator.canShare !== 'function' || navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], title: filename });
+          return;
+        }
+      } catch (err) {
+        if (err instanceof Error && err.name === 'AbortError') return;
+      }
+    }
     const blob = new Blob([content], { type: mimeType });
     const objectUrl = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -3879,7 +3945,7 @@ function initApp(initialLocale: SupportedLocale): void {
   }
 
   document.getElementById('exportBackupJsonBtn')?.addEventListener('click', () => {
-    triggerLocalBackupDownload(
+    void triggerLocalBackupDownload(
       `plinglist-backup-${getLocalIsoDate()}.json`,
       store.exportBackupJson(),
       'application/json;charset=utf-8',
@@ -3887,41 +3953,69 @@ function initApp(initialLocale: SupportedLocale): void {
   });
 
   document.getElementById('exportBackupCsvBtn')?.addEventListener('click', () => {
-    triggerLocalBackupDownload(
+    void triggerLocalBackupDownload(
       `plinglist-backup-${getLocalIsoDate()}.csv`,
       store.exportBackupCsv(),
       'text/csv;charset=utf-8',
     );
   });
 
+  let pendingImportRawText: string | null = null;
+  const resetImportInputState = (): void => {
+    pendingImportRawText = null;
+    const textarea = document.getElementById('importJsonInput') as HTMLTextAreaElement | null;
+    if (textarea) {
+      textarea.value = '';
+      textarea.placeholder = '';
+    }
+  };
+
   document.getElementById('openImportBtn')?.addEventListener('click', () => {
     closeMobileDrawer();
     if (settingsDialog.open) {
       void closeTopLayer(settingsDialog);
     }
+    resetImportInputState();
     (document.getElementById('importErrorText') as HTMLElement).hidden = true;
     importDialog.showModal();
+  });
+
+  document.getElementById('importJsonInput')?.addEventListener('input', () => {
+    pendingImportRawText = null;
   });
 
   document.getElementById('importFileInput')?.addEventListener('change', async (event) => {
     const file = (event.target as HTMLInputElement).files?.[0];
     if (!file) return;
-    (document.getElementById('importJsonInput') as HTMLTextAreaElement).value = await file.text();
+    const text = await file.text();
+    const textarea = document.getElementById('importJsonInput') as HTMLTextAreaElement;
+    if (text.length > 100_000) {
+      pendingImportRawText = text;
+      textarea.value = '';
+      textarea.placeholder = `${file.name} (${Math.ceil(text.length / 1024)} KB)`;
+    } else {
+      pendingImportRawText = null;
+      textarea.value = text;
+      textarea.placeholder = '';
+    }
   });
 
   document.getElementById('loadSampleImportBtn')?.addEventListener('click', () => {
-    (document.getElementById('importJsonInput') as HTMLTextAreaElement).value =
-      buildSampleWunderlistJson(store.locale);
+    pendingImportRawText = null;
+    const textarea = document.getElementById('importJsonInput') as HTMLTextAreaElement;
+    textarea.placeholder = '';
+    textarea.value = buildSampleWunderlistJson(store.locale);
   });
 
   document.getElementById('importForm')?.addEventListener('submit', (event) => {
     event.preventDefault();
     const textarea = document.getElementById('importJsonInput') as HTMLTextAreaElement;
     const errEl = document.getElementById('importErrorText') as HTMLElement;
+    const payload = pendingImportRawText ?? textarea.value;
     try {
-      const stats = store.importJson(textarea.value);
+      const stats = store.importJson(payload);
       errEl.hidden = true;
-      textarea.value = '';
+      resetImportInputState();
       void closeTopLayer(importDialog);
       trackDiagnostic('import_completed');
       showToast(

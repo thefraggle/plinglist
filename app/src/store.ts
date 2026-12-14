@@ -1203,8 +1203,13 @@ export class PlinglistStore {
     const nowIso = new Date().toISOString();
     const hlc = this.clock.now();
     const cleanAssignee = input.assignee?.trim().replace(/^@+/, '') || null;
+    const taskId = input.id?.trim() || createId('task');
+    const existingTaskIdx = this.tasks.findIndex((t) => t.id === taskId);
+    if (existingTaskIdx >= 0) {
+      this.tasks.splice(existingTaskIdx, 1);
+    }
     const task: TaskItem = {
-      id: input.id?.trim() || createId('task'),
+      id: taskId,
       listId: input.listId,
       title: cleanTitle,
       completed: false,
@@ -1320,6 +1325,39 @@ export class PlinglistStore {
     }
 
     return { completedTask: task, nextRecurringTask };
+  }
+
+  undoTaskCompletion(
+    taskId: string,
+    spawnedRecurringTaskId?: string | null,
+    previousCompletionHistory?: readonly string[],
+  ): TaskItem {
+    const task = this.requireWritableTask(taskId);
+    const nowIso = new Date().toISOString();
+    const hlc = this.clock.now();
+
+    task.completed = false;
+    task.completedAt = null;
+    if (previousCompletionHistory !== undefined) {
+      task.completionHistory = [...previousCompletionHistory];
+    }
+    task.updatedAt = nowIso;
+    task.hlc = hlc;
+    task.fieldHlcs = {
+      ...task.fieldHlcs,
+      completed: hlc,
+      completedAt: hlc,
+    };
+
+    if (spawnedRecurringTaskId && spawnedRecurringTaskId !== taskId) {
+      const spawned = this.tasks.find((item) => item.id === spawnedRecurringTaskId);
+      if (spawned && !spawned.completed && spawned.deletedAt === null) {
+        this.scrubTaskFields(spawned, nowIso, this.clock.now());
+      }
+    }
+
+    this.persist();
+    return task;
   }
 
   /**
@@ -1970,8 +2008,8 @@ export class PlinglistStore {
     let importedLists = 0;
     for (const rawList of result.lists) {
       if (
-        isPlinglistBackup &&
-        (rawList.id === 'list-tasks' || rawList.id.startsWith('list-tasks-'))
+        rawList.id === 'list-tasks' ||
+        (isPlinglistBackup && rawList.id.startsWith('list-tasks-'))
       ) {
         remappedListIds.set(rawList.id, defaultTasksId);
         continue;
@@ -2132,6 +2170,7 @@ export class PlinglistStore {
     try {
       const res = await this.syncWithServer(fetchImpl, options ?? { replaceOldestDevice: true });
       if (!res.synced) {
+        const failedErrorCode = this.lastSyncErrorCode ?? 'PAIR_SYNC_FAILED';
         this.syncKey = snapshot.syncKey;
         this.cursorHlc = snapshot.cursorHlc;
         this.lastPushedHlc = snapshot.lastPushedHlc;
@@ -2139,7 +2178,7 @@ export class PlinglistStore {
         this.tasks = snapshot.tasks;
         this.leftListIds = snapshot.leftListIds;
         this.entitlementPlan = snapshot.entitlementPlan;
-        this.lastSyncErrorCode = snapshot.lastSyncErrorCode;
+        this.lastSyncErrorCode = failedErrorCode;
         this.preferences = snapshot.preferences;
         this.persist();
       }
@@ -2152,7 +2191,7 @@ export class PlinglistStore {
       this.tasks = snapshot.tasks;
       this.leftListIds = snapshot.leftListIds;
       this.entitlementPlan = snapshot.entitlementPlan;
-      this.lastSyncErrorCode = snapshot.lastSyncErrorCode;
+      this.lastSyncErrorCode = 'NETWORK_ERROR';
       this.preferences = snapshot.preferences;
       this.persist();
       return { synced: false, pulledTasks: 0, cleanKey };
@@ -2252,43 +2291,95 @@ export class PlinglistStore {
     ];
     const pendingLeaveListIds = [...this.leftListIds];
 
+    const SYNC_LIST_BATCH_SIZE = 500;
+    const SYNC_TASK_BATCH_SIZE = 1500;
+    const batches: Array<{ lists: TaskList[]; tasks: TaskItem[] }> = [];
+    if (clientLists.length <= SYNC_LIST_BATCH_SIZE && clientTasks.length <= SYNC_TASK_BATCH_SIZE) {
+      batches.push({ lists: clientLists, tasks: clientTasks });
+    } else if (clientLists.length <= SYNC_LIST_BATCH_SIZE) {
+      batches.push({
+        lists: clientLists,
+        tasks: clientTasks.slice(0, SYNC_TASK_BATCH_SIZE),
+      });
+      for (let i = SYNC_TASK_BATCH_SIZE; i < clientTasks.length; i += SYNC_TASK_BATCH_SIZE) {
+        batches.push({
+          lists: [],
+          tasks: clientTasks.slice(i, i + SYNC_TASK_BATCH_SIZE),
+        });
+      }
+    } else {
+      for (let i = 0; i < clientLists.length; i += SYNC_LIST_BATCH_SIZE) {
+        batches.push({
+          lists: clientLists.slice(i, i + SYNC_LIST_BATCH_SIZE),
+          tasks: [],
+        });
+      }
+      for (let i = 0; i < clientTasks.length; i += SYNC_TASK_BATCH_SIZE) {
+        batches.push({
+          lists: [],
+          tasks: clientTasks.slice(i, i + SYNC_TASK_BATCH_SIZE),
+        });
+      }
+    }
+
+    const initialSinceHlc = sendFullSnapshot ? null : this.cursorHlc;
+    const allListIds = this.lists.map((l) => l.id).slice(0, 1000);
     const requestSyncKey = this.syncKey;
     try {
-      const response = await fetchFn(`${this.serverUrl}/api/v1/sync`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          userId: this.userId,
-          syncKey: requestSyncKey,
-          clientId: this.clientId,
-          inviteTokens,
-          listIds: this.lists.map((l) => l.id),
-          clientLists,
-          clientTasks,
-          sinceHlc: sendFullSnapshot ? null : this.cursorHlc,
-          replaceOldestDevice: options?.replaceOldestDevice ?? true,
-          ...(pendingLeaveListIds.length > 0 ? { leaveListIds: pendingLeaveListIds } : {}),
-        }),
-      });
-      if (!response.ok) {
-        try {
-          const errBody = (await response.json()) as { error?: string };
-          this.lastSyncErrorCode = typeof errBody.error === 'string' ? errBody.error : null;
-        } catch {
-          this.lastSyncErrorCode = null;
-        }
-        return { synced: false, pulledLists: 0, pulledTasks: 0, revokedLists: 0 };
-      }
-      const data = (await response.json()) as {
+      let lastData: {
         serverLists?: TaskList[];
         serverTasks: TaskItem[];
         revokedListIds?: string[];
         cursorHlc: HlcTimestamp | null;
         plan?: StoreEntitlementPlan;
-      };
-      if (this.syncKey !== requestSyncKey) {
-        return { synced: false, pulledLists: 0, pulledTasks: 0, revokedLists: 0 };
+      } | null = null;
+
+      for (let idx = 0; idx < batches.length; idx += 1) {
+        const batch = batches[idx];
+        const isLastBatch = idx === batches.length - 1;
+        const response = await fetchFn(`${this.serverUrl}/api/v1/sync`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            userId: this.userId,
+            syncKey: requestSyncKey,
+            clientId: this.clientId,
+            inviteTokens,
+            listIds: allListIds,
+            clientLists: batch.lists,
+            clientTasks: batch.tasks,
+            sinceHlc: isLastBatch ? initialSinceHlc : '999999999999999:99999:zzzz',
+            replaceOldestDevice: options?.replaceOldestDevice ?? true,
+            ...(isLastBatch && pendingLeaveListIds.length > 0
+              ? { leaveListIds: pendingLeaveListIds }
+              : {}),
+          }),
+        });
+        if (!response.ok) {
+          try {
+            const errBody = (await response.json()) as { error?: string };
+            this.lastSyncErrorCode =
+              typeof errBody.error === 'string' && errBody.error.trim()
+                ? errBody.error
+                : `HTTP_${response.status}`;
+          } catch {
+            this.lastSyncErrorCode = `HTTP_${response.status}`;
+          }
+          return { synced: false, pulledLists: 0, pulledTasks: 0, revokedLists: 0 };
+        }
+        lastData = (await response.json()) as {
+          serverLists?: TaskList[];
+          serverTasks: TaskItem[];
+          revokedListIds?: string[];
+          cursorHlc: HlcTimestamp | null;
+          plan?: StoreEntitlementPlan;
+        };
+        if (this.syncKey !== requestSyncKey) {
+          return { synced: false, pulledLists: 0, pulledTasks: 0, revokedLists: 0 };
+        }
       }
+
+      const data = lastData ?? { serverLists: [], serverTasks: [], cursorHlc: this.cursorHlc };
       this.lastSyncErrorCode = null;
       if (data.plan === 'free' || data.plan === 'pro_yearly' || data.plan === 'pro_lifetime') {
         this.entitlementPlan = data.plan;
@@ -2310,6 +2401,7 @@ export class PlinglistStore {
       this.lastPushedHlc = maxPushed;
       return { synced: true, ...applied };
     } catch {
+      this.lastSyncErrorCode = 'NETWORK_ERROR';
       return { synced: false, pulledLists: 0, pulledTasks: 0, revokedLists: 0 };
     }
   }

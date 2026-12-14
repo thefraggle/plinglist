@@ -1201,3 +1201,64 @@ test('importPlinglistBackupJson preserves completionHistory and importMicrosoftT
   assert.equal(msImported.tasks[0]?.reminderAt, '2026-12-10T09:00:00.000Z');
   assert.equal(msImported.tasks[1]?.reminderAt, '2026-12-10T09:00');
 });
+
+test('importMicrosoftToDoJson handles Graph recurrence variants, HTML bodies, and defaultList', () => {
+  const json = JSON.stringify({
+    lists: [
+      {
+        id: 'ms-default-123',
+        displayName: 'Tasks',
+        wellknownListName: 'defaultList',
+        tasks: [
+          {
+            id: 't-abs-month',
+            title: 'Rent',
+            recurrence: { pattern: { type: 'absoluteMonthly' } },
+            body: {
+              contentType: 'html',
+              content:
+                '<html><head><style>body{color:red}</style></head><body><div>Line 1<br>Line 2 &amp; Link: https://example.com</div><p>Para 2</p></body></html>',
+            },
+          },
+          {
+            id: 't-rel-year',
+            title: 'Tax',
+            recurrence: { pattern: { type: 'relativeYearly' } },
+          },
+          {
+            id: 't-weekdays',
+            title: 'Standup',
+            recurrence: {
+              pattern: {
+                type: 'weekly',
+                daysOfWeek: ['monday', 'tuesday', 'wednesday', 'thursday', 'friday'],
+              },
+            },
+          },
+          {
+            id: 't-weekly',
+            title: 'Gym',
+            recurrence: {
+              pattern: {
+                type: 'weekly',
+                daysOfWeek: ['monday', 'thursday'],
+              },
+            },
+          },
+        ],
+      },
+    ],
+  });
+
+  const res = importMicrosoftToDoJson(json, '000000000001000:00000:dev-1');
+  assert.equal(res.lists[0]?.id, 'list-tasks');
+  assert.equal(res.tasks[0]?.listId, 'list-tasks');
+  assert.equal(res.tasks[0]?.recurrence, 'monthly');
+  assert.equal(
+    res.tasks[0]?.note,
+    'Line 1\nLine 2 & Link: https://example.com\nPara 2',
+  );
+  assert.equal(res.tasks[1]?.recurrence, 'yearly');
+  assert.equal(res.tasks[2]?.recurrence, 'weekdays');
+  assert.equal(res.tasks[3]?.recurrence, 'weekly');
+});

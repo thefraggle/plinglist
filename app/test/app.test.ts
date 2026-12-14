@@ -3080,3 +3080,134 @@ test('Paket 2 store & UI hardening: workspace isolation, pairWithSyncKey rollbac
     assert.match(content, /\bapp_shared\b/, `missing app_shared in ${file}`);
   }
 });
+
+test('pairWithSyncKey preserves lastSyncErrorCode on rollback and syncWithServer chunks large payloads', async () => {
+  const store = new PlinglistStore({ storage: createMemoryStorage(), locale: 'en' });
+  const originalKey = store.syncKey;
+
+  const limitRes = await store.pairWithSyncKey('pling-aaaaaa-bbbbbb-cccccc-dddddd', async () => {
+    return new Response(JSON.stringify({ error: 'DEVICE_LIMIT_REACHED' }), {
+      status: 403,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  });
+  assert.equal(limitRes.synced, false);
+  assert.equal(store.syncKey, originalKey);
+  assert.equal(store.lastSyncErrorCode, 'DEVICE_LIMIT_REACHED');
+
+  const netRes = await store.pairWithSyncKey('pling-aaaaaa-bbbbbb-cccccc-dddddd', async () => {
+    throw new Error('ECONNREFUSED');
+  });
+  assert.equal(netRes.synced, false);
+  assert.equal(store.syncKey, originalKey);
+  assert.equal(store.lastSyncErrorCode, 'NETWORK_ERROR');
+
+  const httpErrStore = new PlinglistStore({ storage: createMemoryStorage(), locale: 'en' });
+  const badGw = await httpErrStore.syncWithServer(async () => new Response('Bad Gateway', { status: 502 }));
+  assert.equal(badGw.synced, false);
+  assert.equal(httpErrStore.lastSyncErrorCode, 'HTTP_502');
+
+  const bigStore = new PlinglistStore({ storage: createMemoryStorage(), locale: 'en' });
+  const defaultListId = bigStore.getDefaultTasksListId();
+  for (let i = 0; i < 3200; i += 1) {
+    bigStore.addTask({ listId: defaultListId, title: `Bulk Task ${i}` });
+  }
+  const chunkSizes: number[] = [];
+  const sinceHlcs: Array<string | null> = [];
+  let totalPushedTasks = 0;
+  const chunkedRes = await bigStore.syncWithServer(async (_url, init) => {
+    const body = JSON.parse(String(init?.body ?? '{}')) as {
+      clientLists: unknown[];
+      clientTasks: unknown[];
+      sinceHlc: string | null;
+    };
+    assert.ok(body.clientLists.length <= 500, 'clientLists chunk must be <= 500');
+    assert.ok(body.clientTasks.length <= 1500, 'clientTasks chunk must be <= 1500');
+    chunkSizes.push(body.clientTasks.length);
+    sinceHlcs.push(body.sinceHlc);
+    totalPushedTasks += body.clientTasks.length;
+    return new Response(
+      JSON.stringify({
+        serverLists: [],
+        serverTasks: [],
+        cursorHlc: '000000000009000:00001:server',
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } },
+    );
+  });
+  assert.equal(chunkedRes.synced, true);
+  assert.equal(chunkSizes.length, 3);
+  assert.equal(totalPushedTasks, 3200);
+  assert.equal(sinceHlcs[2], null);
+  assert.equal(bigStore.lastSyncErrorCode, null);
+  assert.equal(bigStore.cursorHlc, '000000000009000:00001:server');
+});
+
+test('undoTaskCompletion reverts recurring completion cleanly without duplicate task IDs', () => {
+  const store = new PlinglistStore({ storage: createMemoryStorage(), locale: 'en' });
+  const listId = store.getDefaultTasksListId();
+  const task = store.addTask({
+    listId,
+    title: 'Weekly Review',
+    dueDate: '2026-12-14',
+    recurrence: 'weekly',
+  });
+  const prevHistory = task.completionHistory ? [...task.completionHistory] : [];
+  const { nextRecurringTask } = store.toggleTaskCompleted(task.id, '2026-12-14');
+  assert.ok(nextRecurringTask);
+
+  store.undoTaskCompletion(task.id, nextRecurringTask.id, prevHistory);
+  const reopened = store.tasks.find((t) => t.id === task.id)!;
+  assert.equal(reopened.completed, false);
+  assert.equal(reopened.completedAt, null);
+  assert.deepEqual(reopened.completionHistory ?? [], prevHistory);
+
+  const scrubbedClone = store.tasks.find((t) => t.id === nextRecurringTask.id)!;
+  assert.ok(scrubbedClone.deletedAt !== null);
+  assert.equal(scrubbedClone.title, '');
+
+  const { nextRecurringTask: secondClone } = store.toggleTaskCompleted(task.id, '2026-12-14');
+  assert.equal(secondClone?.id, nextRecurringTask.id);
+  const matchingIds = store.tasks.filter((t) => t.id === nextRecurringTask.id);
+  assert.equal(matchingIds.length, 1);
+  assert.equal(matchingIds[0].deletedAt, null);
+  assert.equal(matchingIds[0].title, 'Weekly Review');
+});
+
+test('importJson maps Microsoft To Do defaultList into existing system tasks list', () => {
+  const store = new PlinglistStore({ storage: createMemoryStorage(), locale: 'en' });
+  const msJson = JSON.stringify({
+    lists: [
+      {
+        id: 'ms-default-xyz',
+        displayName: 'Tasks',
+        wellknownListName: 'defaultList',
+        tasks: [{ id: 't1', title: 'Imported into system list' }],
+      },
+      {
+        id: 'ms-proj-xyz',
+        displayName: 'Projects',
+        tasks: [{ id: 't2', title: 'Imported into custom list' }],
+      },
+    ],
+  });
+  const stats = store.importJson(msJson);
+  assert.equal(stats.importedLists, 1);
+  assert.equal(stats.importedTasks, 2);
+  const systemTask = store.tasks.find((t) => t.title === 'Imported into system list');
+  assert.equal(systemTask?.listId, store.getDefaultTasksListId());
+});
+
+test('web-app wires detail edit commit before toggles, visible sync errors, undo completion, Cmd/Ctrl+Z, native share backup, and large file import', () => {
+  const webAppSrc = fs.readFileSync(path.resolve('app/src/web-app.ts'), 'utf8');
+  const indexHtml = fs.readFileSync(path.resolve('app/index.html'), 'utf8');
+
+  assert.match(indexHtml, /id="detailDetectedLinks"/);
+  assert.match(webAppSrc, /syncLabel\.hidden\s*=\s*navigator\.onLine\s*&&\s*!store\.lastSyncErrorCode/);
+  assert.match(webAppSrc, /detailMyDayBtn[\s\S]{0,180}commitTaskDetailEdits\(\)/);
+  assert.match(webAppSrc, /detailStarBtn[\s\S]{0,180}commitTaskDetailEdits\(\)/);
+  assert.match(webAppSrc, /undoTaskCompletion\(/);
+  assert.match(webAppSrc, /activeUndoHandler/);
+  assert.match(webAppSrc, /navigator\.share\(\{\s*files:/);
+  assert.match(webAppSrc, /pendingImportRawText/);
+});
