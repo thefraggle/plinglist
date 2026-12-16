@@ -2,6 +2,18 @@
 
 All notable changes to **Plinglist** are documented in this file.
 
+## [0.1.63] - 2026-12-16
+
+### Deutsch
+- Zuverlässigerer Sync für große Sammlungen: Auch Workspaces mit über 1.000 Listen werden vollständig synchronisiert, ohne dass Einträge übersprungen werden.
+- Ruhigere Vorschläge: Auto-Vorschläge beim Anlegen lassen sich per X dauerhaft ausblenden, und Vorschläge für heute klappen beim Klick daneben automatisch zu.
+- Bessere App-Optimierung und Speicherpflege für geringeren Ressourcenverbrauch.
+
+### English
+- More reliable sync for large workspaces: workspaces with over 1,000 lists now sync completely without skipping items.
+- Cleaner suggestions: quick-add suggestions can be dismissed permanently, and today's suggestions collapse automatically when clicking outside.
+- Improved app optimization and memory cleanup for lower resource usage.
+
 ## [0.1.62] - 2026-12-14
 
 ### Deutsch
