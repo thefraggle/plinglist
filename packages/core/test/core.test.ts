@@ -1262,3 +1262,87 @@ test('importMicrosoftToDoJson handles Graph recurrence variants, HTML bodies, an
   assert.equal(res.tasks[2]?.recurrence, 'weekdays');
   assert.equal(res.tasks[3]?.recurrence, 'weekly');
 });
+
+test('getQuickAddSuggestions excludes dismissed reactivate titles while keeping already-open duplicate guard', () => {
+  const baseHlc = '000000000001000:00000:dev-1';
+  const tasks = [
+    {
+      id: 'c-1',
+      listId: 'list-groceries',
+      title: 'Oat milk',
+      completed: true,
+      completedAt: '2026-12-01T10:00:00.000Z',
+      starred: false,
+      myDayDate: null,
+      dueDate: null,
+      reminderAt: null,
+      recurrence: null,
+      note: '',
+      steps: [],
+      createdAt: '2026-12-01T09:00:00.000Z',
+      updatedAt: '2026-12-01T10:00:00.000Z',
+      deletedAt: null,
+      hlc: baseHlc,
+      completionHistory: ['2026-11-24', '2026-12-01'],
+    },
+    {
+      id: 'c-2',
+      listId: 'list-groceries',
+      title: 'Coffee beans',
+      completed: true,
+      completedAt: '2026-12-02T10:00:00.000Z',
+      starred: false,
+      myDayDate: null,
+      dueDate: null,
+      reminderAt: null,
+      recurrence: null,
+      note: '',
+      steps: [],
+      createdAt: '2026-12-02T09:00:00.000Z',
+      updatedAt: '2026-12-02T10:00:00.000Z',
+      deletedAt: null,
+      hlc: baseHlc,
+      completionHistory: ['2026-11-25', '2026-12-02'],
+    },
+  ];
+  const nowMs = Date.parse('2026-12-16T12:00:00.000Z');
+  const dismissedTitles = new Set(['oat milk']);
+
+  const emptySuggestions = getQuickAddSuggestions(tasks, {
+    listId: 'list-groceries',
+    query: '',
+    nowMs,
+    dismissedTitles,
+  });
+  assert.deepEqual(
+    emptySuggestions.map((s) => s.title),
+    ['Coffee beans'],
+  );
+
+  const typedDismissed = getQuickAddSuggestions(tasks, {
+    listId: 'list-groceries',
+    query: 'oat',
+    nowMs,
+    dismissedTitles,
+  });
+  assert.equal(typedDismissed.length, 0);
+
+  // If the user explicitly creates an open task with the same title, duplicate guard still warns
+  const withOpenTask = [
+    ...tasks,
+    {
+      ...tasks[0],
+      id: 'o-1',
+      completed: false,
+      completedAt: null,
+    },
+  ];
+  const typedOpen = getQuickAddSuggestions(withOpenTask, {
+    listId: 'list-groceries',
+    query: 'oat',
+    nowMs,
+    dismissedTitles,
+  });
+  assert.equal(typedOpen.length, 1);
+  assert.equal(typedOpen[0]?.kind, 'already-open');
+});

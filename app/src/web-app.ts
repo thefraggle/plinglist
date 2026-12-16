@@ -2193,6 +2193,10 @@ function initApp(initialLocale: SupportedLocale): void {
 
     let visibleTasks: TaskItem[] = [];
     suggestionsSection.hidden = activeView !== 'my-day' || suggestions.length === 0;
+    if (suggestionsSection.hidden) {
+      const sugDetails = document.getElementById('suggestionsDetails') as HTMLDetailsElement | null;
+      if (sugDetails) sugDetails.open = false;
+    }
 
     const toggleSelectModeBtn = document.getElementById('toggleSelectModeBtn') as HTMLButtonElement | null;
     if (activeView === 'trash') {
@@ -3110,6 +3114,7 @@ function initApp(initialLocale: SupportedLocale): void {
       query: titleInput.value,
       nowMs: Date.now(),
       limit: 5,
+      dismissedTitles: store.getDismissedSuggestionTitles(targetListId),
     });
     currentQuickAddSuggestions = suggestions;
     if (suggestions.length === 0) {
@@ -3138,8 +3143,11 @@ function initApp(initialLocale: SupportedLocale): void {
       btn.className = 'quick-add-chip';
       if (suggestion.kind === 'already-open') {
         btn.classList.add('is-open-duplicate');
-      } else if (suggestion.isDueByCadence) {
-        btn.classList.add('is-due-cadence');
+      } else {
+        btn.classList.add('has-dismiss');
+        if (suggestion.isDueByCadence) {
+          btn.classList.add('is-due-cadence');
+        }
       }
       const isSelected = index === quickAddSuggestionIndex;
       btn.setAttribute('aria-selected', String(isSelected));
@@ -3175,7 +3183,47 @@ function initApp(initialLocale: SupportedLocale): void {
         event.preventDefault();
         applyQuickAddSuggestion(suggestion);
       });
-      nodes.push(btn);
+
+      if (suggestion.kind === 'reactivate') {
+        const group = document.createElement('div');
+        group.className = 'quick-add-chip-group';
+        const dismissBtn = document.createElement('button');
+        dismissBtn.type = 'button';
+        dismissBtn.className = 'quick-add-chip-dismiss';
+        const dismissLabel = `${t(store.locale, 'task.delete')}: ${suggestion.title}`;
+        dismissBtn.setAttribute('aria-label', dismissLabel);
+        dismissBtn.title = dismissLabel;
+        dismissBtn.textContent = '×';
+
+        let dismissHandled = false;
+        const handleDismiss = (): void => {
+          store.dismissQuickAddSuggestion(targetListId, suggestion.title);
+          if (quickAddSuggestionIndex >= suggestions.length - 1) {
+            quickAddSuggestionIndex = suggestions.length - 2;
+          }
+          renderQuickAddSuggestions();
+          titleInput.focus();
+        };
+        dismissBtn.addEventListener('pointerdown', (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          dismissHandled = true;
+          handleDismiss();
+        });
+        dismissBtn.addEventListener('click', (event) => {
+          event.stopPropagation();
+          if (dismissHandled) {
+            dismissHandled = false;
+            return;
+          }
+          event.preventDefault();
+          handleDismiss();
+        });
+        group.append(btn, dismissBtn);
+        nodes.push(group);
+      } else {
+        nodes.push(btn);
+      }
     });
 
     container.replaceChildren(...nodes);
@@ -3225,6 +3273,55 @@ function initApp(initialLocale: SupportedLocale): void {
       renderQuickAddSuggestions();
     }
   });
+
+  const myDaySuggestionsSection = document.getElementById('suggestionsSection');
+  const suggestionsDetails = document.getElementById(
+    'suggestionsDetails',
+  ) as HTMLDetailsElement | null;
+  if (myDaySuggestionsSection && suggestionsDetails) {
+    const isInsideContainer = (container: HTMLElement, candidate: unknown): boolean => {
+      if (!candidate || typeof candidate !== 'object') return false;
+      if (typeof container.contains === 'function') {
+        return container.contains(candidate as Node);
+      }
+      let cur: unknown = candidate;
+      while (cur && typeof cur === 'object') {
+        if (cur === container) return true;
+        cur =
+          (cur as { parentNode?: unknown; parentElement?: unknown }).parentNode ??
+          (cur as { parentElement?: unknown }).parentElement ??
+          null;
+      }
+      return false;
+    };
+
+    document.addEventListener('pointerdown', (event) => {
+      if (!suggestionsDetails.open) return;
+      const target = event.target;
+      if (!target || isInsideContainer(myDaySuggestionsSection, target)) return;
+      if (typeof (target as Element).closest === 'function' && (target as Element).closest('dialog')) {
+        return;
+      }
+      suggestionsDetails.open = false;
+    });
+
+    suggestionsDetails.addEventListener('focusout', (event) => {
+      if (!suggestionsDetails.open) return;
+      const related = (event as FocusEvent).relatedTarget;
+      if (!related || isInsideContainer(myDaySuggestionsSection, related)) return;
+      if (typeof (related as Element).closest === 'function' && (related as Element).closest('dialog')) {
+        return;
+      }
+      suggestionsDetails.open = false;
+    });
+
+    suggestionsDetails.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && suggestionsDetails.open) {
+        event.preventDefault();
+        suggestionsDetails.open = false;
+      }
+    });
+  }
 
   const newTaskDueDateInput = document.getElementById('newTaskDueDate') as
     | (HTMLInputElement & { showPicker?: () => void })

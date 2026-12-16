@@ -1574,3 +1574,129 @@ test('Paket 1 server hardening: strict sync validation, 14-field restoreSnapshot
     repo.close();
   }
 });
+
+test('POST /api/v1/sync accepts up to 1000 inviteTokens, protects omitted clientIds, and chunks >1000 owned lists in SqliteSyncRepository', async () => {
+  const repo = new SqliteSyncRepository(':memory:');
+  const server = createServerApp(loadServerConfig({ PORT: '0' }), repo);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+
+  try {
+    const port = (server.address() as AddressInfo).port;
+    const baseUrl = `http://127.0.0.1:${port}`;
+
+    // 1. inviteTokens limit raised to 1000 (1000 allowed, 1001 rejected)
+    const okTokens: Record<string, string> = {};
+    for (let i = 0; i < 1000; i += 1) {
+      okTokens[`l-tok-${i}`] = `inv-tok-${i}`;
+    }
+    const okTokensRes = await fetch(`${baseUrl}/api/v1/sync`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        userId: 'u-tok',
+        syncKey: 'pling-tokens-1000-check',
+        inviteTokens: okTokens,
+        listIds: [],
+        clientLists: [],
+        clientTasks: [],
+      }),
+    });
+    assert.equal(okTokensRes.status, 200);
+
+    const tooManyTokens = { ...okTokens, 'l-tok-1000': 'inv-tok-1000' };
+    const badTokensRes = await fetch(`${baseUrl}/api/v1/sync`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        userId: 'u-tok',
+        syncKey: 'pling-tokens-1000-check',
+        inviteTokens: tooManyTokens,
+        listIds: [],
+        clientLists: [],
+        clientTasks: [],
+      }),
+    });
+    assert.equal(badTokensRes.status, 400);
+
+    // 2. Older clients omitting listIds for pushed clientLists/clientTasks are still accepted (with auth check)
+    const hOmitted = formatHlc(6000, 0, 'legacy-cli');
+    const memRepo = new InMemorySyncRepository();
+    const memRes = await memRepo.applyAndPullDeltas({
+      userId: 'u-legacy',
+      syncKey: 'pling-legacy-omitted-id',
+      listIds: [],
+      clientLists: [makeList('list-omitted', hOmitted)],
+      clientTasks: [makeTask('task-omitted', hOmitted, { listId: 'list-omitted' })],
+    });
+    assert.equal(memRes.acceptedCount, 2);
+
+    const sqliteRes = await repo.applyAndPullDeltas({
+      userId: 'u-legacy',
+      syncKey: 'pling-legacy-omitted-id',
+      listIds: [],
+      clientLists: [makeList('list-omitted', hOmitted)],
+      clientTasks: [makeTask('task-omitted', hOmitted, { listId: 'list-omitted' })],
+    });
+    assert.equal(sqliteRes.acceptedCount, 2);
+
+    // Unauthorized foreign list/task without inviteToken is still rejected even when omitted from listIds
+    const unauthRes = await repo.applyAndPullDeltas({
+      userId: 'u-attacker',
+      syncKey: 'pling-attacker-key',
+      listIds: [],
+      clientLists: [makeList('list-omitted', formatHlc(7000, 0, 'atk'))],
+      clientTasks: [makeTask('task-hack', formatHlc(7001, 0, 'atk'), { listId: 'list-omitted' })],
+    });
+    assert.equal(unauthRes.acceptedCount, 0);
+
+    // 3. >1100 owned lists in SqliteSyncRepository (push, snapshot, pull, deleteWorkspace)
+    const bigKey = 'pling-sqlite-chunk-1150';
+    const bigLists = Array.from({ length: 1150 }, (_, i) =>
+      makeList(`big-list-${i}`, formatHlc(8000 + i, 0, 'big')),
+    );
+    const bigTasks = [
+      makeTask('big-task-0', formatHlc(9500, 0, 'big'), { listId: 'big-list-0' }),
+      makeTask('big-task-1149', formatHlc(9501, 0, 'big'), { listId: 'big-list-1149' }),
+    ];
+    await repo.applyAndPullDeltas({
+      userId: 'u-big',
+      syncKey: bigKey,
+      listIds: bigLists.slice(0, 500).map((l) => l.id),
+      clientLists: bigLists.slice(0, 500),
+      clientTasks: [],
+    });
+    await repo.applyAndPullDeltas({
+      userId: 'u-big',
+      syncKey: bigKey,
+      listIds: bigLists.slice(500, 1000).map((l) => l.id),
+      clientLists: bigLists.slice(500, 1000),
+      clientTasks: [],
+    });
+    await repo.applyAndPullDeltas({
+      userId: 'u-big',
+      syncKey: bigKey,
+      listIds: bigLists.slice(1000).map((l) => l.id),
+      clientLists: bigLists.slice(1000),
+      clientTasks: bigTasks,
+    });
+
+    const pullAll = await repo.applyAndPullDeltas({
+      userId: 'u-big-2',
+      syncKey: bigKey,
+      listIds: [],
+      clientLists: [],
+      clientTasks: [],
+      sinceHlc: null,
+    });
+    assert.equal(pullAll.serverLists?.length, 1150);
+    assert.equal(pullAll.serverTasks.length, 2);
+
+    const deletedCount = await repo.deleteWorkspace(bigKey, 'u-big');
+    assert.equal(deletedCount, 1150);
+  } finally {
+    await new Promise<void>((resolve, reject) =>
+      server.close((err) => (err ? reject(err) : resolve())),
+    );
+    repo.close();
+  }
+});

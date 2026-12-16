@@ -15,6 +15,7 @@ import {
   importWunderlistJson,
   mergeListLww,
   mergeTaskLww,
+  normalizeSearchText,
   sha256Hex,
   type HlcTimestamp,
   type ListAccessRole,
@@ -59,6 +60,7 @@ export interface PlinglistPreferences {
   folderFocus: string;
   collapsedFolders: string[];
   localListFolders: Record<string, string>;
+  dismissedSuggestions: string[];
   theme: PlinglistTheme;
 }
 
@@ -76,6 +78,7 @@ export const DEFAULT_PREFERENCES: PlinglistPreferences = {
   folderFocus: '',
   collapsedFolders: [],
   localListFolders: {},
+  dismissedSuggestions: [],
   theme: 'system',
 };
 
@@ -505,6 +508,9 @@ export class PlinglistStore {
         collapsedFolders: Array.isArray(parsed.preferences?.collapsedFolders)
           ? parsed.preferences.collapsedFolders.filter((f): f is string => typeof f === 'string')
           : [],
+        dismissedSuggestions: Array.isArray(parsed.preferences?.dismissedSuggestions)
+          ? parsed.preferences.dismissedSuggestions.filter((s): s is string => typeof s === 'string')
+          : [],
         localListFolders:
           parsed.preferences?.localListFolders &&
           typeof parsed.preferences.localListFolders === 'object' &&
@@ -592,6 +598,12 @@ export class PlinglistStore {
         this.preferences = {
           ...DEFAULT_PREFERENCES,
           ...parsed.preferences,
+          collapsedFolders: Array.isArray(parsed.preferences.collapsedFolders)
+            ? parsed.preferences.collapsedFolders.filter((f): f is string => typeof f === 'string')
+            : [],
+          dismissedSuggestions: Array.isArray(parsed.preferences.dismissedSuggestions)
+            ? parsed.preferences.dismissedSuggestions.filter((s): s is string => typeof s === 'string')
+            : [],
           theme: normalizeThemePreference(parsed.preferences.theme),
         };
       }
@@ -2275,14 +2287,14 @@ export class PlinglistStore {
       return { synced: false, pulledLists: 0, pulledTasks: 0, revokedLists: 0 };
     }
 
-    const inviteTokens: Record<string, string> = {};
+    const allInviteTokens: Record<string, string> = {};
     for (const list of this.lists) {
       const token =
         list.accessRole === 'viewer'
           ? (list.readonlyInviteToken ?? list.inviteToken)
           : (list.inviteToken ?? list.readonlyInviteToken);
       if (token) {
-        inviteTokens[list.id] = token;
+        allInviteTokens[list.id] = token;
       }
     }
 
@@ -2306,50 +2318,155 @@ export class PlinglistStore {
 
     const SYNC_LIST_BATCH_SIZE = 500;
     const SYNC_TASK_BATCH_SIZE = 1500;
-    const batches: Array<{ lists: TaskList[]; tasks: TaskItem[] }> = [];
-    if (clientLists.length <= SYNC_LIST_BATCH_SIZE && clientTasks.length <= SYNC_TASK_BATCH_SIZE) {
-      batches.push({ lists: clientLists, tasks: clientTasks });
-    } else if (clientLists.length <= SYNC_LIST_BATCH_SIZE) {
+    const SYNC_MAX_LIST_IDS_PER_BATCH = 1000;
+    const SYNC_LEAVE_BATCH_SIZE = 500;
+
+    const listChunks: TaskList[][] = [];
+    for (let i = 0; i < clientLists.length; i += SYNC_LIST_BATCH_SIZE) {
+      listChunks.push(clientLists.slice(i, i + SYNC_LIST_BATCH_SIZE));
+    }
+
+    const taskChunks: TaskItem[][] = [];
+    let currentTaskChunk: TaskItem[] = [];
+    let currentTaskListIds = new Set<string>();
+    for (const task of clientTasks) {
+      const addsNewListId = !currentTaskListIds.has(task.listId);
+      if (
+        currentTaskChunk.length >= SYNC_TASK_BATCH_SIZE ||
+        (addsNewListId && currentTaskListIds.size >= SYNC_MAX_LIST_IDS_PER_BATCH)
+      ) {
+        taskChunks.push(currentTaskChunk);
+        currentTaskChunk = [];
+        currentTaskListIds = new Set<string>();
+      }
+      currentTaskChunk.push(task);
+      currentTaskListIds.add(task.listId);
+    }
+    if (currentTaskChunk.length > 0) {
+      taskChunks.push(currentTaskChunk);
+    }
+
+    interface SyncBatchPayload {
+      lists: TaskList[];
+      tasks: TaskItem[];
+      listIds: string[];
+      listIdSet: Set<string>;
+      leaveListIds?: string[];
+    }
+
+    const batches: SyncBatchPayload[] = [];
+    const pushBatch = (lists: TaskList[], tasks: TaskItem[]): void => {
+      const listIdSet = new Set<string>();
+      for (const l of lists) listIdSet.add(l.id);
+      for (const t of tasks) listIdSet.add(t.listId);
       batches.push({
-        lists: clientLists,
-        tasks: clientTasks.slice(0, SYNC_TASK_BATCH_SIZE),
+        lists,
+        tasks,
+        listIds: Array.from(listIdSet),
+        listIdSet,
       });
-      for (let i = SYNC_TASK_BATCH_SIZE; i < clientTasks.length; i += SYNC_TASK_BATCH_SIZE) {
-        batches.push({
-          lists: [],
-          tasks: clientTasks.slice(i, i + SYNC_TASK_BATCH_SIZE),
-        });
+    };
+
+    if (listChunks.length <= 1 && taskChunks.length >= 1) {
+      const combinedLists = listChunks[0] ?? [];
+      const firstTasks = taskChunks[0];
+      const combinedListIds = new Set<string>();
+      for (const l of combinedLists) combinedListIds.add(l.id);
+      for (const t of firstTasks) combinedListIds.add(t.listId);
+      if (combinedListIds.size <= SYNC_MAX_LIST_IDS_PER_BATCH) {
+        pushBatch(combinedLists, firstTasks);
+        for (let i = 1; i < taskChunks.length; i += 1) {
+          pushBatch([], taskChunks[i]);
+        }
+      } else {
+        if (combinedLists.length > 0) pushBatch(combinedLists, []);
+        for (const chunk of taskChunks) {
+          pushBatch([], chunk);
+        }
       }
     } else {
-      for (let i = 0; i < clientLists.length; i += SYNC_LIST_BATCH_SIZE) {
-        batches.push({
-          lists: clientLists.slice(i, i + SYNC_LIST_BATCH_SIZE),
-          tasks: [],
-        });
+      for (const chunk of listChunks) {
+        pushBatch(chunk, []);
       }
-      for (let i = 0; i < clientTasks.length; i += SYNC_TASK_BATCH_SIZE) {
-        batches.push({
-          lists: [],
-          tasks: clientTasks.slice(i, i + SYNC_TASK_BATCH_SIZE),
-        });
+      for (const chunk of taskChunks) {
+        pushBatch([], chunk);
+      }
+    }
+
+    const coveredListIds = new Set<string>();
+    for (const batch of batches) {
+      for (const id of batch.listIdSet) {
+        coveredListIds.add(id);
+      }
+    }
+
+    const uncoveredListIds = this.lists
+      .map((l) => l.id)
+      .filter((id) => !coveredListIds.has(id));
+
+    let uncoveredIdx = 0;
+    for (const batch of batches) {
+      while (
+        uncoveredIdx < uncoveredListIds.length &&
+        batch.listIds.length < SYNC_MAX_LIST_IDS_PER_BATCH
+      ) {
+        const nextId = uncoveredListIds[uncoveredIdx];
+        uncoveredIdx += 1;
+        if (!batch.listIdSet.has(nextId)) {
+          batch.listIdSet.add(nextId);
+          batch.listIds.push(nextId);
+        }
+      }
+    }
+    while (uncoveredIdx < uncoveredListIds.length) {
+      const slice = uncoveredListIds.slice(uncoveredIdx, uncoveredIdx + SYNC_MAX_LIST_IDS_PER_BATCH);
+      uncoveredIdx += slice.length;
+      batches.push({
+        lists: [],
+        tasks: [],
+        listIds: slice,
+        listIdSet: new Set(slice),
+      });
+    }
+
+    if (batches.length === 0) {
+      batches.push({ lists: [], tasks: [], listIds: [], listIdSet: new Set() });
+    }
+
+    if (pendingLeaveListIds.length > 0) {
+      const leaveChunks: string[][] = [];
+      for (let i = 0; i < pendingLeaveListIds.length; i += SYNC_LEAVE_BATCH_SIZE) {
+        leaveChunks.push(pendingLeaveListIds.slice(i, i + SYNC_LEAVE_BATCH_SIZE));
+      }
+      while (batches.length < leaveChunks.length) {
+        batches.push({ lists: [], tasks: [], listIds: [], listIdSet: new Set() });
+      }
+      const offset = batches.length - leaveChunks.length;
+      for (let i = 0; i < leaveChunks.length; i += 1) {
+        batches[offset + i].leaveListIds = leaveChunks[i];
       }
     }
 
     const initialSinceHlc = sendFullSnapshot ? null : this.cursorHlc;
-    const allListIds = this.lists.map((l) => l.id).slice(0, 1000);
     const requestSyncKey = this.syncKey;
     try {
-      let lastData: {
-        serverLists?: TaskList[];
-        serverTasks: TaskItem[];
-        revokedListIds?: string[];
-        cursorHlc: HlcTimestamp | null;
-        plan?: StoreEntitlementPlan;
-      } | null = null;
+      const mergedServerListsById = new Map<string, TaskList>();
+      const mergedServerTasksById = new Map<string, TaskItem>();
+      const mergedRevokedListIds = new Set<string>();
+      let finalCursorHlc: HlcTimestamp | null = this.cursorHlc;
+      let latestPlan: StoreEntitlementPlan | undefined;
 
       for (let idx = 0; idx < batches.length; idx += 1) {
         const batch = batches[idx];
         const isLastBatch = idx === batches.length - 1;
+        const shouldPullOnBatch = isLastBatch || !requestSyncKey?.trim();
+        const batchInviteTokens: Record<string, string> = {};
+        for (const listId of batch.listIds) {
+          const token = allInviteTokens[listId];
+          if (token) {
+            batchInviteTokens[listId] = token;
+          }
+        }
         const response = await fetchFn(`${this.serverUrl}/api/v1/sync`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -2357,14 +2474,14 @@ export class PlinglistStore {
             userId: this.userId,
             syncKey: requestSyncKey,
             clientId: this.clientId,
-            inviteTokens,
-            listIds: allListIds,
+            inviteTokens: batchInviteTokens,
+            listIds: batch.listIds,
             clientLists: batch.lists,
             clientTasks: batch.tasks,
-            sinceHlc: isLastBatch ? initialSinceHlc : '999999999999999:99999:zzzz',
+            sinceHlc: shouldPullOnBatch ? initialSinceHlc : '999999999999999:99999:zzzz',
             replaceOldestDevice: options?.replaceOldestDevice ?? true,
-            ...(isLastBatch && pendingLeaveListIds.length > 0
-              ? { leaveListIds: pendingLeaveListIds }
+            ...(batch.leaveListIds && batch.leaveListIds.length > 0
+              ? { leaveListIds: batch.leaveListIds }
               : {}),
           }),
         });
@@ -2380,7 +2497,7 @@ export class PlinglistStore {
           }
           return { synced: false, pulledLists: 0, pulledTasks: 0, revokedLists: 0 };
         }
-        lastData = (await response.json()) as {
+        const batchData = (await response.json()) as {
           serverLists?: TaskList[];
           serverTasks: TaskItem[];
           revokedListIds?: string[];
@@ -2390,9 +2507,36 @@ export class PlinglistStore {
         if (this.syncKey !== requestSyncKey) {
           return { synced: false, pulledLists: 0, pulledTasks: 0, revokedLists: 0 };
         }
+        for (const list of batchData.serverLists ?? []) {
+          const existing = mergedServerListsById.get(list.id);
+          mergedServerListsById.set(list.id, existing ? mergeListLww(existing, list) : list);
+        }
+        for (const task of batchData.serverTasks ?? []) {
+          const existing = mergedServerTasksById.get(task.id);
+          mergedServerTasksById.set(task.id, existing ? mergeTaskLww(existing, task) : task);
+        }
+        for (const revokedId of batchData.revokedListIds ?? []) {
+          mergedRevokedListIds.add(revokedId);
+        }
+        if (
+          shouldPullOnBatch &&
+          batchData.cursorHlc &&
+          (!finalCursorHlc || compareHlc(batchData.cursorHlc, finalCursorHlc) > 0)
+        ) {
+          finalCursorHlc = batchData.cursorHlc;
+        }
+        if (batchData.plan) {
+          latestPlan = batchData.plan;
+        }
       }
 
-      const data = lastData ?? { serverLists: [], serverTasks: [], cursorHlc: this.cursorHlc };
+      const data = {
+        serverLists: Array.from(mergedServerListsById.values()),
+        serverTasks: Array.from(mergedServerTasksById.values()),
+        revokedListIds: Array.from(mergedRevokedListIds),
+        cursorHlc: finalCursorHlc,
+        plan: latestPlan,
+      };
       this.lastSyncErrorCode = null;
       if (data.plan === 'free' || data.plan === 'pro_yearly' || data.plan === 'pro_lifetime') {
         this.entitlementPlan = data.plan;
@@ -2490,6 +2634,36 @@ export class PlinglistStore {
 
     await this.syncWithServer(fetchFn);
     return joined;
+  }
+
+  dismissQuickAddSuggestion(listId: string, title: string): void {
+    const cleanListId = listId.trim();
+    const normTitle = normalizeSearchText(title);
+    if (!cleanListId || !normTitle) return;
+    const key = `${cleanListId}::${normTitle}`;
+    const existing = Array.isArray(this.preferences.dismissedSuggestions)
+      ? this.preferences.dismissedSuggestions.filter((entry) => entry !== key)
+      : [];
+    const next = [key, ...existing].slice(0, 2000);
+    this.preferences = {
+      ...this.preferences,
+      dismissedSuggestions: next,
+    };
+    this.persist(true);
+  }
+
+  getDismissedSuggestionTitles(listId: string): Set<string> {
+    const cleanListId = listId.trim();
+    const out = new Set<string>();
+    if (!cleanListId) return out;
+    const prefix = `${cleanListId}::`;
+    for (const entry of this.preferences.dismissedSuggestions ?? []) {
+      if (typeof entry === 'string' && entry.startsWith(prefix)) {
+        const title = entry.slice(prefix.length);
+        if (title) out.add(title);
+      }
+    }
+    return out;
   }
 
   getRealtimeTopics(): string[] {

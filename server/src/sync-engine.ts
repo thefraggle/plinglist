@@ -547,7 +547,13 @@ export class InMemorySyncRepository implements SyncRepository {
     }
     let maxWatermarkHlc = preRequestMaxHlc;
 
-    const requestedLists = new Set(request.listIds);
+    const requestedLists = new Set(
+      [
+        ...request.listIds,
+        ...(request.clientLists ?? []).map((list) => list.id),
+        ...request.clientTasks.map((task) => task.listId),
+      ].filter((id) => id.trim().length > 0),
+    );
     let acceptedCount = 0;
     let ownedChanged = false;
 

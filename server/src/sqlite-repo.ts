@@ -41,6 +41,14 @@ import {
   type SyncResponse,
 } from './sync-engine.ts';
 
+function chunkIds(ids: readonly string[], size = 900): string[][] {
+  const chunks: string[][] = [];
+  for (let i = 0; i < ids.length; i += size) {
+    chunks.push(ids.slice(i, i + size));
+  }
+  return chunks;
+}
+
 interface StoredListRow {
   id: string;
   owner_sync_key: string | null;
@@ -260,10 +268,14 @@ export class SqliteSyncRepository implements SyncRepository {
 
     const ownedLists = listRows.map((row) => JSON.parse(row.payload_json) as TaskList);
     const ownedIds = ownedLists.map((l) => l.id);
-    const placeholders = ownedIds.map(() => '?').join(', ');
-    const taskRows = this.db
-      .prepare(`SELECT payload_json FROM tasks WHERE list_id IN (${placeholders})`)
-      .all(...ownedIds) as Array<{ payload_json: string }>;
+    const taskRows: Array<{ payload_json: string }> = [];
+    for (const idChunk of chunkIds(ownedIds)) {
+      const placeholders = idChunk.map(() => '?').join(', ');
+      const chunkRows = this.db
+        .prepare(`SELECT payload_json FROM tasks WHERE list_id IN (${placeholders})`)
+        .all(...idChunk) as Array<{ payload_json: string }>;
+      taskRows.push(...chunkRows);
+    }
     const ownedTasks = taskRows.map((row) => JSON.parse(row.payload_json) as TaskItem);
 
     const nowIso = new Date(nowMs).toISOString();
@@ -328,7 +340,13 @@ export class SqliteSyncRepository implements SyncRepository {
     const isPro = plan !== 'free';
 
     const requestedListIds = Array.from(
-      new Set(request.listIds.filter((id) => id.trim().length > 0)),
+      new Set(
+        [
+          ...request.listIds,
+          ...(request.clientLists ?? []).map((list) => list.id),
+          ...request.clientTasks.map((task) => task.listId),
+        ].filter((id) => id.trim().length > 0),
+      ),
     );
     const requestedSet = new Set(requestedListIds);
     let acceptedCount = 0;
@@ -633,41 +651,52 @@ export class SqliteSyncRepository implements SyncRepository {
       };
     }
 
-    const placeholders = pullIds.map(() => '?').join(', ');
     const canSqlDeltaFilter = Boolean(
       request.sinceHlc && /^\d{15}:\d{5}:.+$/.test(request.sinceHlc),
     );
-    const maxListPullRow = this.db
-      .prepare(`SELECT MAX(hlc) AS max_hlc FROM lists WHERE id IN (${placeholders})`)
-      .get(...pullIds) as { max_hlc: string | null } | undefined;
-    const maxTaskPullRow = this.db
-      .prepare(`SELECT MAX(hlc) AS max_hlc FROM tasks WHERE list_id IN (${placeholders})`)
-      .get(...pullIds) as { max_hlc: string | null } | undefined;
+    let maxListPullHlc: HlcTimestamp | null = null;
+    let maxTaskPullHlc: HlcTimestamp | null = null;
+    const listRows: Array<{ payload_json: string }> = [];
+    const taskRows: Array<{ payload_json: string }> = [];
 
-    const listRows = (
-      canSqlDeltaFilter
-        ? this.db
-            .prepare(`SELECT payload_json FROM lists WHERE id IN (${placeholders}) AND hlc > ?`)
-            .all(...pullIds, request.sinceHlc!)
-        : this.db
-            .prepare(`SELECT payload_json FROM lists WHERE id IN (${placeholders})`)
-            .all(...pullIds)
-    ) as Array<{ payload_json: string }>;
-    const taskRows = (
-      canSqlDeltaFilter
-        ? this.db
-            .prepare(`SELECT payload_json FROM tasks WHERE list_id IN (${placeholders}) AND hlc > ?`)
-            .all(...pullIds, request.sinceHlc!)
-        : this.db
-            .prepare(`SELECT payload_json FROM tasks WHERE list_id IN (${placeholders})`)
-            .all(...pullIds)
-    ) as Array<{ payload_json: string }>;
+    for (const pullChunk of chunkIds(pullIds)) {
+      const placeholders = pullChunk.map(() => '?').join(', ');
+      const maxListPullRow = this.db
+        .prepare(`SELECT MAX(hlc) AS max_hlc FROM lists WHERE id IN (${placeholders})`)
+        .get(...pullChunk) as { max_hlc: string | null } | undefined;
+      const maxTaskPullRow = this.db
+        .prepare(`SELECT MAX(hlc) AS max_hlc FROM tasks WHERE list_id IN (${placeholders})`)
+        .get(...pullChunk) as { max_hlc: string | null } | undefined;
+      maxListPullHlc = pickHigherHlc(maxListPullHlc, maxListPullRow?.max_hlc ?? null);
+      maxTaskPullHlc = pickHigherHlc(maxTaskPullHlc, maxTaskPullRow?.max_hlc ?? null);
+
+      const chunkListRows = (
+        canSqlDeltaFilter
+          ? this.db
+              .prepare(`SELECT payload_json FROM lists WHERE id IN (${placeholders}) AND hlc > ?`)
+              .all(...pullChunk, request.sinceHlc!)
+          : this.db
+              .prepare(`SELECT payload_json FROM lists WHERE id IN (${placeholders})`)
+              .all(...pullChunk)
+      ) as Array<{ payload_json: string }>;
+      const chunkTaskRows = (
+        canSqlDeltaFilter
+          ? this.db
+              .prepare(`SELECT payload_json FROM tasks WHERE list_id IN (${placeholders}) AND hlc > ?`)
+              .all(...pullChunk, request.sinceHlc!)
+          : this.db
+              .prepare(`SELECT payload_json FROM tasks WHERE list_id IN (${placeholders})`)
+              .all(...pullChunk)
+      ) as Array<{ payload_json: string }>;
+      listRows.push(...chunkListRows);
+      taskRows.push(...chunkTaskRows);
+    }
 
     const serverLists: TaskList[] = [];
     const serverTasks: TaskItem[] = [];
     let maxHlc: HlcTimestamp | null = pickHigherHlc(
-      pickHigherHlc(request.sinceHlc ?? null, maxListPullRow?.max_hlc ?? null),
-      maxTaskPullRow?.max_hlc ?? null,
+      pickHigherHlc(request.sinceHlc ?? null, maxListPullHlc),
+      maxTaskPullHlc,
     );
 
     for (const row of listRows) {
@@ -869,10 +898,10 @@ export class SqliteSyncRepository implements SyncRepository {
           JSON.parse(row.payload_json) as TaskList,
         );
       }
-      if (ownedIds.length > 0) {
-        const placeholders = ownedIds.map(() => '?').join(', ');
-        this.db.prepare(`DELETE FROM tasks WHERE list_id IN (${placeholders})`).run(...ownedIds);
-        this.db.prepare(`DELETE FROM lists WHERE id IN (${placeholders})`).run(...ownedIds);
+      for (const idChunk of chunkIds(ownedIds)) {
+        const placeholders = idChunk.map(() => '?').join(', ');
+        this.db.prepare(`DELETE FROM tasks WHERE list_id IN (${placeholders})`).run(...idChunk);
+        this.db.prepare(`DELETE FROM lists WHERE id IN (${placeholders})`).run(...idChunk);
       }
       if (cleanKey) {
         this.db.prepare('DELETE FROM entitlements WHERE user_key = ?').run(cleanKey);

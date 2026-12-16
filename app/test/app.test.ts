@@ -3256,3 +3256,132 @@ test('UI/UX v0.1.62: sticky 3-zone sidebar, panel icon, checklist mobile tab, si
   assert.match(webAppSrc, /shareListBtn\.hidden\s*=\s*activeView === 'trash'\s*\|\|\s*\(isCustomList && isForeignList\)/);
   assert.match(webAppSrc, /syncMobileListsTabCurrent/);
 });
+
+test('syncWithServer pushes and pulls >1000 lists, >1000 distinct task listIds, and preserves revokedListIds across batches', async () => {
+  const repo = new SqliteSyncRepository(':memory:');
+  const server = createServerApp(loadServerConfig({ PORT: '0' }), repo);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+
+  try {
+    const port = (server.address() as AddressInfo).port;
+    const serverUrl = `http://127.0.0.1:${port}`;
+    const sharedKey = generateSyncKey();
+
+    const storeA = new PlinglistStore({
+      storage: createMemoryStorage(),
+      locale: 'en',
+      serverUrl,
+      syncKey: sharedKey,
+    });
+
+    const createdLists = [];
+    for (let i = 0; i < 1120; i += 1) {
+      createdLists.push(storeA.addList(`List ${i}`));
+    }
+    // Add tasks in list #1, #500, and #1120 (plus tasks across >1000 distinct listIds)
+    for (let i = 0; i < 1120; i += 1) {
+      storeA.addTask({ listId: createdLists[i].id, title: `Task in list ${i}` });
+    }
+
+    const observedListIdsLengths: number[] = [];
+    const observedInviteTokenCounts: number[] = [];
+    const spyFetch: typeof fetch = async (input, init) => {
+      if (init?.body && typeof init.body === 'string') {
+        const parsed = JSON.parse(init.body) as {
+          listIds?: string[];
+          inviteTokens?: Record<string, string>;
+        };
+        observedListIdsLengths.push(parsed.listIds?.length ?? 0);
+        observedInviteTokenCounts.push(Object.keys(parsed.inviteTokens ?? {}).length);
+      }
+      return fetch(input, init);
+    };
+
+    const syncARes = await storeA.syncWithServer(spyFetch);
+    assert.equal(syncARes.synced, true);
+    assert.equal(storeA.lastSyncErrorCode, null);
+    assert.ok(observedListIdsLengths.length >= 3);
+    for (const len of observedListIdsLengths) {
+      assert.ok(len <= 1000, `batch listIds length must be <= 1000, got ${len}`);
+    }
+    for (const count of observedInviteTokenCounts) {
+      assert.ok(count <= 1000, `batch inviteTokens count must be <= 1000, got ${count}`);
+    }
+
+    // Re-sync without edits should not lose any items and should pull 0 deltas
+    const storeB = new PlinglistStore({
+      storage: createMemoryStorage(),
+      locale: 'en',
+      serverUrl,
+      syncKey: sharedKey,
+    });
+    const syncBRes = await storeB.syncWithServer();
+    assert.equal(syncBRes.synced, true);
+    assert.equal(storeB.lists.length, storeA.lists.length);
+    assert.equal(storeB.tasks.length, storeA.tasks.length);
+    assert.ok(storeB.lists.some((l) => l.id === createdLists[1119].id));
+    assert.ok(storeB.tasks.some((t) => t.title === 'Task in list 1119'));
+
+    // Verify revokedListIds from an earlier batch is preserved when >1000 lists force multiple batches
+    const ownerStore = new PlinglistStore({
+      storage: createMemoryStorage(),
+      locale: 'en',
+      serverUrl,
+    });
+    const sharedList = ownerStore.addList('Foreign Shared');
+    const { list: sharedAfterEnable } = ownerStore.shareList(sharedList.id);
+    const invite = sharedAfterEnable.inviteToken;
+    assert.ok(invite);
+    assert.equal((await ownerStore.syncWithServer()).synced, true);
+
+    await storeB.joinSharedListByToken(invite);
+    assert.ok(storeB.lists.some((l) => l.id === sharedList.id));
+
+    ownerStore.unshareList(sharedList.id);
+    assert.equal((await ownerStore.syncWithServer()).synced, true);
+
+    const revokeSync = await storeB.syncWithServer();
+    assert.equal(revokeSync.synced, true);
+    assert.equal(revokeSync.revokedLists, 1);
+    assert.equal(storeB.lists.some((l) => l.id === sharedList.id), false);
+  } finally {
+    await new Promise<void>((resolve, reject) =>
+      server.close((err) => (err ? reject(err) : resolve())),
+    );
+    repo.close();
+  }
+});
+
+test('Forgejo #3 & #4: dismissQuickAddSuggestion persists and web-app supports dismissable chips + auto-collapsing My Day suggestions', () => {
+  const storage = createMemoryStorage();
+  const store1 = new PlinglistStore({ storage, locale: 'de' });
+  const listId = store1.getDefaultTasksListId();
+
+  store1.dismissQuickAddSuggestion(listId, '  Hafermilch  ');
+  assert.equal(store1.getDismissedSuggestionTitles(listId).has('hafermilch'), true);
+
+  const store2 = new PlinglistStore({ storage, locale: 'de' });
+  assert.equal(store2.getDismissedSuggestionTitles(listId).has('hafermilch'), true);
+
+  const webAppSrc = fs.readFileSync(path.resolve('app/src/web-app.ts'), 'utf8');
+  const stylesCss = fs.readFileSync(path.resolve('app/styles.css'), 'utf8');
+
+  assert.match(webAppSrc, /quick-add-chip-group/);
+  assert.match(webAppSrc, /quick-add-chip-dismiss/);
+  assert.match(webAppSrc, /dismissQuickAddSuggestion/);
+  assert.match(webAppSrc, /suggestionsDetails\.open\s*=\s*false/);
+  assert.match(stylesCss, /\.quick-add-chip-dismiss/);
+});
+
+test('Forgejo #5: build-android.yml enables R8 minify/shrinkResources, keep.xml, and onTrimMemory', () => {
+  const androidYml = fs.readFileSync(
+    path.resolve('.github/workflows/build-android.yml'),
+    'utf8',
+  );
+  assert.match(androidYml, /minifyEnabled true/);
+  assert.match(androidYml, /shrinkResources true/);
+  assert.match(androidYml, /proguard-android-optimize\.txt/);
+  assert.match(androidYml, /xml\/keep\.xml/);
+  assert.match(androidYml, /onTrimMemory\(int level\)/);
+  assert.doesNotMatch(androidYml, /freeMemory\(\)/);
+});

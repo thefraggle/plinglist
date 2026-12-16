@@ -199,7 +199,34 @@ jobs:
             gradle = gradle.replace(/targetSdkVersion\s+\d+/g, 'targetSdkVersion 36');
             gradle = gradle.replace(/versionCode\s+\d+/, `versionCode ${effectiveVersionCode}`);
             gradle = gradle.replace(/versionName\s+"[^"]*"/, `versionName "${process.env.APP_VERSION}"`);
+            gradle = gradle.replace(
+              /minifyEnabled\s+false/,
+              'minifyEnabled true\n            shrinkResources true',
+            );
+            gradle = gradle.replace(
+              /proguard-android\.txt/g,
+              'proguard-android-optimize.txt',
+            );
             fs.writeFileSync(gradlePath, gradle);
+
+            const proguardPath = 'android/app/proguard-rules.pro';
+            const keepRules = [
+              '',
+              '# Capacitor 7 & WebView JS bridge keep rules',
+              '-keep class com.getcapacitor.** { *; }',
+              '-keep class com.capacitorjs.** { *; }',
+              '-keep @com.getcapacitor.annotation.CapacitorPlugin class * { *; }',
+              '-keep @com.getcapacitor.NativePlugin class * { *; }',
+              '-keepclassmembers class * extends com.getcapacitor.Plugin {',
+              '    @com.getcapacitor.PluginMethod public void *(com.getcapacitor.PluginCall);',
+              '}',
+              '-keepclassmembers class * {',
+              '    @android.webkit.JavascriptInterface <methods>;',
+              '}',
+              '-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod',
+              '',
+            ].join('\n');
+            fs.appendFileSync(proguardPath, keepRules);
 
           const propsPath = 'android/gradle.properties';
           if (fs.existsSync(propsPath)) {
@@ -362,6 +389,15 @@ jobs:
                 ].join('\n'),
               );
               fs.writeFileSync(
+                `${resDir}/xml/keep.xml`,
+                [
+                  '<?xml version="1.0" encoding="utf-8"?>',
+                  '<resources xmlns:tools="http://schemas.android.com/tools"',
+                  '    tools:keep="@drawable/ic_stat_plinglist,@drawable/ic_todo_24,@xml/shortcuts,@xml/locales_config" />',
+                  '',
+                ].join('\n'),
+              );
+              fs.writeFileSync(
                 `${resDir}/xml/shortcuts.xml`,
                 [
                   '<?xml version="1.0" encoding="utf-8"?>',
@@ -409,6 +445,7 @@ jobs:
               const javaLines = [
                 'package de.goork.plinglist;',
                 '',
+                'import android.content.ComponentCallbacks2;',
                 'import android.content.Intent;',
                 'import android.content.res.Configuration;',
                 'import android.net.Uri;',
@@ -482,6 +519,17 @@ jobs:
                 '    public void onConfigurationChanged(Configuration newConfig) {',
                 '        super.onConfigurationChanged(newConfig);',
                 '        applySystemBarTheme();',
+                '    }',
+                '',
+                '    @Override',
+                '    public void onTrimMemory(int level) {',
+                '        super.onTrimMemory(level);',
+                '        if (level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN || level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {',
+                '            if (getBridge() != null && getBridge().getWebView() != null) {',
+                '                final WebView webView = getBridge().getWebView();',
+                '                webView.post(() -> webView.clearCache(false));',
+                '            }',
+                '        }',
                 '    }',
                 '',
                 '    private void applySystemBarTheme() {',

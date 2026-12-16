@@ -958,6 +958,7 @@ export function getQuickAddSuggestions(
     query: string;
     nowMs: number;
     limit?: number;
+    dismissedTitles?: ReadonlySet<string>;
   },
 ): QuickAddSuggestion[] {
   const limit = options.limit ?? 5;
@@ -1053,6 +1054,7 @@ export function getQuickAddSuggestions(
     }
 
     if (bucket.completedTasks.length === 0) return null;
+    if (options.dismissedTitles?.has(bucket.normTitle)) return null;
     const newestCompleted = [...bucket.completedTasks].sort(
       (a, b) => Date.parse(b.completedAt ?? b.updatedAt) - Date.parse(a.completedAt ?? a.updatedAt),
     )[0];

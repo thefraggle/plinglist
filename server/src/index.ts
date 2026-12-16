@@ -241,7 +241,7 @@ function validateSyncRequest(raw: unknown): SyncRequest {
       throw new RequestValidationError('inviteTokens must be an object');
     }
     const entries = Object.entries(raw.inviteTokens);
-    if (entries.length > 500) {
+    if (entries.length > 1000) {
       throw new RequestValidationError('Too many inviteTokens');
     }
     for (const [k, v] of entries) {

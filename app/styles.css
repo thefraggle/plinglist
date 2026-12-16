@@ -2318,6 +2318,12 @@ a.link-inline:hover {
   margin-right: 0.15rem;
 }
 
+.quick-add-chip-group {
+  display: inline-flex;
+  align-items: stretch;
+  border-radius: 999px;
+}
+
 .quick-add-chip {
   display: inline-flex;
   align-items: center;
@@ -2331,6 +2337,47 @@ a.link-inline:hover {
   font-size: 0.84rem;
   font-weight: 500;
   box-shadow: none;
+}
+
+.quick-add-chip.has-dismiss {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+  border-right: none;
+  padding-right: 0.45rem;
+}
+
+.quick-add-chip-dismiss {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.25rem;
+  min-width: 2rem;
+  padding: 0 0.45rem 0 0.3rem;
+  border-radius: 0 999px 999px 0;
+  border: 1px solid var(--border-color);
+  border-left: 1px solid var(--border-color);
+  background-color: var(--bg-subtle);
+  color: var(--text-muted);
+  font-size: 0.95rem;
+  line-height: 1;
+  box-shadow: none;
+}
+
+.quick-add-chip-dismiss:hover:not(:disabled) {
+  border-color: var(--brand);
+  background-color: var(--brand-soft);
+  color: var(--text-primary);
+}
+
+.quick-add-chip-dismiss:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+.quick-add-chip-dismiss:disabled,
+.quick-add-chip-dismiss[aria-busy="true"] {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .quick-add-chip:hover:not(:disabled) {
