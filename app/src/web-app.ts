@@ -923,7 +923,7 @@ function initApp(initialLocale: SupportedLocale): void {
     item.dataset.toastKind = 'reminder';
 
     const label = document.createElement('span');
-    label.textContent = `⏰ ${t(store.locale, 'task.reminderToastPrefix')}: ${task.title}`;
+    label.textContent = `${t(store.locale, 'task.reminderToastPrefix')}: ${task.title}`;
     item.appendChild(label);
 
     if (!store.isReadOnlyList(task.listId)) {
@@ -1017,6 +1017,46 @@ function initApp(initialLocale: SupportedLocale): void {
     }
     handle.appendChild(svg);
     return handle;
+  }
+
+  /** Renders a monochrome inline SVG icon for task metadata (reminder/note). */
+  function createTaskMetaIcon(kind: 'reminder' | 'note', label: string): HTMLSpanElement {
+    const wrapper = document.createElement('span');
+    wrapper.className = 'task-meta-icon';
+    wrapper.setAttribute('role', 'img');
+    wrapper.setAttribute('aria-label', label);
+    wrapper.title = label;
+
+    const svgNs = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(svgNs, 'svg');
+    svg.setAttribute('width', '13');
+    svg.setAttribute('height', '13');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '2');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    svg.setAttribute('aria-hidden', 'true');
+
+    if (kind === 'reminder') {
+      const circle = document.createElementNS(svgNs, 'circle');
+      circle.setAttribute('cx', '12');
+      circle.setAttribute('cy', '13');
+      circle.setAttribute('r', '8');
+      const path = document.createElementNS(svgNs, 'path');
+      path.setAttribute('d', 'M12 9v4l2.5 1.5M5 3 2 6M22 6l-3-3');
+      svg.append(circle, path);
+    } else {
+      const docPath = document.createElementNS(svgNs, 'path');
+      docPath.setAttribute('d', 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z');
+      const linesPath = document.createElementNS(svgNs, 'path');
+      linesPath.setAttribute('d', 'M14 2v6h6M8 13h8M8 17h5');
+      svg.append(docPath, linesPath);
+    }
+
+    wrapper.appendChild(svg);
+    return wrapper;
   }
 
   function formatShortDate(rawDate: string): string {
@@ -1444,11 +1484,15 @@ function initApp(initialLocale: SupportedLocale): void {
       dueSpan.textContent = formatShortDate(task.dueDate);
       metaDiv.appendChild(dueSpan);
     }
-    if (task.reminderAt) appendMetaText('⏰');
+    if (task.reminderAt) {
+      metaDiv.appendChild(createTaskMetaIcon('reminder', t(store.locale, 'task.reminder')));
+    }
     if (task.recurrence) {
       appendMetaText(`↻ ${t(store.locale, RECURRENCE_LABEL_KEYS[task.recurrence])}`);
     }
-    if (task.note.trim()) appendMetaText('📝');
+    if (task.note.trim()) {
+      metaDiv.appendChild(createTaskMetaIcon('note', t(store.locale, 'task.note')));
+    }
     if (task.assignee?.trim()) appendMetaText(`@${task.assignee.trim()}`);
     for (const tag of extractHashtags(task.title)) {
       const tagBtn = document.createElement('button');

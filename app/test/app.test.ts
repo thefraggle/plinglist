@@ -2573,7 +2573,13 @@ test('initApp renders My Day, Trash -> My Day transitions, All grouping, copy ac
     const seedStore = new PlinglistStore({ storage: dom.localStorageMock, locale: 'de' });
     const opmList = seedStore.addList('Projekte', 'OPM');
     const zebraList = seedStore.addList('ZEBRA', 'OPM');
-    seedStore.addTask({ listId: opmList.id, title: 'Mail Spennemann #iram', myDayDate: getLocalIsoDate() });
+    seedStore.addTask({
+      listId: opmList.id,
+      title: 'Mail Spennemann #iram',
+      myDayDate: getLocalIsoDate(),
+      reminderAt: '2026-12-20T09:00',
+      note: 'Rückruf vereinbaren',
+    });
     seedStore.addTask({ listId: zebraList.id, title: 'Status Kundenbefragung', myDayDate: getLocalIsoDate() });
     const toDelete = seedStore.addTask({ listId: zebraList.id, title: 'Geloeschte Aufgabe' });
     seedStore.deleteTask(toDelete.id);
@@ -2609,6 +2615,12 @@ test('initApp renders My Day, Trash -> My Day transitions, All grouping, copy ac
 
     assert.equal(activeList.children.length, 2, 'My Day must render both open tasks on initial load');
     assert.equal(copyChecklistBtn.hidden, false);
+    assert.equal(
+      activeList.querySelectorAll('.task-meta-icon').length,
+      2,
+      'Reminder and note metadata must render monochrome SVG icons instead of emojis',
+    );
+    assert.doesNotMatch(activeList.textContent, /[⏰📝]/);
 
     trashBtn.click();
     assert.equal(copyChecklistBtn.hidden, true, 'Trash view must hide copyChecklistBtn');
@@ -3384,4 +3396,11 @@ test('Forgejo #5: build-android.yml enables R8 minify/shrinkResources, keep.xml,
   assert.match(androidYml, /xml\/keep\.xml/);
   assert.match(androidYml, /onTrimMemory\(int level\)/);
   assert.doesNotMatch(androidYml, /freeMemory\(\)/);
+});
+
+test('task-meta-icon and sticky settings footer CSS invariants prevent emoji mismatch and clipped Save button', () => {
+  const stylesCss = fs.readFileSync(path.resolve('app/styles.css'), 'utf8');
+  assert.match(stylesCss, /\.task-meta-icon\s*\{[^}]*display:\s*inline-flex;/s);
+  assert.match(stylesCss, /#settingsForm\s+\.dialog-footer\s*\{[^}]*bottom:\s*0;/s);
+  assert.doesNotMatch(stylesCss, /#settingsForm\s+\.dialog-footer\s*\{[^}]*bottom:\s*-1\.15rem;/s);
 });
