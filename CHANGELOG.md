@@ -2,6 +2,18 @@
 
 All notable changes to **Plinglist** are documented in this file.
 
+## [0.1.64] - 2026-12-17
+
+### Deutsch
+- Ruhigerer Start und flüssigeres Scrollen: Kein unnötiges Neuladen beim Start und geschütztes Scrollen in der Seitenleiste.
+- Feinschliff bei Darstellung und Fenstern: Monochrome Symbole für Erinnerungen und Notizen, feststehende Dialog-Köpfe, größere Tipflächen sowie sofortige Darstellung nach Desktop-Bereichswechseln.
+- Aktualisierte randlose Systemleisten-Integration für moderne Geräte.
+
+### English
+- Smoother startup and scrolling: eliminates unnecessary reload flashes on launch and keeps sidebar scrolling responsive.
+- UI and window polish: monochrome reminder and note icons, sticky dialog headers, larger touch targets, and instant rendering after switching desktop spaces.
+- Updated edge-to-edge system bar handling for modern devices.
+
 ## [0.1.63] - 2026-12-16
 
 ### Deutsch
