@@ -63,7 +63,7 @@ All native WebView integration code (`isNativeShellOrigin()`, `getShareBaseOrigi
 Requires **Node.js 22+**.
 
 ```bash
-# Run the test suite across core, server, and app (107 tests)
+# Run the test suite across core, server, and app (109 tests)
 npm test
 
 # Build the browser bundle into app/dist/

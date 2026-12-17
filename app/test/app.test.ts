@@ -3404,3 +3404,14 @@ test('task-meta-icon and sticky settings footer CSS invariants prevent emoji mis
   assert.match(stylesCss, /#settingsForm\s+\.dialog-footer\s*\{[^}]*bottom:\s*0;/s);
   assert.doesNotMatch(stylesCss, /#settingsForm\s+\.dialog-footer\s*\{[^}]*bottom:\s*-1\.15rem;/s);
 });
+
+test('quick-add-chip-dismiss provides 44x44px hit area and full interactive states', () => {
+  const stylesCss = fs.readFileSync(path.resolve('app/styles.css'), 'utf8');
+  assert.match(stylesCss, /\.quick-add-chip-dismiss\s*\{[^}]*position:\s*relative;/s);
+  assert.match(
+    stylesCss,
+    /\.quick-add-chip-dismiss::before\s*\{[^}]*min-width:\s*2\.75rem;[^}]*min-height:\s*2\.75rem;/s,
+  );
+  assert.match(stylesCss, /\.quick-add-chip-dismiss:active:not\(:disabled\)/);
+  assert.match(stylesCss, /\.quick-add-chip-dismiss\.is-loading/);
+});

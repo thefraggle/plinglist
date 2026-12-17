@@ -2359,6 +2359,7 @@ a.link-inline:hover {
 }
 
 .quick-add-chip-dismiss {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2375,10 +2376,24 @@ a.link-inline:hover {
   box-shadow: none;
 }
 
+.quick-add-chip-dismiss::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  transform: translate(-50%, -50%);
+}
+
 .quick-add-chip-dismiss:hover:not(:disabled) {
   border-color: var(--brand);
   background-color: var(--brand-soft);
   color: var(--text-primary);
+}
+
+.quick-add-chip-dismiss:active:not(:disabled) {
+  transform: scale(0.96);
 }
 
 .quick-add-chip-dismiss:focus-visible {
@@ -2387,7 +2402,8 @@ a.link-inline:hover {
 }
 
 .quick-add-chip-dismiss:disabled,
-.quick-add-chip-dismiss[aria-busy="true"] {
+.quick-add-chip-dismiss[aria-busy="true"],
+.quick-add-chip-dismiss.is-loading {
   opacity: 0.5;
   cursor: not-allowed;
 }
