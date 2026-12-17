@@ -328,6 +328,28 @@ function initApp(initialLocale: SupportedLocale): void {
   let shareLimitNotified = false;
   let storageErrorNotified = false;
   let syncDebounceTimer: number | undefined;
+  let sidebarTouchScrolling = false;
+  let deferredSidebarListsRender = false;
+
+  const sidebarScrollBodyEl = document.querySelector<HTMLElement>('.sidebar-scroll-body');
+  if (sidebarScrollBodyEl) {
+    sidebarScrollBodyEl.addEventListener(
+      'touchstart',
+      () => {
+        sidebarTouchScrolling = true;
+      },
+      { passive: true },
+    );
+    const endSidebarTouchScroll = (): void => {
+      sidebarTouchScrolling = false;
+      if (deferredSidebarListsRender) {
+        deferredSidebarListsRender = false;
+        render();
+      }
+    };
+    sidebarScrollBodyEl.addEventListener('touchend', endSidebarTouchScroll, { passive: true });
+    sidebarScrollBodyEl.addEventListener('touchcancel', endSidebarTouchScroll, { passive: true });
+  }
   let searchDebounceTimer: number | undefined;
   let lastAppliedLocale: string | null = null;
   let lastDrawerTrigger: HTMLElement | null = null;
@@ -1799,8 +1821,9 @@ function initApp(initialLocale: SupportedLocale): void {
     });
     syncMobileListsTabCurrent();
 
+    const sidebarScrollBody = document.querySelector<HTMLElement>('.sidebar-scroll-body');
+    const prevSidebarScrollTop = sidebarScrollBody?.scrollTop ?? 0;
     const listsNav = document.getElementById('customListsNav') as HTMLElement;
-    listsNav.replaceChildren();
     const folderDatalist = document.getElementById('folderSuggestionsList');
     if (folderDatalist) {
       folderDatalist.replaceChildren(
@@ -1811,6 +1834,11 @@ function initApp(initialLocale: SupportedLocale): void {
         }),
       );
     }
+    if (sidebarTouchScrolling && listsNav.children.length > 0) {
+      deferredSidebarListsRender = true;
+    } else {
+      deferredSidebarListsRender = false;
+      listsNav.replaceChildren();
     let suppressNextListClick = false;
     const clearDropTargets = (): void => {
       document.querySelectorAll('.is-drop-target').forEach((el) => {
@@ -1882,55 +1910,32 @@ function initApp(initialLocale: SupportedLocale): void {
         }
       });
 
-      let touchTimer: number | undefined;
-      let touchStartX = 0;
-      let touchStartY = 0;
+      const listDragHandle = createDragHandleElement();
       let lastTouchX = 0;
       let lastTouchY = 0;
-      btn.addEventListener(
+      listDragHandle.addEventListener(
         'touchstart',
         (event) => {
           if (event.touches.length !== 1) return;
           const touch = event.touches[0];
-          touchStartX = touch.clientX;
-          touchStartY = touch.clientY;
           lastTouchX = touch.clientX;
           lastTouchY = touch.clientY;
-          window.clearTimeout(touchTimer);
-          const startedOnHandle =
-            event.target instanceof Element && Boolean(event.target.closest('.drag-handle'));
-          if (startedOnHandle) {
-            draggedTaskId = null;
-            draggedListId = list.id;
-            suppressNextListClick = true;
-            btn.classList.add('is-dragging');
-            navigator.vibrate?.(10);
-            return;
-          }
-          touchTimer = window.setTimeout(() => {
-            draggedTaskId = null;
-            draggedListId = list.id;
-            suppressNextListClick = true;
-            btn.classList.add('is-dragging');
-            navigator.vibrate?.(15);
-          }, 260);
+          draggedTaskId = null;
+          draggedListId = list.id;
+          suppressNextListClick = true;
+          btn.classList.add('is-dragging');
+          navigator.vibrate?.(10);
         },
         { passive: true },
       );
-      btn.addEventListener(
+      listDragHandle.addEventListener(
         'touchmove',
         (event) => {
-          if (event.touches.length !== 1) return;
+          if (draggedListId !== list.id || event.touches.length !== 1) return;
+          event.preventDefault();
           const touch = event.touches[0];
           lastTouchX = touch.clientX;
           lastTouchY = touch.clientY;
-          if (draggedListId !== list.id) {
-            if (Math.hypot(touch.clientX - touchStartX, touch.clientY - touchStartY) > 10) {
-              window.clearTimeout(touchTimer);
-            }
-            return;
-          }
-          event.preventDefault();
           clearDropTargets();
           const target = resolveListDropTarget(lastTouchX, lastTouchY);
           if (target && (target.kind !== 'list' || target.listId !== list.id)) {
@@ -1940,7 +1945,6 @@ function initApp(initialLocale: SupportedLocale): void {
         { passive: false },
       );
       const finishTouchListDrag = (event: TouchEvent): void => {
-        window.clearTimeout(touchTimer);
         if (draggedListId !== list.id) return;
         const endTouch = event.changedTouches[0];
         const dropX = endTouch ? endTouch.clientX : lastTouchX;
@@ -1961,12 +1965,11 @@ function initApp(initialLocale: SupportedLocale): void {
           if (store.setListFolder(list.id, null)) render();
         }
       };
-      btn.addEventListener('touchend', finishTouchListDrag);
-      btn.addEventListener('touchcancel', finishTouchListDrag);
+      listDragHandle.addEventListener('touchend', finishTouchListDrag);
+      listDragHandle.addEventListener('touchcancel', finishTouchListDrag);
 
       const labelWrap = document.createElement('span');
       labelWrap.className = 'nav-label-wrap';
-      const listDragHandle = createDragHandleElement();
       const glyphSpan = document.createElement('span');
       glyphSpan.className = 'nav-glyph';
       glyphSpan.setAttribute('aria-hidden', 'true');
@@ -2104,6 +2107,10 @@ function initApp(initialLocale: SupportedLocale): void {
     }
     for (const list of ungroupedLists) {
       listsNav.appendChild(createCustomListNavButton(list));
+    }
+    if (sidebarScrollBody) {
+      sidebarScrollBody.scrollTop = prevSidebarScrollTop;
+    }
     }
 
     const viewTitle = document.getElementById('viewTitle') as HTMLElement;
@@ -4944,13 +4951,6 @@ function initApp(initialLocale: SupportedLocale): void {
   }, 15_000);
 
   if ('serviceWorker' in navigator) {
-    const hadController = Boolean(navigator.serviceWorker.controller);
-    let reloadingForSwUpdate = false;
-    navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (!hadController || reloadingForSwUpdate) return;
-      reloadingForSwUpdate = true;
-      window.location.reload();
-    });
     void navigator.serviceWorker
       .register('./sw.js', { updateViaCache: 'none' })
       .catch(() => undefined);

@@ -3415,3 +3415,45 @@ test('quick-add-chip-dismiss provides 44x44px hit area and full interactive stat
   assert.match(stylesCss, /\.quick-add-chip-dismiss:active:not\(:disabled\)/);
   assert.match(stylesCss, /\.quick-add-chip-dismiss\.is-loading/);
 });
+
+test('Forgejo #7: no SW controllerchange reload, handle-only list touch drag, scroll preservation, and mobile sidebar without 100dvh', () => {
+  const webAppSrc = fs.readFileSync(path.resolve('app/src/web-app.ts'), 'utf8');
+  const stylesCss = fs.readFileSync(path.resolve('app/styles.css'), 'utf8');
+
+  assert.doesNotMatch(webAppSrc, /controllerchange[\s\S]{0,200}window\.location\.reload/);
+  assert.match(webAppSrc, /listDragHandle\.addEventListener\(\s*'touchstart'/);
+  assert.match(webAppSrc, /listDragHandle\.addEventListener\(\s*'touchmove'/);
+  assert.doesNotMatch(webAppSrc, /btn\.addEventListener\(\s*'touchstart'/);
+  assert.match(webAppSrc, /sidebarTouchScrolling/);
+  assert.match(webAppSrc, /prevSidebarScrollTop/);
+
+  const mobileSidebarBlock = stylesCss.match(/\.sidebar\s*\{[^}]*\}/);
+  assert.ok(mobileSidebarBlock, 'Expected base .sidebar CSS rule');
+  assert.doesNotMatch(mobileSidebarBlock[0], /height:\s*100dvh;/);
+  assert.match(stylesCss, /@media\s*\(min-width:\s*768px\)\s*\{[\s\S]*?\.sidebar\s*\{[^}]*height:\s*100dvh;/);
+});
+
+test('Forgejo #8: Mac Catalyst AppDelegate handles space occlusion state and snapshot overlay without breaking iOS', () => {
+  const iosYml = fs.readFileSync(
+    path.resolve('.github/workflows/build-ios-macos.yml'),
+    'utf8',
+  );
+  assert.match(iosYml, /#if targetEnvironment\(macCatalyst\)/);
+  assert.match(iosYml, /NSWindowDidChangeOcclusionStateNotification/);
+  assert.match(iosYml, /takeSnapshot/);
+  assert.match(iosYml, /setNeedsLayout/);
+  assert.match(iosYml, /webView\?\.reload\(\)/);
+});
+
+test('Forgejo #9: Android MainActivity uses EdgeToEdge.enable(this) without deprecated status/nav bar color setters', () => {
+  const androidYml = fs.readFileSync(
+    path.resolve('.github/workflows/build-android.yml'),
+    'utf8',
+  );
+  assert.match(androidYml, /import androidx\.activity\.EdgeToEdge;/);
+  assert.match(androidYml, /EdgeToEdge\.enable\(this\);/);
+  assert.doesNotMatch(androidYml, /setStatusBarColor\s*\(/);
+  assert.doesNotMatch(androidYml, /setNavigationBarColor\s*\(/);
+  assert.match(androidYml, /setAppearanceLightStatusBars/);
+  assert.match(androidYml, /setAppearanceLightNavigationBars/);
+});
