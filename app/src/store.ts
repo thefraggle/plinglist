@@ -1356,8 +1356,11 @@ export class PlinglistStore {
     taskId: string,
     spawnedRecurringTaskId?: string | null,
     previousCompletionHistory?: readonly string[],
-  ): TaskItem {
-    const task = this.requireWritableTask(taskId);
+  ): TaskItem | null {
+    const task = this.tasks.find((item) => item.id === taskId && item.deletedAt === null);
+    if (!task) return null;
+    const list = this.lists.find((item) => item.id === task.listId && item.deletedAt === null);
+    if (!list || list.accessRole === 'viewer') return null;
     const nowIso = new Date().toISOString();
     const hlc = this.clock.now();
 

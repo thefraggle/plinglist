@@ -1416,7 +1416,7 @@ function initApp(initialLocale: SupportedLocale): void {
 
       leftBtn.addEventListener('click', () => {
         const wasCompleted = task.completed;
-        const prevHistory = task.completionHistory ? [...task.completionHistory] : undefined;
+        const prevHistory = task.completionHistory ? [...task.completionHistory] : [];
         const { nextRecurringTask } = store.toggleTaskCompleted(task.id, getLocalIsoDate());
         if (!wasCompleted) {
           if (store.soundEnabled) playPlingChime();

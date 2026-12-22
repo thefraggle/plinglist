@@ -3186,6 +3186,28 @@ test('undoTaskCompletion reverts recurring completion cleanly without duplicate 
   assert.equal(matchingIds[0].title, 'Weekly Review');
 });
 
+test('undoTaskCompletion handles missing, deleted, and read-only tasks safely without throwing', () => {
+  const store = new PlinglistStore({ storage: createMemoryStorage(), locale: 'en' });
+  const listId = store.getDefaultTasksListId();
+  const task = store.addTask({ listId, title: 'Ephemeral task' });
+  store.toggleTaskCompleted(task.id, '2026-12-14');
+
+  // Task deleted during the undo toast window
+  store.deleteTask(task.id);
+  assert.equal(store.undoTaskCompletion(task.id, null, []), null);
+
+  // Completely unknown task ID
+  assert.equal(store.undoTaskCompletion('non-existent-id', null, []), null);
+
+  // Task in a read-only shared list (viewer)
+  const roList = store.addList('Shared RO');
+  const roTask = store.addTask({ listId: roList.id, title: 'RO task' });
+  store.toggleTaskCompleted(roTask.id, '2026-12-14');
+  roList.accessRole = 'viewer';
+  assert.equal(store.undoTaskCompletion(roTask.id, null, []), null);
+  assert.equal(roTask.completed, true);
+});
+
 test('importJson maps Microsoft To Do defaultList into existing system tasks list', () => {
   const store = new PlinglistStore({ storage: createMemoryStorage(), locale: 'en' });
   const msJson = JSON.stringify({
@@ -3219,6 +3241,7 @@ test('web-app wires detail edit commit before toggles, visible sync errors, undo
   assert.match(webAppSrc, /detailMyDayBtn[\s\S]{0,180}commitTaskDetailEdits\(\)/);
   assert.match(webAppSrc, /detailStarBtn[\s\S]{0,180}commitTaskDetailEdits\(\)/);
   assert.match(webAppSrc, /undoTaskCompletion\(/);
+  assert.match(webAppSrc, /task\.completionHistory \? \[\.\.\.task\.completionHistory\] : \[\]/);
   assert.match(webAppSrc, /activeUndoHandler/);
   assert.match(webAppSrc, /navigator\.share\(\{\s*files:/);
   assert.match(webAppSrc, /pendingImportRawText/);

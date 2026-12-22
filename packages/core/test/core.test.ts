@@ -1346,3 +1346,30 @@ test('getQuickAddSuggestions excludes dismissed reactivate titles while keeping 
   assert.equal(typedOpen.length, 1);
   assert.equal(typedOpen[0]?.kind, 'already-open');
 });
+
+test('importMicrosoftToDoJson preserves out-of-range numeric HTML entities without throwing RangeError', () => {
+  const json = JSON.stringify({
+    lists: [
+      {
+        id: 'ms-list-invalid-entity',
+        displayName: 'Notes',
+        tasks: [
+          {
+            id: 'ms-task-1',
+            title: 'Entity edge case',
+            body: {
+              contentType: 'html',
+              content: '<p>Valid: &#65; &#x1F600; | Invalid: &#1234567; &#xFFFFFF; &#999999999999999999999999999;</p>',
+            },
+          },
+        ],
+      },
+    ],
+  });
+
+  const res = importMicrosoftToDoJson(json, '000000000001000:00000:dev-1');
+  assert.equal(
+    res.tasks[0]?.note,
+    'Valid: A 😀 | Invalid: &#1234567; &#xFFFFFF; &#999999999999999999999999999;',
+  );
+});

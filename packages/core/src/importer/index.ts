@@ -109,6 +109,13 @@ function mapRecurrence(
   }
 }
 
+function decodeNumericCodePoint(match: string, raw: string, radix: 10 | 16): string {
+  const code = Number.parseInt(raw, radix);
+  return Number.isInteger(code) && code >= 0 && code <= 0x10ffff
+    ? String.fromCodePoint(code)
+    : match;
+}
+
 function decodeHtmlEntities(text: string): string {
   return text
     .replace(/&nbsp;/gi, ' ')
@@ -117,14 +124,8 @@ function decodeHtmlEntities(text: string): string {
     .replace(/&gt;/gi, '>')
     .replace(/&quot;/gi, '"')
     .replace(/&#39;|&apos;/gi, "'")
-    .replace(/&#(\d+);/g, (_m, dec) => {
-      const code = Number(dec);
-      return Number.isFinite(code) ? String.fromCodePoint(code) : _m;
-    })
-    .replace(/&#x([0-9a-f]+);/gi, (_m, hex) => {
-      const code = Number.parseInt(hex, 16);
-      return Number.isFinite(code) ? String.fromCodePoint(code) : _m;
-    });
+    .replace(/&#(\d+);/g, (_m, dec) => decodeNumericCodePoint(_m, dec, 10))
+    .replace(/&#x([0-9a-f]+);/gi, (_m, hex) => decodeNumericCodePoint(_m, hex, 16));
 }
 
 function normalizeTaskNoteBody(
