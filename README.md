@@ -63,7 +63,7 @@ All native WebView integration code (`isNativeShellOrigin()`, `getShareBaseOrigi
 Requires **Node.js 22+**.
 
 ```bash
-# Run the test suite across core, server, and app (112 tests)
+# Run the test suite across core, server, and app (114 tests)
 npm test
 
 # Build the browser bundle into app/dist/
@@ -98,7 +98,7 @@ docker compose up -d --build
 ## Documentation & Governance
 
 - [ARCHITECTURE.md](ARCHITECTURE.md) · System diagram, HLC conflict resolution, SQLite WAL schema, and API contract
-- [CHANGELOG.md](CHANGELOG.md) · Release history (`v0.1.0` to `v0.1.64`)
+- [CHANGELOG.md](CHANGELOG.md) · Release history (`v0.1.0` to `v0.1.65`)
 - [CONTRIBUTING.md](CONTRIBUTING.md) · Coding, TDD, and i18n guidelines
 - [SECURITY.md](SECURITY.md) · Vulnerability disclosure policy
 - [TRADEMARK.md](TRADEMARK.md) · Mandatory rebranding policy for forks and public deployments

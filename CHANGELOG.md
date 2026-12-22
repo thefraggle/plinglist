@@ -2,6 +2,16 @@
 
 All notable changes to **Plinglist** are documented in this file.
 
+## [0.1.65] - 2026-12-22
+
+### Deutsch
+- Sichereres Rückgängigmachen nach dem Abhaken: Setzt den Abschlussverlauf beim ersten Erledigen sauber zurück und fängt zwischenzeitlich gelöschte oder schreibgeschützte Aufgaben ohne Fehler ab.
+- Robusterer Microsoft-To-Do-Import: Ungültige numerische HTML-Entities in Notizen brechen den Import nicht mehr ab, sondern bleiben unverändert erhalten.
+
+### English
+- Safer completion undo: cleanly resets completion history on first-time completions and safely ignores tasks deleted or made read-only during the undo window.
+- More resilient Microsoft To Do import: out-of-range numeric HTML entities in notes no longer abort the import and are preserved as-is.
+
 ## [0.1.64] - 2026-12-17
 
 ### Deutsch
