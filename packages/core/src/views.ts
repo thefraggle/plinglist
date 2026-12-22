@@ -1,11 +1,52 @@
 import type {
+  IntervalRecurrenceUnit,
   PlannedFilterId,
   RecurrencePattern,
+  RecurrenceUnit,
   SmartViewId,
   TaskItem,
   TaskList,
   TaskSortMode,
 } from './types.ts';
+
+export interface ParsedRecurrence {
+  unit: RecurrenceUnit;
+  interval: number;
+}
+
+const BASE_RECURRENCE_UNITS = new Set<string>([
+  'daily',
+  'weekdays',
+  'weekly',
+  'monthly',
+  'yearly',
+]);
+
+export function parseRecurrencePattern(
+  recurrence: string | null | undefined,
+): ParsedRecurrence | null {
+  if (!recurrence) return null;
+  if (BASE_RECURRENCE_UNITS.has(recurrence)) {
+    return { unit: recurrence as RecurrenceUnit, interval: 1 };
+  }
+  const match = recurrence.match(/^(daily|weekly|monthly|yearly):(\d+)$/);
+  if (!match) return null;
+  const interval = Number(match[2]);
+  if (!Number.isInteger(interval) || interval < 1 || interval > 365) {
+    return null;
+  }
+  return { unit: match[1] as IntervalRecurrenceUnit, interval };
+}
+
+export function formatRecurrencePattern(
+  unit: RecurrenceUnit | '' | null | undefined,
+  interval = 1,
+): RecurrencePattern | null {
+  if (!unit) return null;
+  if (unit === 'weekdays') return 'weekdays';
+  const clamped = Math.min(365, Math.max(1, Math.trunc(Number(interval) || 1)));
+  return clamped === 1 ? unit : `${unit}:${clamped}`;
+}
 
 function isActive(task: TaskItem): boolean {
   return task.deletedAt === null;
@@ -18,6 +59,10 @@ export function computeNextDueDate(
   currentDueDate: string,
   recurrence: RecurrencePattern,
 ): string {
+  const parsed = parseRecurrencePattern(recurrence);
+  if (!parsed) {
+    throw new Error(`Invalid recurrence pattern: ${recurrence}`);
+  }
   const match = currentDueDate.match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if (!match) {
     throw new Error(`Invalid ISO calendar date: ${currentDueDate}`);
@@ -27,12 +72,12 @@ export function computeNextDueDate(
   const day = Number(match[3]);
   const date = new Date(Date.UTC(year, month, day));
 
-  switch (recurrence) {
+  switch (parsed.unit) {
     case 'daily':
-      date.setUTCDate(date.getUTCDate() + 1);
+      date.setUTCDate(date.getUTCDate() + parsed.interval);
       break;
     case 'weekly':
-      date.setUTCDate(date.getUTCDate() + 7);
+      date.setUTCDate(date.getUTCDate() + 7 * parsed.interval);
       break;
     case 'weekdays': {
       do {
@@ -41,7 +86,7 @@ export function computeNextDueDate(
       break;
     }
     case 'monthly': {
-      const totalMonths = year * 12 + month + 1;
+      const totalMonths = year * 12 + month + parsed.interval;
       const targetYear = Math.floor(totalMonths / 12);
       const targetMonth = totalMonths % 12;
       const maxDay = new Date(Date.UTC(targetYear, targetMonth + 1, 0)).getUTCDate();
@@ -49,7 +94,7 @@ export function computeNextDueDate(
       break;
     }
     case 'yearly': {
-      const targetYear = year + 1;
+      const targetYear = year + parsed.interval;
       const maxDay = new Date(Date.UTC(targetYear, month + 1, 0)).getUTCDate();
       date.setUTCFullYear(targetYear, month, Math.min(day, maxDay));
       break;

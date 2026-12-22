@@ -3480,3 +3480,52 @@ test('Forgejo #9: Android MainActivity uses EdgeToEdge.enable(this) without depr
   assert.match(androidYml, /setAppearanceLightStatusBars/);
   assert.match(androidYml, /setAppearanceLightNavigationBars/);
 });
+
+
+test('custom recurrence intervals work in PlinglistStore, 22 locales, and detail UI + mobile task swipe wiring', async () => {
+  const store = new PlinglistStore({ storage: createMemoryStorage(), locale: 'en' });
+  const listId = store.getDefaultTasksListId();
+  const task = store.addTask({
+    listId,
+    title: 'Biweekly plant care',
+    dueDate: '2026-12-01',
+    recurrence: 'weekly:2',
+  });
+  const { nextRecurringTask } = store.toggleTaskCompleted(task.id, '2026-12-01');
+  assert.ok(nextRecurringTask);
+  assert.equal(nextRecurringTask.dueDate, '2026-12-15');
+  assert.equal(nextRecurringTask.recurrence, 'weekly:2');
+
+  store.undoTaskCompletion(task.id, nextRecurringTask.id, []);
+  const scrubbed = store.tasks.find((t) => t.id === nextRecurringTask.id);
+  assert.ok(scrubbed && scrubbed.deletedAt !== null);
+
+  for (const locale of SUPPORTED_LOCALES) {
+    const dict = await ensureLocaleLoaded(locale);
+    for (const key of [
+      'task.recurrenceEveryDays',
+      'task.recurrenceEveryWeeks',
+      'task.recurrenceEveryMonths',
+      'task.recurrenceEveryYears',
+    ] as const) {
+      assert.match(dict[key], /\{count\}/, `${locale} ${key} missing {count}`);
+      assert.doesNotMatch(dict[key], /\u2014/, `${locale} ${key} contains em-dash`);
+    }
+  }
+
+  const indexHtml = fs.readFileSync(path.resolve('app/index.html'), 'utf8');
+  const stylesCss = fs.readFileSync(path.resolve('app/styles.css'), 'utf8');
+  const webAppSrc = fs.readFileSync(path.resolve('app/src/web-app.ts'), 'utf8');
+
+  assert.match(
+    indexHtml,
+    /id="detailRecurrenceIntervalInput"[\s\S]{0,180}type="number"[\s\S]{0,120}min="1"[\s\S]{0,80}max="365"/,
+  );
+  assert.match(webAppSrc, /formatRecurrencePattern/);
+  assert.match(webAppSrc, /parseRecurrencePattern/);
+  assert.match(stylesCss, /\.task-row\.is-swipe-right-ready/);
+  assert.match(stylesCss, /\.task-row\.is-swipe-left-ready/);
+  assert.match(stylesCss, /@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]*?is-swipe-right-ready/);
+  assert.match(webAppSrc, /toast\.scheduledTomorrow/);
+  assert.match(webAppSrc, /clientX\s*<=\s*28/);
+});

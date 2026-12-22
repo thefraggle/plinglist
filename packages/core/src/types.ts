@@ -2,12 +2,18 @@ export type TaskId = string;
 export type ListId = string;
 export type HlcTimestamp = string;
 
-export type RecurrencePattern =
+export type RecurrenceUnit =
   | 'daily'
   | 'weekly'
   | 'weekdays'
   | 'monthly'
   | 'yearly';
+
+export type IntervalRecurrenceUnit = 'daily' | 'weekly' | 'monthly' | 'yearly';
+
+export type RecurrencePattern =
+  | RecurrenceUnit
+  | `${IntervalRecurrenceUnit}:${number}`;
 
 export type SmartViewId =
   | 'my-day'

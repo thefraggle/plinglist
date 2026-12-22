@@ -1017,6 +1017,8 @@ textarea:disabled {
 }
 
 .task-row {
+  position: relative;
+  touch-action: pan-y;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
@@ -1025,7 +1027,90 @@ textarea:disabled {
   background-color: var(--bg-surface);
   border: 1px solid var(--border-color);
   border-radius: 0.75rem;
-  transition: border-color 140ms ease, background-color 140ms ease;
+  transition: border-color 140ms ease, background-color 140ms ease, transform 140ms ease;
+}
+
+.task-row.is-swipe-right-preview {
+  transform: translateX(6px);
+  border-color: var(--brand);
+}
+
+.task-row.is-swipe-right-ready {
+  transform: translateX(12px);
+  border-color: var(--brand);
+  background-color: var(--brand-soft);
+}
+
+.task-row.is-swipe-left-preview {
+  transform: translateX(-6px);
+  border-color: var(--danger);
+}
+
+.task-row.is-swipe-left-ready {
+  transform: translateX(-12px);
+  border-color: var(--danger);
+  background-color: color-mix(in srgb, var(--danger) 10%, var(--bg-surface));
+}
+
+.task-row[data-swipe-label]::after {
+  content: attr(data-swipe-label);
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 0.18rem 0.5rem;
+  border-radius: 999px;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.task-row.is-swipe-right-preview::after,
+.task-row.is-swipe-right-ready::after {
+  left: 0.55rem;
+  background-color: var(--brand);
+  color: var(--brand-ink);
+}
+
+.task-row.is-swipe-left-preview::after,
+.task-row.is-swipe-left-ready::after {
+  right: 0.55rem;
+  background-color: var(--danger);
+  color: #ffffff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .task-row.is-swipe-right-preview,
+  .task-row.is-swipe-right-ready,
+  .task-row.is-swipe-left-preview,
+  .task-row.is-swipe-left-ready {
+    transform: none;
+    transition: none;
+  }
+}
+
+.recurrence-control-row {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.recurrence-control-row > select {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.recurrence-control-row > .recurrence-interval-input {
+  width: 4.35rem;
+  flex: 0 0 4.35rem;
+  text-align: center;
+  padding-inline: 0.4rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.recurrence-control-row > .recurrence-interval-input[hidden] {
+  display: none;
 }
 
 .task-row.is-draggable {

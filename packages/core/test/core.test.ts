@@ -18,12 +18,14 @@ import {
   extractInlineDueDate,
   extractInlineListMatch,
   parseQuickActionDeepLink,
+  parseRecurrencePattern,
   filterPlannedTasks,
   filterTasksByFolderFocus,
   filterTasksByQuery,
   findTaskSearchMatchContext,
   formatCompletedRelativeLabel,
   formatHlc,
+  formatRecurrencePattern,
   formatTasksAsMarkdownChecklist,
   getAllOpenTasks,
   getAssignedTasks,
@@ -1372,4 +1374,82 @@ test('importMicrosoftToDoJson preserves out-of-range numeric HTML entities witho
     res.tasks[0]?.note,
     'Valid: A 😀 | Invalid: &#1234567; &#xFFFFFF; &#999999999999999999999999999;',
   );
+});
+
+test('custom recurrence intervals: parse, format, computeNextDueDate, computeNextReminderAt, and importers', () => {
+  assert.deepEqual(parseRecurrencePattern('weekly'), { unit: 'weekly', interval: 1 });
+  assert.deepEqual(parseRecurrencePattern('weekly:2'), { unit: 'weekly', interval: 2 });
+  assert.deepEqual(parseRecurrencePattern('daily:1'), { unit: 'daily', interval: 1 });
+  assert.equal(parseRecurrencePattern('weekdays:2'), null);
+  assert.equal(parseRecurrencePattern('weekly:0'), null);
+  assert.equal(parseRecurrencePattern('weekly:999'), null);
+  assert.equal(parseRecurrencePattern('bogus'), null);
+
+  assert.equal(formatRecurrencePattern('weekly', 1), 'weekly');
+  assert.equal(formatRecurrencePattern('weekly', 2), 'weekly:2');
+  assert.equal(formatRecurrencePattern('weekdays', 3), 'weekdays');
+  assert.equal(formatRecurrencePattern('daily', 500), 'daily:365');
+  assert.equal(formatRecurrencePattern('', 2), null);
+
+  assert.equal(computeNextDueDate('2026-12-01', 'daily:3'), '2026-12-04');
+  assert.equal(computeNextDueDate('2026-12-01', 'weekly:2'), '2026-12-15');
+  assert.equal(computeNextDueDate('2025-11-30', 'monthly:3'), '2026-02-28');
+  assert.equal(computeNextDueDate('2024-02-29', 'yearly:2'), '2026-02-28');
+  assert.equal(
+    computeNextReminderAt('2026-12-01T09:30', '2026-12-01', '2026-12-15', 'weekly:2'),
+    '2026-12-15T09:30',
+  );
+
+  const msJson = JSON.stringify({
+    lists: [
+      {
+        id: 'ms-l1',
+        displayName: 'Routines',
+        tasks: [
+          {
+            id: 'ms-t1',
+            title: 'Biweekly sync',
+            recurrence: { pattern: { type: 'weekly', interval: 2, daysOfWeek: ['monday'] } },
+          },
+          {
+            id: 'ms-t2',
+            title: 'Quarterly review',
+            recurrence: { pattern: { type: 'absoluteMonthly', interval: 3 } },
+          },
+          {
+            id: 'ms-t3',
+            title: 'Workday standup',
+            recurrence: {
+              pattern: {
+                type: 'weekly',
+                interval: 1,
+                daysOfWeek: ['monday', 'tuesday', 'wednesday', 'thursday', 'friday'],
+              },
+            },
+          },
+        ],
+      },
+    ],
+  });
+  const msRes = importMicrosoftToDoJson(msJson, '000000000001000:00000:dev-1');
+  assert.equal(msRes.tasks[0]?.recurrence, 'weekly:2');
+  assert.equal(msRes.tasks[1]?.recurrence, 'monthly:3');
+  assert.equal(msRes.tasks[2]?.recurrence, 'weekdays');
+
+  const wlJson = JSON.stringify({
+    data: {
+      lists: [{ id: 1, title: 'Chores' }],
+      tasks: [{ id: 10, list_id: 1, title: 'Wash sheets', recurrence_type: 'week', recurrence_count: 2 }],
+    },
+  });
+  const wlRes = importWunderlistJson(wlJson, '000000000001000:00000:dev-1');
+  assert.equal(wlRes.tasks[0]?.recurrence, 'weekly:2');
+
+  const backupJson = exportPlinglistBackupJson(msRes.lists, [
+    msRes.tasks[0]!,
+    { ...msRes.tasks[1]!, recurrence: 'invalid:99' as unknown as 'monthly' },
+  ]);
+  const restored = importPlinglistBackupJson(backupJson, '000000000001001:00000:dev-1');
+  assert.equal(restored.tasks[0]?.recurrence, 'weekly:2');
+  assert.equal(restored.tasks[1]?.recurrence, null);
 });

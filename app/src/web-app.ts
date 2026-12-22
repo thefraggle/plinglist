@@ -10,6 +10,7 @@ import {
   filterTasksByQuery,
   findTaskSearchMatchContext,
   formatCompletedRelativeLabel,
+  formatRecurrencePattern,
   formatTasksAsMarkdownChecklist,
   getAllOpenTasks,
   getAssignedTasks,
@@ -27,6 +28,7 @@ import {
   parseFolderFocusFilter,
   parseMultilineTaskLines,
   parseQuickActionDeepLink,
+  parseRecurrencePattern,
   resolveQuickAddTargetListId,
   sortTasksForView,
   splitVisibleTasksForList,
@@ -34,6 +36,7 @@ import {
   type QuickActionDeepLink,
   type QuickAddSuggestion,
   type RecurrencePattern,
+  type RecurrenceUnit,
   type SmartViewId,
   type TaskItem,
   type TaskList,
@@ -1257,13 +1260,59 @@ function initApp(initialLocale: SupportedLocale): void {
     return urls;
   }
 
-  const RECURRENCE_LABEL_KEYS: Record<RecurrencePattern, TranslationKey> = {
+  const RECURRENCE_UNIT_LABEL_KEYS: Record<RecurrenceUnit, TranslationKey> = {
     daily: 'task.recurrenceDaily',
     weekdays: 'task.recurrenceWeekdays',
     weekly: 'task.recurrenceWeekly',
     monthly: 'task.recurrenceMonthly',
     yearly: 'task.recurrenceYearly',
   };
+
+  function formatRecurrenceLabel(locale: SupportedLocale, recurrence: RecurrencePattern): string {
+    const parsed = parseRecurrencePattern(recurrence);
+    if (!parsed) return '';
+    if (parsed.interval <= 1 || parsed.unit === 'weekdays') {
+      return t(locale, RECURRENCE_UNIT_LABEL_KEYS[parsed.unit]);
+    }
+    const keyByUnit = {
+      daily: 'task.recurrenceEveryDays',
+      weekly: 'task.recurrenceEveryWeeks',
+      monthly: 'task.recurrenceEveryMonths',
+      yearly: 'task.recurrenceEveryYears',
+    } as const;
+    return t(locale, keyByUnit[parsed.unit]).replace('{count}', String(parsed.interval));
+  }
+
+  function syncDetailRecurrenceControls(): void {
+    const select = document.getElementById('detailRecurrenceSelect') as HTMLSelectElement | null;
+    const intervalInput = document.getElementById(
+      'detailRecurrenceIntervalInput',
+    ) as HTMLInputElement | null;
+    if (!select || !intervalInput) return;
+
+    for (const option of Array.from(select.options)) {
+      const unit = option.value as RecurrenceUnit | '';
+      if (unit && unit in RECURRENCE_UNIT_LABEL_KEYS) {
+        option.textContent = t(store.locale, RECURRENCE_UNIT_LABEL_KEYS[unit]);
+      }
+    }
+
+    const unit = select.value as RecurrenceUnit | '';
+    const supportsInterval =
+      unit === 'daily' || unit === 'weekly' || unit === 'monthly' || unit === 'yearly';
+    intervalInput.hidden = !supportsInterval;
+    if (!supportsInterval) return;
+
+    const raw = Math.trunc(Number(intervalInput.value) || 1);
+    const clamped = Math.min(365, Math.max(1, raw));
+    if (clamped >= 2) {
+      const pattern = formatRecurrencePattern(unit, clamped);
+      const activeOption = Array.from(select.options).find((opt) => opt.value === unit);
+      if (pattern && activeOption) {
+        activeOption.textContent = formatRecurrenceLabel(store.locale, pattern);
+      }
+    }
+  }
 
   function createTaskElement(
     task: TaskItem,
@@ -1279,6 +1328,158 @@ function initApp(initialLocale: SupportedLocale): void {
     li.className = `task-row${task.completed ? ' is-completed' : ''}${isRecentDone ? ' is-recently-completed' : ''}${canDragTask ? ' is-draggable' : ''}`;
     if (canDragTask) {
       li.dataset.taskId = task.id;
+    }
+
+    if (!isSuggestion && !readOnly && activeView !== 'trash') {
+      let swipeStartX: number | null = null;
+      let swipeStartY: number | null = null;
+      let swipeThresholdReached = false;
+
+      const clearTaskSwipeState = (): void => {
+        li.classList.remove(
+          'is-swipe-right-preview',
+          'is-swipe-right-ready',
+          'is-swipe-left-preview',
+          'is-swipe-left-ready',
+        );
+        delete li.dataset.swipeLabel;
+      };
+
+      li.addEventListener(
+        'touchstart',
+        (event: TouchEvent) => {
+          if (
+            event.touches.length !== 1 ||
+            selectionMode ||
+            draggedTaskId !== null ||
+            sidebar.classList.contains('is-open') ||
+            document.querySelector('dialog[open]') ||
+            (event.target as HTMLElement | null)?.closest('.drag-handle')
+          ) {
+            swipeStartX = null;
+            swipeStartY = null;
+            return;
+          }
+          if (event.touches[0].clientX <= 28) {
+            swipeStartX = null;
+            swipeStartY = null;
+            return;
+          }
+          swipeStartX = event.touches[0].clientX;
+          swipeStartY = event.touches[0].clientY;
+          swipeThresholdReached = false;
+        },
+        { passive: true },
+      );
+
+      li.addEventListener(
+        'touchmove',
+        (event: TouchEvent) => {
+          if (swipeStartX === null || swipeStartY === null || draggedTaskId !== null || event.touches.length !== 1) {
+            clearTaskSwipeState();
+            return;
+          }
+          const touch = event.touches[0];
+          const deltaX = touch.clientX - swipeStartX;
+          const deltaY = touch.clientY - swipeStartY;
+          if (Math.abs(deltaY) > 22 && Math.abs(deltaY) >= Math.abs(deltaX)) {
+            swipeStartX = null;
+            swipeStartY = null;
+            clearTaskSwipeState();
+            return;
+          }
+          if (Math.abs(deltaX) > 22 && Math.abs(deltaX) > Math.abs(deltaY) * 1.4) {
+            clearTaskSwipeState();
+            if (deltaX > 0 && !task.completed) {
+              const pushToTomorrow =
+                activeView === 'my-day' || task.myDayDate === today || task.dueDate === today;
+              const label = pushToTomorrow
+                ? `→ ${t(store.locale, 'task.swipeTomorrow')}`
+                : `→ ${t(store.locale, 'nav.myDay')}`;
+              li.classList.add(deltaX >= 72 ? 'is-swipe-right-ready' : 'is-swipe-right-preview');
+              li.dataset.swipeLabel = label;
+              if (deltaX >= 72 && !swipeThresholdReached) {
+                swipeThresholdReached = true;
+                navigator.vibrate?.(6);
+              }
+            } else if (deltaX < 0) {
+              li.classList.add(deltaX <= -72 ? 'is-swipe-left-ready' : 'is-swipe-left-preview');
+              li.dataset.swipeLabel = `← ${t(store.locale, 'task.delete')}`;
+              if (deltaX <= -72 && !swipeThresholdReached) {
+                swipeThresholdReached = true;
+                navigator.vibrate?.(6);
+              }
+            }
+          } else {
+            clearTaskSwipeState();
+          }
+        },
+        { passive: true },
+      );
+
+      const finishTaskSwipe = (event: TouchEvent): void => {
+        clearTaskSwipeState();
+        if (swipeStartX === null || swipeStartY === null || event.changedTouches.length !== 1) {
+          swipeStartX = null;
+          swipeStartY = null;
+          return;
+        }
+        const deltaX = event.changedTouches[0].clientX - swipeStartX;
+        const deltaY = event.changedTouches[0].clientY - swipeStartY;
+        swipeStartX = null;
+        swipeStartY = null;
+        if (Math.abs(deltaX) < 72 || Math.abs(deltaX) <= Math.abs(deltaY) * 1.5) {
+          return;
+        }
+        if (deltaX >= 72 && !task.completed) {
+          const currentToday = getLocalIsoDate();
+          const pushToTomorrow =
+            activeView === 'my-day' || task.myDayDate === currentToday || task.dueDate === currentToday;
+          if (pushToTomorrow) {
+            const prevDue = task.dueDate;
+            const prevMyDay = task.myDayDate;
+            const tomorrowIso = computeNextDueDate(currentToday, 'daily');
+            store.updateTask(task.id, { dueDate: tomorrowIso });
+            if (prevMyDay !== null) {
+              store.batchSetMyDay([task.id], false, currentToday);
+            }
+            render();
+            showUndoToast(
+              t(store.locale, 'toast.scheduledTomorrow'),
+              () => {
+                store.updateTask(task.id, { dueDate: prevDue });
+                if (prevMyDay !== null) {
+                  store.batchSetMyDay([task.id], true, prevMyDay);
+                }
+                render();
+              },
+              3200,
+            );
+          } else {
+            store.toggleTaskMyDay(task.id, currentToday);
+            render();
+            showUndoToast(
+              t(store.locale, 'myDay.inMyDay'),
+              () => {
+                store.toggleTaskMyDay(task.id, currentToday);
+                render();
+              },
+              3200,
+            );
+          }
+        } else if (deltaX <= -72) {
+          store.deleteTask(task.id);
+          render();
+          showUndoToast(t(store.locale, 'toast.taskDeleted'), () => {
+            store.restoreTask(task.id);
+            render();
+            showToast(t(store.locale, 'toast.restored'));
+          });
+        }
+      };
+
+      li.addEventListener('touchend', finishTaskSwipe, { passive: true });
+      li.addEventListener('touchcancel', clearTaskSwipeState, { passive: true });
     }
 
     let taskDragHandle: HTMLSpanElement | null = null;
@@ -1510,7 +1711,8 @@ function initApp(initialLocale: SupportedLocale): void {
       metaDiv.appendChild(createTaskMetaIcon('reminder', t(store.locale, 'task.reminder')));
     }
     if (task.recurrence) {
-      appendMetaText(`↻ ${t(store.locale, RECURRENCE_LABEL_KEYS[task.recurrence])}`);
+      const recLabel = formatRecurrenceLabel(store.locale, task.recurrence);
+      if (recLabel) appendMetaText(`↻ ${recLabel}`);
     }
     if (task.note.trim()) {
       metaDiv.appendChild(createTaskMetaIcon('note', t(store.locale, 'task.note')));
@@ -2699,8 +2901,16 @@ function initApp(initialLocale: SupportedLocale): void {
     (document.getElementById('detailDueDateInput') as HTMLInputElement).value = task.dueDate ?? '';
     (document.getElementById('detailReminderInput') as HTMLInputElement).value =
       task.reminderAt ?? '';
+    const parsedRecurrence = parseRecurrencePattern(task.recurrence);
     (document.getElementById('detailRecurrenceSelect') as HTMLSelectElement).value =
-      task.recurrence ?? '';
+      parsedRecurrence?.unit ?? '';
+    const detailRecurrenceIntervalInput = document.getElementById(
+      'detailRecurrenceIntervalInput',
+    ) as HTMLInputElement | null;
+    if (detailRecurrenceIntervalInput) {
+      detailRecurrenceIntervalInput.value = String(parsedRecurrence?.interval ?? 1);
+    }
+    syncDetailRecurrenceControls();
     (document.getElementById('detailNoteInput') as HTMLTextAreaElement).value = task.note;
     const detailAssigneeInput = document.getElementById(
       'detailAssigneeInput',
@@ -2763,6 +2973,7 @@ function initApp(initialLocale: SupportedLocale): void {
       document.getElementById('detailDueDateInput') as HTMLInputElement | null,
       document.getElementById('detailReminderInput') as HTMLInputElement | null,
       document.getElementById('detailRecurrenceSelect') as HTMLSelectElement | null,
+      document.getElementById('detailRecurrenceIntervalInput') as HTMLInputElement | null,
       document.getElementById('detailNoteInput') as HTMLTextAreaElement | null,
       document.getElementById('detailAssigneeInput') as HTMLInputElement | null,
       document.getElementById('presetDueTodayBtn') as HTMLButtonElement | null,
@@ -4088,9 +4299,13 @@ function initApp(initialLocale: SupportedLocale): void {
         }
       });
     addPendingStepFromDetailInput();
-    const recurrenceVal = (
+    const recurrenceUnit = (
       document.getElementById('detailRecurrenceSelect') as HTMLSelectElement
-    ).value;
+    ).value as RecurrenceUnit | '';
+    const rawInterval = Number(
+      (document.getElementById('detailRecurrenceIntervalInput') as HTMLInputElement | null)?.value ??
+        '1',
+    );
     const reminderAt =
       (document.getElementById('detailReminderInput') as HTMLInputElement).value || null;
     if (reminderAt) {
@@ -4126,7 +4341,7 @@ function initApp(initialLocale: SupportedLocale): void {
       title: (document.getElementById('detailTitleInput') as HTMLInputElement).value,
       dueDate: (document.getElementById('detailDueDateInput') as HTMLInputElement).value || null,
       reminderAt,
-      recurrence: (recurrenceVal || null) as RecurrencePattern | null,
+      recurrence: formatRecurrencePattern(recurrenceUnit, rawInterval),
       note: (document.getElementById('detailNoteInput') as HTMLTextAreaElement).value,
       ...(assigneeInput ? { assignee: assigneeInput.value } : {}),
       ...(nextListId ? { listId: nextListId } : {}),
@@ -4189,6 +4404,22 @@ function initApp(initialLocale: SupportedLocale): void {
   document.getElementById('clearReminderBtn')?.addEventListener('click', () => {
     (document.getElementById('detailReminderInput') as HTMLInputElement).value = '';
   });
+
+  document.getElementById('detailRecurrenceSelect')?.addEventListener('change', () => {
+    const intervalInput = document.getElementById(
+      'detailRecurrenceIntervalInput',
+    ) as HTMLInputElement | null;
+    if (intervalInput && (!Number.isFinite(Number(intervalInput.value)) || Number(intervalInput.value) < 1)) {
+      intervalInput.value = '1';
+    }
+    syncDetailRecurrenceControls();
+  });
+  document
+    .getElementById('detailRecurrenceIntervalInput')
+    ?.addEventListener('input', syncDetailRecurrenceControls);
+  document
+    .getElementById('detailRecurrenceIntervalInput')
+    ?.addEventListener('change', syncDetailRecurrenceControls);
 
   document.getElementById('taskDetailForm')?.addEventListener('submit', (event) => {
     event.preventDefault();

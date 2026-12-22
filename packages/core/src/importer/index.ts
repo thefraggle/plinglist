@@ -1,10 +1,12 @@
 import type {
   HlcTimestamp,
   RecurrencePattern,
+  RecurrenceUnit,
   TaskItem,
   TaskList,
   TaskStep,
 } from '../types.ts';
+import { formatRecurrencePattern, parseRecurrencePattern } from '../views.ts';
 
 export interface ImportResult {
   lists: TaskList[];
@@ -28,6 +30,7 @@ interface WunderlistRaw {
       starred?: boolean;
       due_date?: string | null;
       recurrence_type?: string | null;
+      recurrence_count?: number | null;
       created_at?: string;
     }>;
     subtasks?: Array<{
@@ -58,7 +61,7 @@ interface MicrosoftToDoRaw {
       isReminderOn?: boolean;
       reminderDateTime?: { dateTime?: string; timeZone?: string } | null;
       body?: { content?: string; contentType?: string } | null;
-      recurrence?: { pattern?: { type?: string; daysOfWeek?: string[] } } | null;
+      recurrence?: { pattern?: { type?: string; interval?: number; daysOfWeek?: string[] } } | null;
       checklistItems?: Array<{
         id: string;
         displayName: string;
@@ -84,29 +87,41 @@ function isWeekdaysPattern(daysOfWeek?: readonly string[] | null): boolean {
 function mapRecurrence(
   raw: string | null | undefined,
   daysOfWeek?: readonly string[] | null,
+  interval?: number | null,
 ): RecurrencePattern | null {
+  const step =
+    typeof interval === 'number' && Number.isFinite(interval) && interval >= 2
+      ? Math.min(365, Math.trunc(interval))
+      : 1;
+  let unit: RecurrenceUnit | null = null;
   switch (raw?.toLowerCase()) {
     case 'day':
     case 'daily':
-      return 'daily';
+      unit = 'daily';
+      break;
     case 'week':
     case 'weekly':
-      return isWeekdaysPattern(daysOfWeek) ? 'weekdays' : 'weekly';
+      unit = step === 1 && isWeekdaysPattern(daysOfWeek) ? 'weekdays' : 'weekly';
+      break;
     case 'weekdays':
-      return 'weekdays';
+      unit = 'weekdays';
+      break;
     case 'month':
     case 'monthly':
     case 'absolutemonthly':
     case 'relativemonthly':
-      return 'monthly';
+      unit = 'monthly';
+      break;
     case 'year':
     case 'yearly':
     case 'absoluteyearly':
     case 'relativeyearly':
-      return 'yearly';
+      unit = 'yearly';
+      break;
     default:
       return null;
   }
+  return formatRecurrencePattern(unit, step);
 }
 
 function decodeNumericCodePoint(match: string, raw: string, radix: 10 | 16): string {
@@ -248,7 +263,7 @@ export function importWunderlistJson(rawJson: string, nowHlc: HlcTimestamp): Imp
       myDayDate: null,
       dueDate: normalizeIsoDate(task.due_date),
       reminderAt: null,
-      recurrence: mapRecurrence(task.recurrence_type),
+      recurrence: mapRecurrence(task.recurrence_type, undefined, task.recurrence_count),
       note: notesByTask.get(key) ?? '',
       steps: stepsByTask.get(key) ?? [],
       createdAt: task.created_at ?? nowIso,
@@ -310,6 +325,7 @@ export function importMicrosoftToDoJson(rawJson: string, nowHlc: HlcTimestamp): 
         recurrence: mapRecurrence(
           rawTask.recurrence?.pattern?.type,
           rawTask.recurrence?.pattern?.daysOfWeek,
+          rawTask.recurrence?.pattern?.interval,
         ),
         note: normalizeTaskNoteBody(rawTask.body?.content, rawTask.body?.contentType),
         steps,
@@ -802,17 +818,20 @@ export function importPlinglistBackupJson(
             typeof task.title === 'string',
         ),
     )
-    .map((task) => ({
-      id: task.id,
-      listId: task.listId,
-      title: task.title.trim() || 'Task',
-      completed: Boolean(task.completed),
-      completedAt: task.completed ? (task.completedAt ?? nowIso) : null,
-      starred: Boolean(task.starred),
-      myDayDate: task.myDayDate ?? null,
-      dueDate: task.dueDate ?? null,
-      reminderAt: task.reminderAt ?? null,
-      recurrence: task.recurrence ?? null,
+    .map((task) => {
+      const parsedRec =
+        typeof task.recurrence === 'string' ? parseRecurrencePattern(task.recurrence) : null;
+      return {
+        id: task.id,
+        listId: task.listId,
+        title: task.title.trim() || 'Task',
+        completed: Boolean(task.completed),
+        completedAt: task.completed ? (task.completedAt ?? nowIso) : null,
+        starred: Boolean(task.starred),
+        myDayDate: task.myDayDate ?? null,
+        dueDate: task.dueDate ?? null,
+        reminderAt: task.reminderAt ?? null,
+        recurrence: parsedRec ? formatRecurrencePattern(parsedRec.unit, parsedRec.interval) : null,
       note: typeof task.note === 'string' ? task.note : '',
       steps: Array.isArray(task.steps)
         ? task.steps.map((step, idx) => ({
@@ -831,7 +850,8 @@ export function importPlinglistBackupJson(
       updatedAt: nowIso,
       deletedAt: null,
       hlc: nowHlc,
-    }));
+      };
+    });
 
   return { lists, tasks };
 }

@@ -822,14 +822,29 @@
             </div>
             <div class="field-group">
               <label for="detailRecurrenceSelect" data-i18n="task.recurrence">Wiederholung</label>
-              <select id="detailRecurrenceSelect">
-                <option value="" data-i18n="task.recurrenceNone">Nie</option>
-                <option value="daily" data-i18n="task.recurrenceDaily">Täglich</option>
-                <option value="weekdays" data-i18n="task.recurrenceWeekdays">Werktags</option>
-                <option value="weekly" data-i18n="task.recurrenceWeekly">Wöchentlich</option>
-                <option value="monthly" data-i18n="task.recurrenceMonthly">Monatlich</option>
-                <option value="yearly" data-i18n="task.recurrenceYearly">Jährlich</option>
-              </select>
+              <div class="recurrence-control-row">
+                <select id="detailRecurrenceSelect">
+                  <option value="" data-i18n="task.recurrenceNone">Nie</option>
+                  <option value="daily" data-i18n="task.recurrenceDaily">Täglich</option>
+                  <option value="weekdays" data-i18n="task.recurrenceWeekdays">Werktags</option>
+                  <option value="weekly" data-i18n="task.recurrenceWeekly">Wöchentlich</option>
+                  <option value="monthly" data-i18n="task.recurrenceMonthly">Monatlich</option>
+                  <option value="yearly" data-i18n="task.recurrenceYearly">Jährlich</option>
+                </select>
+                <input
+                  id="detailRecurrenceIntervalInput"
+                  class="recurrence-interval-input"
+                  type="number"
+                  inputmode="numeric"
+                  min="1"
+                  max="365"
+                  step="1"
+                  value="1"
+                  data-i18n-aria="task.recurrenceIntervalLabel"
+                  aria-label="Wiederholungs-Intervall"
+                  hidden
+                />
+              </div>
             </div>
           </div>
 
