@@ -682,7 +682,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="${GITHUB_REF_NAME}"
-          RELEASE_NOTES=$(node -e "import('./cloud/scripts/changelog-notes.mjs').then(m => { const n = m.loadWhatsNewFromChangelog(); console.log(n ? [n.de, n.en].filter(Boolean).join('\n\n') : ''); }).catch(() => {})")
+          RELEASE_NOTES=$(node -e "import('./cloud/scripts/changelog-notes.mjs').then(m => { const n = m.loadWhatsNewFromChangelog(); console.log(n?.en || ''); }).catch(() => {})")
           if [ -n "$RELEASE_NOTES" ]; then
             printf '%s\n' "$RELEASE_NOTES" > "$RUNNER_TEMP/release_notes.md"
             gh release create "$TAG" dist/*.apk --title "$TAG" --notes-file "$RUNNER_TEMP/release_notes.md" || \
