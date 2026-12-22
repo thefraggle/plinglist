@@ -34,13 +34,13 @@ const vi: TranslationDictionary = {
     'Mở bất kỳ danh sách tùy chỉnh nào và nhấn "Chia sẻ" để sao chép liên kết mời. Gia đình hoặc đồng nghiệp có thể cộng tác trực tiếp theo thời gian thực mà không cần đăng ký; các mục vừa đánh dấu xong vẫn hiển thị và gạch ngang trong 15 phút trước khi chuyển vào Đã hoàn thành, và dùng @tên để giao việc trực tiếp.',
   'help.step3Title': '3. Ghép nối điện thoại & máy tính (Sync Key)',
   'help.step3Body':
-    'Sao chép "Liên kết ghép nối" trong Cài đặt → Đồng bộ & Nhập rồi mở trên thiết bị thứ hai (hoặc dán vào ô Sync Key tại đó) để đồng bộ mọi danh sách trực tiếp và riêng tư.',
+    "Mở \"Chia sẻ\" ở bất kỳ chế độ xem nào (hoặc Cài đặt → Đồng bộ & Nhập) và sao chép \"Liên kết ghép nối\". Mở liên kết trên thiết bị thứ hai hoặc chọn \"Ghép nối bằng Sync Key khác...\" để đồng bộ trực tiếp và riêng tư.",
   'help.step4Title': '4. Nhập 1 chạm & Thùng rác 7 ngày',
   'help.step4Body':
     'Chuyển đổi mượt mà từ Wunderlist hoặc Microsoft To Do qua tệp JSON hoặc CSV trong Cài đặt → Đồng bộ & Nhập (xuất CSV tại outlook.live.com → To Do hoặc JSON tại account.microsoft.com/privacy). Công việc và danh sách đã xóa vẫn có thể khôi phục trong Thùng rác suốt 7 ngày.',
   'help.tipsTitle': 'Mẹo, #Thẻ & Thư mục',
   'help.tipsBody':
-    'Nhập #thẻ, /danh-sách trong tiêu đề để lọc · Chạm vào công việc để thêm các bước, lời nhắc, lặp lại & ghi chú · Gán danh sách vào thư mục mới hoặc có sẵn (biểu tượng thư mục cạnh Danh sách mới, hoặc biểu tượng bút chì ở góc trên bên phải → "Chỉnh sửa danh sách & thư mục") để lọc Ngày của tôi trên từng thiết bị · Kéo công việc và danh sách tùy chỉnh bằng tay nắm ⋮⋮ để sắp xếp lại.',
+    "Nhập #thẻ, /danh-sách, @tên hoặc ngày ở cuối (hôm nay, ngày mai, YYYY-MM-DD) · Chạm ô trống để xem gợi ý 1 chạm (× để ẩn) hoặc dán nhiều dòng · Chạm tác vụ để sửa bước, nhắc nhở (+1g), lặp lại (vd mỗi 2 tuần) & ghi chú · Vuốt trên cảm ứng (phải = Ngày của tôi/Ngày mai, trái = Thùng rác) · Gom danh sách vào thư mục · Phím tắt: Cmd/Ctrl+K (tìm), Cmd/Ctrl+Z (hoàn tác), ? (trợ giúp).",
   'legal.title': 'Pháp lý & Chính sách quyền riêng tư',
   'legal.tabImprint': 'Thông tin pháp lý',
   'legal.tabPrivacy': 'Quyền riêng tư',
@@ -232,7 +232,7 @@ const vi: TranslationDictionary = {
   'sync.error': 'Đồng bộ tạm dừng – kiểm tra kết nối hoặc cài đặt',
   'confirm.emptyTrashPrompt': 'Bạn có chắc muốn dọn sạch thùng rác vĩnh viễn không? Không thể hoàn tác thao tác này.',
   'preset.clear': 'Xóa',
-'settings.aboutFooter': 'Plinglist v0.1.65',
+'settings.aboutFooter': 'Plinglist v0.2.0',
   'settings.save': 'Lưu',
   'confirm.deleteTitle': 'Xác nhận xóa',
   'confirm.deleteTaskPrompt': 'Bạn có chắc muốn xóa công việc này không?',

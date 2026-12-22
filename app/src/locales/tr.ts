@@ -34,13 +34,13 @@ const tr: TranslationDictionary = {
     'Herhangi bir özel listenizi açın ve davet bağlantısı kopyalamak için "Paylaş"a tıklayın. Aileniz veya ekibiniz kayıt olmadan gerçek zamanlı birlikte çalışır; yeni işaretlenen öğeler Tamamlandı bölümüne geçmeden önce 15 dakika boyunca üzeri çizili olarak görünür kalır ve @isim görevleri doğrudan kişilere atar.',
   'help.step3Title': '3. Telefon ve bilgisayarı eşleştir (Sync Key)',
   'help.step3Body':
-    'Ayarlar → Senkronizasyon ve İçe Aktar altından "Eşleştirme bağlantısı"nı kopyalayın ve tüm listelerinizi gizli ve canlı olarak senkronize tutmak için ikinci cihazınızda açın (veya oradaki Sync Key alanına yapıştırın).',
+    "Herhangi bir görünümde \"Paylaş\"ı (veya Ayarlar → Eşitleme ve İçe Aktar) açıp \"Eşleştirme bağlantısı\"nı kopyalayın. Tüm listeleri gizli ve canlı eşitlemek için bağlantıyı ikinci cihazınızda açın veya orada \"Başka bir Sync Key ile eşleştir...\"i seçin.",
   'help.step4Title': '4. Tek Tıkla İçe Aktar ve 7 Günlük Çöp Kutusu',
   'help.step4Body':
     'Ayarlar → Senkronizasyon ve İçe Aktar altından JSON veya CSV içe aktarımıyla Wunderlist veya Microsoft To Do\'dan sorunsuzca geçin (CSV için outlook.live.com → To Do, JSON için account.microsoft.com/privacy kullanın). Silinen görevler ve listeler 7 gün boyunca Çöp Kutusu\'ndan kurtarılabilir.',
   'help.tipsTitle': 'İpuçları, #Etiketler ve Klasörler',
   'help.tipsBody':
-    'Filtrelemek için başlığa #etiket, /liste yazın · Adımlar, hatırlatıcı, yineleme ve notlar için herhangi bir göreve dokunun · Günüm\'ü cihaz bazında filtrelemek için listeleri yeni veya mevcut klasörlere atayın (Yeni liste yanındaki klasör simgesi veya sağ üstteki kalem simgesi → "Listeyi ve klasörü düzenle") · Sıralamak için görevleri ve özel listeleri ⋮⋮ tutamacından sürükleyin.',
+    "Hızlı eklemede #etiket, /liste, @isim veya sonda tarih (bugün, yarın, YYYY-MM-DD) yazın · Tek dokunuşluk öneriler için boş alana dokunun (gizlemek için ×) veya çok satırlı liste yapıştırın · Adım, hatırlatıcı (+1s), yineleme (örn. 2 haftada bir) ve notlar için göreve dokunun · Dokunmatikte kaydırın (sağ = Günüm/Yarın, sol = Çöp) · Listeleri klasörleyin · Kısayollar: Cmd/Ctrl+K (ara), Cmd/Ctrl+Z (geri al), ? (yardım).",
   'legal.title': 'Yasal Bilgiler ve Gizlilik Politikası',
   'legal.tabImprint': 'Künye',
   'legal.tabPrivacy': 'Gizlilik',
@@ -232,7 +232,7 @@ const tr: TranslationDictionary = {
   'sync.error': 'Eşitleme duraklatıldı – bağlantıyı veya ayarları kontrol edin',
   'confirm.emptyTrashPrompt': 'Çöp kutusunu kalıcı olarak boşaltmak istediğinizden emin misiniz? Bu işlem geri alınamaz.',
   'preset.clear': 'Temizle',
-'settings.aboutFooter': 'Plinglist v0.1.65',
+'settings.aboutFooter': 'Plinglist v0.2.0',
   'settings.save': 'Kaydet',
   'confirm.deleteTitle': 'Silmeyi onayla',
   'confirm.deleteTaskPrompt': 'Bu görevi gerçekten silmek istiyor musunuz?',

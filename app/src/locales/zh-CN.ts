@@ -34,13 +34,13 @@ const zhCN: TranslationDictionary = {
     '打开任意自建列表并点击“共享”，即可复制邀请链接。家人或团队无需注册即可实时协作；刚勾选完成的条目会带删除线保留显示 15 分钟再移入“已完成”，输入 @名字 可直接将任务指派给成员。',
   'help.step3Title': '3. 配对手机与电脑 (Sync Key)',
   'help.step3Body':
-    '在 设置 → 同步与导入 中复制“配对链接”，并在另一台设备上打开（或粘贴到 Sync Key 输入框），即可无需账号私密实时同步所有列表。',
+    "在任意视图打开“共享”（或 设置 → 同步与导入）并复制“配对链接”。在第二台设备上打开该链接，或选择“使用其他 Sync Key 配对...”，即可私密实时同步所有列表。",
   'help.step4Title': '4. 一键导入与 7 天回收站',
   'help.step4Body':
     '在 设置 → 同步与导入 中通过 JSON 或 CSV 无缝迁移 Wunderlist 或 Microsoft To Do 数据（可在 outlook.live.com → To Do 导出 CSV，或在 account.microsoft.com/privacy 申请 JSON 存档）。已删除的任务和列表可在回收站中保留恢复 7 天。',
   'help.tipsTitle': '技巧、#标签与文件夹',
   'help.tipsBody':
-    '在标题中输入 #标签, /列表 即可筛选 · 点击任意任务可添加步骤、提醒、重复与备注 · 将列表归入文件夹（点击“新建列表”旁的文件夹图标，或右上角铅笔图标 →“编辑列表与文件夹”）即可按设备筛选“我的一天” · 拖动任务或自建列表左侧的 ⋮⋮ 手柄即可调整顺序。',
+    "在快速添加中输入 #标签、/列表、@名字 或末尾日期（今天、明天、YYYY-MM-DD） · 点击空输入框查看一键推荐（× 可隐藏）或粘贴多行清单 · 点击任务编辑步骤、提醒（+1小时）、重复（如每 2 周）和备注 · 触屏滑动任务（右滑=我的一天/明天，左滑=回收站） · 用文件夹整理列表 · 快捷键：Cmd/Ctrl+K（搜索）、Cmd/Ctrl+Z（撤销）、?（帮助）。",
   'legal.title': '法律声明与隐私政策',
   'legal.tabImprint': '法律声明',
   'legal.tabPrivacy': '隐私政策',
@@ -230,7 +230,7 @@ const zhCN: TranslationDictionary = {
   'sync.error': '同步已暂停 – 请检查网络或设置',
   'confirm.emptyTrashPrompt': '确定要永久清空回收站吗？此操作无法撤销。',
   'preset.clear': '清除',
-'settings.aboutFooter': 'Plinglist v0.1.65',
+'settings.aboutFooter': 'Plinglist v0.2.0',
   'settings.save': '保存',
   'confirm.deleteTitle': '确认删除',
   'confirm.deleteTaskPrompt': '确定要删除此任务吗？',

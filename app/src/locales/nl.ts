@@ -34,13 +34,13 @@ const nl: TranslationDictionary = {
     'Open een eigen lijst en klik op "Delen" om een uitnodigingslink te kopiëren. Familie of team werkt zonder account live in realtime samen; pas afgevinkte items blijven 15 minuten doorgestreept zichtbaar voordat ze naar Voltooid gaan, en @naam wijst taken direct toe.',
   'help.step3Title': '3. Telefoon & computer koppelen (Sync Key)',
   'help.step3Body':
-    'Kopieer de "Koppellink" onder Instellingen → Sync & Import en open deze op je tweede apparaat (of plak je Sync Key) om alle lijsten privé en live gesynchroniseerd te houden.',
+    "Open \"Delen\" vanuit elke weergave (of Instellingen → Sync & Import) en kopieer je \"Koppellink\". Open de link op je tweede apparaat of kies daar \"Koppelen met een andere Sync Key...\" om al je lijsten live en privé te synchroniseren.",
   'help.step4Title': '4. 1-klik-import & 7-dagen-prullenbak',
   'help.step4Body':
     'Stap over vanaf Wunderlist of Microsoft To Do via JSON- of CSV-import onder Instellingen → Sync & Import (exporteer CSV via outlook.live.com → To Do of JSON via account.microsoft.com/privacy). Verwijderde items blijven 7 dagen herstelbaar in de prullenbak.',
   'help.tipsTitle': 'Tips, #Tags & Mappen',
   'help.tipsBody':
-    'Typ #tags, /lijst in een titel om te filteren · Tik op een taak voor stappen, herinnering, herhaling & notities · Zet lijsten in mappen (mappictogram of potlood rechtsboven → "Lijst & map bewerken") · Sleep taken en eigen lijsten aan ⋮⋮.',
+    "Typ #tags, /lijst, @naam of een datum achteraan (vandaag, morgen, YYYY-MM-DD) · Tik op het lege invoerveld voor 1-tik-suggesties (× om te verbergen) of plak meerdere regels · Tik op een taak voor stappen, herinnering (+1u), herhaling (bijv. elke 2 weken) en notities · Veeg taken op touch (rechts = Mijn Dag/Morgen, links = Prullenbak) · Groepeer lijsten in mappen · Sneltoetsen: Cmd/Ctrl+K (zoeken), Cmd/Ctrl+Z (ongedaan maken), ? (help).",
   'legal.title': 'Juridisch & Privacy',
   'legal.tabImprint': 'Colofon',
   'legal.tabPrivacy': 'Privacy',
@@ -232,7 +232,7 @@ const nl: TranslationDictionary = {
   'sync.error': 'Synchronisatie gepauzeerd – controleer verbinding of instellingen',
   'confirm.emptyTrashPrompt': 'Weet je zeker dat je de prullenbak definitief wilt legen? Dit kan niet ongedaan worden gemaakt.',
   'preset.clear': 'Wissen',
-'settings.aboutFooter': 'Plinglist v0.1.65',
+'settings.aboutFooter': 'Plinglist v0.2.0',
   'settings.save': 'Opslaan',
   'confirm.deleteTitle': 'Verwijderen bevestigen',
   'confirm.deleteTaskPrompt': 'Weet je zeker dat je deze taak wilt verwijderen?',

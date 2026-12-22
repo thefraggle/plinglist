@@ -34,13 +34,13 @@ const ja: TranslationDictionary = {
     '自分のリストを開いて「共有」をクリックすると招待リンクをコピーできます。家族やチームは登録不要でリアルタイムに共同編集できます。完了にした項目は15分間取り消し線付きで表示された後に「完了済み」へ移動し、@名前 でタスクを直接割り当てられます。',
   'help.step3Title': '3. スマホとPCをペアリング (Sync Key)',
   'help.step3Body':
-    '設定 → 同期とインポート から「ペアリングリンク」をコピーし、2台目の端末で開く（または Sync Key 欄に貼り付ける）だけで、アカウント不要ですべてのリストを安全にリアルタイム同期できます。',
+    "どの画面からでも「共有」（または 設定 → 同期とインポート）を開き、「ペアリングリンク」をコピーします。2台目の端末で開くか「別のSync Keyでペアリング...」を選ぶと、すべてのリストを安全にリアルタイム同期できます。",
   'help.step4Title': '4. ワンクリックインポートと7日間ゴミ箱',
   'help.step4Body':
     '設定 → 同期とインポート から Wunderlist や Microsoft To Do の JSON / CSV をそのまま取り込めます（CSV は outlook.live.com → To Do、JSON は account.microsoft.com/privacy から取得）。削除したタスクやリストは7日間ゴミ箱から復元できます。',
   'help.tipsTitle': 'ヒント、#タグとフォルダ',
   'help.tipsBody':
-    'タイトルに #タグ, /リスト名 を入力して絞り込み · タスクをタップしてステップ・リマインダー・繰り返し・メモを追加 · リストをフォルダ分け（「新しいリスト」横のフォルダアイコン、または右上の鉛筆 →「リストとフォルダを編集」）して端末ごとに「今日の予定」を整理 · タスクやリストは ⋮⋮ ハンドルでドラッグ並び替えできます。',
+    "クイック追加で #タグ、/リスト、@名前、末尾に日付（今日、明日、YYYY-MM-DD）を入力 · 空欄タップで1タップ候補（×で非表示）や複数行ペーストに対応 · タスクをタップしてステップ、通知（+1時間）、繰り返し（例: 2週間ごと）、メモを編集 · タッチ操作でスワイプ（右=今日の予定/明日、左=ゴミ箱） · リストをフォルダ整理 · Cmd/Ctrl+K（検索）、Cmd/Ctrl+Z（元に戻す）、?（ヘルプ）。",
   'legal.title': '法的表記とプライバシーポリシー',
   'legal.tabImprint': '運営者情報',
   'legal.tabPrivacy': 'プライバシー',
@@ -230,7 +230,7 @@ const ja: TranslationDictionary = {
   'sync.error': '同期が一時停止中 – 接続または設定を確認してください',
   'confirm.emptyTrashPrompt': 'ゴミ箱を完全に空にしますか？この操作は元に戻せません。',
   'preset.clear': 'クリア',
-'settings.aboutFooter': 'Plinglist v0.1.65',
+'settings.aboutFooter': 'Plinglist v0.2.0',
   'settings.save': '保存',
   'confirm.deleteTitle': '削除の確認',
   'confirm.deleteTaskPrompt': 'このタスクを本当に削除しますか？',

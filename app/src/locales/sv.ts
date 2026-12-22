@@ -34,13 +34,13 @@ const sv: TranslationDictionary = {
     'Öppna valfri egen lista och klicka på "Dela" för att kopiera en inbjudningslänk. Familj eller kollegor samarbetar i realtid utan att registrera sig; nyss avbockade punkter förblir synliga och överstrukna i 15 minuter innan de flyttas till Slutförda, och @namn tilldelar uppgifter direkt till personer.',
   'help.step3Title': '3. Parkoppla mobil & dator (Sync Key)',
   'help.step3Body':
-    'Kopiera "Parkopplingslänk" under Inställningar → Synk & import och öppna den på din andra enhet (eller klistra in den i fältet Sync Key där) för att hålla alla listor synkade live och privat.',
+    "Öppna \"Dela\" i valfri vy (eller Inställningar → Synk & Import) och kopiera din \"Parkopplingslänk\". Öppna länken på din andra enhet eller välj \"Parkoppla med annan Sync Key...\" där för privat livesynk av alla listor.",
   'help.step4Title': '4. 1-klicksimport & 7 dagars papperskorg',
   'help.step4Body':
     'Byt smidigt från Wunderlist eller Microsoft To Do via JSON- eller CSV-import under Inställningar → Synk & import (exportera CSV via outlook.live.com → To Do eller JSON via account.microsoft.com/privacy). Raderade uppgifter och listor kan återställas i Papperskorgen i 7 dagar.',
   'help.tipsTitle': 'Tips, #Taggar & mappar',
   'help.tipsBody':
-    'Skriv #taggar, /lista i en titel för att filtrera · Tryck på valfri uppgift för delsteg, påminnelse, upprepning & anteckningar · Tilldela listor till nya eller befintliga mappar (mappikonen bredvid Ny lista, eller pennikonen uppe till höger → "Redigera lista & mapp") för att filtrera Min dag per enhet · Dra uppgifter och egna listor i handtaget ⋮⋮ för att ändra ordning.',
+    "Skriv #taggar, /lista, @namn eller ett datum i slutet (idag, imorgon, YYYY-MM-DD) · Tryck i tomt fält för 1-trycksförslag (× för att dölja) eller klistra in flera rader · Tryck på en uppgift för steg, påminnelse (+1h), upprepning (t.ex. var 2:e vecka) och anteckningar · Svep uppgifter på touch (höger = Min dag/Imorgon, vänster = Papperskorg) · Samla listor i mappar · Genvägar: Cmd/Ctrl+K (sök), Cmd/Ctrl+Z (ångra), ? (hjälp).",
   'legal.title': 'Juridik & integritetspolicy',
   'legal.tabImprint': 'Kolofon',
   'legal.tabPrivacy': 'Integritet',
@@ -232,7 +232,7 @@ const sv: TranslationDictionary = {
   'sync.error': 'Synkronisering pausad – kontrollera anslutning eller inställningar',
   'confirm.emptyTrashPrompt': 'Vill du verkligen tömma papperskorgen permanent? Detta går inte att ångra.',
   'preset.clear': 'Rensa',
-'settings.aboutFooter': 'Plinglist v0.1.65',
+'settings.aboutFooter': 'Plinglist v0.2.0',
   'settings.save': 'Spara',
   'confirm.deleteTitle': 'Bekräfta radering',
   'confirm.deleteTaskPrompt': 'Vill du verkligen radera denna uppgift?',

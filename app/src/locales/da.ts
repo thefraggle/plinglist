@@ -34,13 +34,13 @@ const da: TranslationDictionary = {
     'Åbn en vilkårlig egen liste og klik på "Del" for at kopiere et invitationslink. Familie eller kolleger samarbejder live i realtid uden at oprette konto; nyligt afkrydsede punkter forbliver synlige og overstregede i 15 minutter, før de flyttes til Fuldført, og @navn tildeler opgaver direkte til personer.',
   'help.step3Title': '3. Par din telefon & computer (Sync Key)',
   'help.step3Body':
-    'Kopiér "Parringslinket" under Indstillinger → Synk & import, og åbn det på din anden enhed (eller indsæt det i feltet Sync Key der) for at holde alle lister synkroniseret live og privat.',
+    "Åbn \"Del\" i enhver visning (eller Indstillinger → Synk & Import) og kopiér dit \"Parringslink\". Åbn linket på din anden enhed eller vælg \"Par med en anden Sync Key...\" der for privat livesynk af alle lister.",
   'help.step4Title': '4. 1-kliks import & 7-dages papirkurv',
   'help.step4Body':
     'Skift nemt fra Wunderlist eller Microsoft To Do via JSON- eller CSV-import under Indstillinger → Synk & import (eksportér CSV via outlook.live.com → To Do eller JSON via account.microsoft.com/privacy). Slettede opgaver og lister kan gendannes fra Papirkurven i 7 dage.',
   'help.tipsTitle': 'Tips, #Tags & mapper',
   'help.tipsBody':
-    'Skriv #tags, /listenavn i en titel for at filtrere · Tryk på en opgave for deltrin, påmindelse, gentagelse & noter · Tildel lister til nye eller eksisterende mapper (mappeikonet ved siden af Ny liste, eller blyantikonet øverst til højre → "Redigér liste & mappe") for at filtrere Min dag pr. enhed · Træk opgaver og egne lister i håndtaget ⋮⋮ for at ændre rækkefølgen.',
+    "Skriv #tags, /liste, @navn eller en dato til sidst (i dag, i morgen, YYYY-MM-DD) · Tryk i tomt felt for hurtige forslag (× skjuler) eller indsæt flere linjer · Tryk på en opgave for trin, påmindelse (+1t), gentagelse (f.eks. hver 2. uge) og noter · Stryg opgaver på touch (højre = Min dag/I morgen, venstre = Papirkurv) · Saml lister i mapper · Genveje: Cmd/Ctrl+K (søg), Cmd/Ctrl+Z (fortryd), ? (hjælp).",
   'legal.title': 'Juridisk & privatlivspolitik',
   'legal.tabImprint': 'Kolofon',
   'legal.tabPrivacy': 'Privatliv',
@@ -232,7 +232,7 @@ const da: TranslationDictionary = {
   'sync.error': 'Synkronisering sat på pause – tjek forbindelse eller indstillinger',
   'confirm.emptyTrashPrompt': 'Vil du virkelig tømme papirkurven permanent? Dette kan ikke fortrydes.',
   'preset.clear': 'Ryd',
-'settings.aboutFooter': 'Plinglist v0.1.65',
+'settings.aboutFooter': 'Plinglist v0.2.0',
   'settings.save': 'Gem',
   'confirm.deleteTitle': 'Bekræft sletning',
   'confirm.deleteTaskPrompt': 'Vil du virkelig slette denne opgave?',

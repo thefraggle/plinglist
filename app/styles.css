@@ -1031,52 +1031,75 @@ textarea:disabled {
 }
 
 .task-row.is-swipe-right-preview {
-  transform: translateX(6px);
+  transform: translateX(8px);
   border-color: var(--brand);
 }
 
 .task-row.is-swipe-right-ready {
-  transform: translateX(12px);
+  transform: translateX(18px);
   border-color: var(--brand);
   background-color: var(--brand-soft);
 }
 
 .task-row.is-swipe-left-preview {
-  transform: translateX(-6px);
+  transform: translateX(-8px);
   border-color: var(--danger);
 }
 
 .task-row.is-swipe-left-ready {
-  transform: translateX(-12px);
+  transform: translateX(-18px);
   border-color: var(--danger);
   background-color: color-mix(in srgb, var(--danger) 10%, var(--bg-surface));
 }
 
-.task-row[data-swipe-label]::after {
-  content: attr(data-swipe-label);
+.task-swipe-badge {
   position: absolute;
   top: 50%;
   transform: translateY(-50%);
-  font-size: 0.72rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.78rem;
   font-weight: 600;
-  padding: 0.18rem 0.5rem;
+  line-height: 1;
+  padding: 0.28rem 0.62rem;
   border-radius: 999px;
+  box-shadow: var(--shadow-sm);
   pointer-events: none;
-  z-index: 2;
+  z-index: 3;
+  white-space: nowrap;
 }
 
-.task-row.is-swipe-right-preview::after,
-.task-row.is-swipe-right-ready::after {
+.task-swipe-badge svg {
+  flex-shrink: 0;
+}
+
+.task-row.is-swipe-right-preview .task-swipe-badge {
+  left: 0.55rem;
+  background-color: var(--bg-surface);
+  color: var(--brand);
+  border: 1.5px solid var(--brand);
+}
+
+.task-row.is-swipe-right-ready .task-swipe-badge {
   left: 0.55rem;
   background-color: var(--brand);
   color: var(--brand-ink);
+  border: 1.5px solid transparent;
 }
 
-.task-row.is-swipe-left-preview::after,
-.task-row.is-swipe-left-ready::after {
+.task-row.is-swipe-left-preview .task-swipe-badge {
+  right: 0.55rem;
+  background-color: var(--bg-surface);
+  color: var(--danger);
+  border: 1.5px solid var(--danger);
+}
+
+.task-row.is-swipe-left-ready .task-swipe-badge {
   right: 0.55rem;
   background-color: var(--danger);
   color: #ffffff;
+  border: 1.5px solid transparent;
 }
 
 @media (prefers-reduced-motion: reduce) {

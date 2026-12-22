@@ -34,13 +34,13 @@ const no: TranslationDictionary = {
     'Åpne en hvilken som helst egen liste og klikk på "Del" for å kopiere en invitasjonslenke. Familie eller kolleger samarbeider i sanntid uten å registrere seg; nylig avkryssede punkter forblir synlige og overstreket i 15 minutter før de flyttes til Fullført, og @navn tildeler oppgaver direkte til personer.',
   'help.step3Title': '3. Par telefon & datamaskin (Sync Key)',
   'help.step3Body':
-    'Kopier "Paringslenken" under Innstillinger → Synk & import og åpne den på den andre enheten din (eller lim den inn i Sync Key-feltet der) for å holde alle lister synkronisert live og privat.',
+    "Åpne \"Del\" i enhver visning (eller Innstillinger → Synk & Import) og kopier \"Paringslenken\". Åpne lenken på den andre enheten eller velg \"Par med en annen Sync Key...\" der for privat livesynk av alle lister.",
   'help.step4Title': '4. 1-klikks import & 7-dagers papirkurv',
   'help.step4Body':
     'Bytt sømløst fra Wunderlist eller Microsoft To Do via JSON- eller CSV-import under Innstillinger → Synk & import (eksporter CSV via outlook.live.com → To Do eller JSON via account.microsoft.com/privacy). Slettede oppgaver og lister kan gjenopprettes i Papirkurven i 7 dager.',
   'help.tipsTitle': 'Tips, #Tagger & mapper',
   'help.tipsBody':
-    'Skriv #tagger, /liste i en tittel for å filtrere · Trykk på en oppgave for deltrinn, påminnelse, gjentakelse & notater · Tildel lister til nye eller eksisterende mapper (mappeikonet ved siden av Ny liste, eller blyantikonet øverst til høyre → "Rediger liste & mappe") for å filtrere Min dag per enhet · Dra oppgaver og egne lister etter håndtaket ⋮⋮ for å endre rekkefølgen.',
+    "Skriv #tags, /liste, @navn eller en dato til slutt (i dag, i morgen, YYYY-MM-DD) · Trykk i tomt felt for raske forslag (× skjuler) eller lim inn flere linjer · Trykk på en oppgave for trinn, påminnelse (+1t), gjentakelse (f.eks. hver 2. uke) og notater · Sveip oppgaver på touch (høyre = Min dag/I morgen, venstre = Papirkurv) · Samle lister i mapper · Snarveier: Cmd/Ctrl+K (søk), Cmd/Ctrl+Z (angre), ? (hjelp).",
   'legal.title': 'Juridisk & personvernerklæring',
   'legal.tabImprint': 'Kolofon',
   'legal.tabPrivacy': 'Personvern',
@@ -232,7 +232,7 @@ const no: TranslationDictionary = {
   'sync.error': 'Synkronisering satt på pause – sjekk tilkobling eller innstillinger',
   'confirm.emptyTrashPrompt': 'Vil du virkelig tømme papirkurven permanent? Dette kan ikke angres.',
   'preset.clear': 'Tøm',
-'settings.aboutFooter': 'Plinglist v0.1.65',
+'settings.aboutFooter': 'Plinglist v0.2.0',
   'settings.save': 'Lagre',
   'confirm.deleteTitle': 'Bekreft sletting',
   'confirm.deleteTaskPrompt': 'Vil du virkelig slette denne oppgaven?',

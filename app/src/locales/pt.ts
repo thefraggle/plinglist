@@ -34,13 +34,13 @@ const pt: TranslationDictionary = {
     'Abra qualquer lista própria e toque em "Compartilhar" para copiar um link de convite. Família ou equipe colaboram ao vivo em tempo real sem criar conta; itens recém-concluídos ficam visíveis e riscados por 15 minutos antes de irem para Concluídas, e @nome atribui tarefas diretamente.',
   'help.step3Title': '3. Parear celular e computador (Sync Key)',
   'help.step3Body':
-    'Copie o "Link de pareamento" em Configurações → Sync e Importação e abra-o no segundo dispositivo (ou cole no campo Sync Key) para manter todas as listas sincronizadas ao vivo e com privacidade.',
+    "Abra \"Compartilhar\" em qualquer visualização (ou Configurações → Sync e Importação) e copie seu \"Link de pareamento\". Abra o link no segundo dispositivo ou escolha \"Parear com outra Sync Key...\" para sincronizar tudo ao vivo e com privacidade.",
   'help.step4Title': '4. Importação em 1 clique e Lixeira de 7 dias',
   'help.step4Body':
     'Migre facilmente do Wunderlist ou Microsoft To Do via JSON ou CSV em Configurações → Sync e Importação (exporte CSV em outlook.live.com → To Do ou JSON em account.microsoft.com/privacy). Itens excluídos permanecem recuperáveis na Lixeira por 7 dias.',
   'help.tipsTitle': 'Dicas, #Tags e Pastas',
   'help.tipsBody':
-    'Digite #tags, /lista no título para filtrar · Toque em uma tarefa para adicionar etapas, lembrete, repetição e notas · Organize listas em pastas (ícone de pasta ao lado de Nova lista ou lápis no topo à direita → "Editar lista e pasta") para focar o Meu Dia por dispositivo · Arraste tarefas e listas próprias pela alça ⋮⋮.',
+    "Digite #tags, /lista, @nome ou uma data no final (hoje, amanhã, YYYY-MM-DD) · Toque no campo vazio para sugestões rápidas (× para ocultar) ou cole checklists de várias linhas · Toque na tarefa para editar etapas, lembrete (+1h), repetição (ex.: a cada 2 semanas) e notas · Deslize tarefas no toque (direita = Meu Dia/Amanhã, esquerda = Lixeira) · Agrupe listas em pastas · Atalhos: Cmd/Ctrl+K (busca), Cmd/Ctrl+Z (desfazer), ? (ajuda).",
   'legal.title': 'Aviso Legal e Privacidade',
   'legal.tabImprint': 'Aviso Legal',
   'legal.tabPrivacy': 'Privacidade',
@@ -232,7 +232,7 @@ const pt: TranslationDictionary = {
   'sync.error': 'Sincronização pausada – verifique a conexão ou configurações',
   'confirm.emptyTrashPrompt': 'Deseja mesmo esvaziar a lixeira permanentemente? Isso não pode ser desfeito.',
   'preset.clear': 'Limpar',
-'settings.aboutFooter': 'Plinglist v0.1.65',
+'settings.aboutFooter': 'Plinglist v0.2.0',
   'settings.save': 'Salvar',
   'confirm.deleteTitle': 'Confirmar exclusão',
   'confirm.deleteTaskPrompt': 'Deseja mesmo excluir esta tarefa?',

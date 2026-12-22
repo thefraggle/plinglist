@@ -3529,3 +3529,20 @@ test('custom recurrence intervals work in PlinglistStore, 22 locales, and detail
   assert.match(webAppSrc, /toast\.scheduledTomorrow/);
   assert.match(webAppSrc, /clientX\s*<=\s*28/);
 });
+
+test('swipe badge renders monochrome SVG icons and help texts cover Share pairing, Cmd/Ctrl+Z, and swipe', () => {
+  const stylesCss = fs.readFileSync(path.resolve('app/styles.css'), 'utf8');
+  const webAppSrc = fs.readFileSync(path.resolve('app/src/web-app.ts'), 'utf8');
+
+  assert.match(webAppSrc, /createTaskSwipeIcon/);
+  assert.match(webAppSrc, /task-swipe-badge/);
+  assert.match(stylesCss, /\.task-swipe-badge/);
+
+  assert.match(t('de', 'help.tipsBody'), /Strg\/Cmd\+Z/);
+  assert.match(t('de', 'help.tipsBody'), /Wisch|wischen/i);
+  assert.match(t('en', 'help.tipsBody'), /Cmd\/Ctrl\+Z/);
+  assert.match(t('en', 'help.tipsBody'), /Swipe/i);
+
+  assert.match(t('de', 'help.step3Body'), /Teilen/);
+  assert.match(t('en', 'help.step3Body'), /Share/);
+});

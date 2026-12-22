@@ -1314,6 +1314,51 @@ function initApp(initialLocale: SupportedLocale): void {
     }
   }
 
+  function createTaskSwipeIcon(kind: 'my-day' | 'tomorrow' | 'delete'): SVGSVGElement {
+    const svgNs = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(svgNs, 'svg');
+    svg.setAttribute('width', '15');
+    svg.setAttribute('height', '15');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '2');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    svg.setAttribute('aria-hidden', 'true');
+    if (kind === 'my-day') {
+      const circle = document.createElementNS(svgNs, 'circle');
+      circle.setAttribute('cx', '12');
+      circle.setAttribute('cy', '12');
+      circle.setAttribute('r', '4');
+      const rays = document.createElementNS(svgNs, 'path');
+      rays.setAttribute(
+        'd',
+        'M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41',
+      );
+      svg.append(circle, rays);
+    } else if (kind === 'tomorrow') {
+      const rect = document.createElementNS(svgNs, 'rect');
+      rect.setAttribute('width', '18');
+      rect.setAttribute('height', '18');
+      rect.setAttribute('x', '3');
+      rect.setAttribute('y', '4');
+      rect.setAttribute('rx', '2');
+      const path = document.createElementNS(svgNs, 'path');
+      path.setAttribute('d', 'M16 2v4M8 2v4M3 10h18M9.5 15h5M12.5 13l2 2-2 2');
+      svg.append(rect, path);
+    } else {
+      const p1 = document.createElementNS(svgNs, 'path');
+      p1.setAttribute('d', 'M3 6h18');
+      const p2 = document.createElementNS(svgNs, 'path');
+      p2.setAttribute('d', 'M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6');
+      const p3 = document.createElementNS(svgNs, 'path');
+      p3.setAttribute('d', 'M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2');
+      svg.append(p1, p2, p3);
+    }
+    return svg;
+  }
+
   function createTaskElement(
     task: TaskItem,
     isSuggestion = false,
@@ -1335,6 +1380,19 @@ function initApp(initialLocale: SupportedLocale): void {
       let swipeStartY: number | null = null;
       let swipeThresholdReached = false;
 
+      const setTaskSwipeBadge = (kind: 'my-day' | 'tomorrow' | 'delete', labelText: string): void => {
+        let badge = li.querySelector<HTMLSpanElement>('.task-swipe-badge');
+        if (!badge) {
+          badge = document.createElement('span');
+          badge.className = 'task-swipe-badge';
+          badge.setAttribute('aria-hidden', 'true');
+          li.appendChild(badge);
+        }
+        const textSpan = document.createElement('span');
+        textSpan.textContent = labelText;
+        badge.replaceChildren(createTaskSwipeIcon(kind), textSpan);
+      };
+
       const clearTaskSwipeState = (): void => {
         li.classList.remove(
           'is-swipe-right-preview',
@@ -1342,6 +1400,7 @@ function initApp(initialLocale: SupportedLocale): void {
           'is-swipe-left-preview',
           'is-swipe-left-ready',
         );
+        li.querySelector('.task-swipe-badge')?.remove();
         delete li.dataset.swipeLabel;
       };
 
@@ -1393,18 +1452,18 @@ function initApp(initialLocale: SupportedLocale): void {
             if (deltaX > 0 && !task.completed) {
               const pushToTomorrow =
                 activeView === 'my-day' || task.myDayDate === today || task.dueDate === today;
-              const label = pushToTomorrow
-                ? `→ ${t(store.locale, 'task.swipeTomorrow')}`
-                : `→ ${t(store.locale, 'nav.myDay')}`;
               li.classList.add(deltaX >= 72 ? 'is-swipe-right-ready' : 'is-swipe-right-preview');
-              li.dataset.swipeLabel = label;
+              setTaskSwipeBadge(
+                pushToTomorrow ? 'tomorrow' : 'my-day',
+                pushToTomorrow ? t(store.locale, 'task.swipeTomorrow') : t(store.locale, 'nav.myDay'),
+              );
               if (deltaX >= 72 && !swipeThresholdReached) {
                 swipeThresholdReached = true;
                 navigator.vibrate?.(6);
               }
             } else if (deltaX < 0) {
               li.classList.add(deltaX <= -72 ? 'is-swipe-left-ready' : 'is-swipe-left-preview');
-              li.dataset.swipeLabel = `← ${t(store.locale, 'task.delete')}`;
+              setTaskSwipeBadge('delete', t(store.locale, 'task.delete'));
               if (deltaX <= -72 && !swipeThresholdReached) {
                 swipeThresholdReached = true;
                 navigator.vibrate?.(6);

@@ -34,13 +34,13 @@ const it: TranslationDictionary = {
     'Apri un elenco personale e tocca "Condividi" per copiare un link di invito. Famiglia o team collaborano in tempo reale senza registrazione; le voci completate restano visibili e barrate per 15 minuti prima di spostarsi in Completate, e @nome assegna le attività.',
   'help.step3Title': '3. Associa telefono e computer (Sync Key)',
   'help.step3Body':
-    'Copia il "Link di associazione" in Impostazioni → Sync e Importazione e aprilo sul secondo dispositivo (o incolla la Sync Key) per mantenere tutti gli elenchi sincronizzati dal vivo in privato.',
+    "Apri \"Condividi\" da qualsiasi vista (o Impostazioni → Sync e Import) e copia il \"Link di associazione\". Aprilo sul secondo dispositivo o scegli \"Associa con un'altra Sync Key...\" per sincronizzare tutto in tempo reale e in privato.",
   'help.step4Title': '4. Importazione in 1 clic e Cestino 7 giorni',
   'help.step4Body':
     'Passa da Wunderlist o Microsoft To Do importando JSON o CSV in Impostazioni → Sync e Importazione (esporta CSV da outlook.live.com → To Do o JSON da account.microsoft.com/privacy). Gli elementi eliminati restano recuperabili nel Cestino per 7 giorni.',
   'help.tipsTitle': 'Suggerimenti, #Tag e Cartelle',
   'help.tipsBody':
-    'Scrivi #tag, /lista nel titolo per filtrare · Tocca un’attività per passaggi, promemoria, ricorrenza e note · Raggruppa gli elenchi in cartelle (icona cartella o matita in alto a destra → "Modifica elenco e cartella") · Trascina attività ed elenchi dalla maniglia ⋮⋮.',
+    "Scrivi #tags, /lista, @nome o una data finale (oggi, domani, YYYY-MM-DD) · Tocca il campo vuoto per suggerimenti rapidi (× per nascondere) o incolla più righe · Tocca un'attività per modificare passi, promemoria (+1h), ripetizione (es. ogni 2 settimane) e note · Scorri le attività su touch (destra = La mia giornata/Domani, sinistra = Cestino) · Organizza le liste in cartelle · Scorciatoie: Cmd/Ctrl+K (cerca), Cmd/Ctrl+Z (annulla), ? (aiuto).",
   'legal.title': 'Note legali e Privacy',
   'legal.tabImprint': 'Note legali',
   'legal.tabPrivacy': 'Privacy',
@@ -232,7 +232,7 @@ const it: TranslationDictionary = {
   'sync.error': 'Sincronizzazione in pausa – controlla connessione o impostazioni',
   'confirm.emptyTrashPrompt': 'Vuoi davvero svuotare definitivamente il cestino? L’operazione non può essere annullata.',
   'preset.clear': 'Cancella',
-'settings.aboutFooter': 'Plinglist v0.1.65',
+'settings.aboutFooter': 'Plinglist v0.2.0',
   'settings.save': 'Salva',
   'confirm.deleteTitle': 'Conferma eliminazione',
   'confirm.deleteTaskPrompt': 'Vuoi davvero eliminare questa attività?',

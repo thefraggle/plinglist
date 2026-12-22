@@ -137,13 +137,13 @@ export const TRANSLATIONS = {
       'Open any custom list and click "Share" to copy an invite link. Family or team members collaborate live in real time without signing up; freshly checked-off items stay visible and crossed out for 15 minutes before moving into Completed, and @name assigns tasks directly to people.',
     'help.step3Title': '3. Pair your phone & computer (Sync Key)',
     'help.step3Body':
-      'Copy the "Pairing link" under Settings → Sync & Import and open it on your second device (iPhone, iPad, Mac, Windows, Android, or browser) or paste it into the Sync Key field there to keep all lists in sync live and privately.',
+      'Open "Share" in any view (or Settings → Sync & Import) and copy your "Pairing link". Open that link on your second device (iPhone, iPad, Mac, Windows, Android, or browser) or choose "Pair with another Sync Key..." there to sync all lists live and privately.',
     'help.step4Title': '4. 1-Click Import, Backup Export & 7-Day Trash',
     'help.step4Body':
       'Switch seamlessly from Wunderlist or Microsoft To Do via JSON or CSV import under Settings → Sync & Import (export CSV via outlook.live.com → To Do or JSON via account.microsoft.com/privacy), or export a local JSON/CSV backup anytime in one click. Deleted tasks and lists remain recoverable in Trash for 7 days.',
     'help.tipsTitle': 'Tips, Shortcuts, #Tags & Folders',
     'help.tipsBody':
-      'Type #tags, /list, @name, or a trailing due date (today, tomorrow, YYYY-MM-DD) in quick-add · Paste multi-line checklists · Tap any task to edit steps inline, reminder (+1h snooze), recurrence & notes · Assign lists to folders for device focus · Use the header checkmark for batch actions · Shortcuts: n (new task), 1–5 (views), / or Cmd/Ctrl+K (search), ? (help).',
+      'Type #tags, /list, @name, or a trailing due date (today, tomorrow, YYYY-MM-DD) in quick-add · Tap empty quick-add for 1-tap frequent suggestions (× to hide) or paste multi-line checklists · Tap any task to edit steps inline, reminder (+1h snooze), recurrence (incl. custom intervals like every 2 weeks) & notes · Swipe tasks on touch devices (right for My Day/Tomorrow, left to Trash) · Assign lists to folders for device focus · Header checkmark for batch actions · Shortcuts: n (new), 1–5 (views), / or Cmd/Ctrl+K (search), Cmd/Ctrl+Z (undo), ? (help).',
     'legal.title': 'Legal & Privacy Policy',
     'legal.tabImprint': 'Imprint',
     'legal.tabPrivacy': 'Privacy',
@@ -332,7 +332,7 @@ export const TRANSLATIONS = {
     'settings.shareAppBtn': 'Share Plinglist',
     'settings.rateAppBtn': 'Rate the app',
     'settings.feedbackBtn': 'Send feedback',
-    'settings.aboutFooter': 'Plinglist v0.1.65',
+    'settings.aboutFooter': 'Plinglist v0.2.0',
     'settings.save': 'Save',
     'confirm.deleteTitle': 'Confirm deletion',
     'confirm.deleteTaskPrompt': 'Do you really want to delete this task?',
@@ -436,13 +436,13 @@ export const TRANSLATIONS = {
       'Öffne eine eigene Liste und klicke auf „Teilen“, um einen Einladungslink zu kopieren. Familie oder Team arbeiten ohne Registrierung in Echtzeit mit; frisch abgehakte Punkte bleiben 15 Minuten durchgestrichen sichtbar, bevor sie in „Erledigt“ wandern, und per @Name lassen sich Aufgaben direkt zuweisen.',
     'help.step3Title': '3. Handy & PC koppeln (Sync-Key)',
     'help.step3Body':
-      'Kopiere unter Einstellungen → Sync & Import den „Koppellink“ und öffne ihn auf deinem Zweitgerät (iPhone, iPad, Mac, Windows, Android oder Browser) – oder füge ihn dort ins Feld Sync-Key ein, um alle Listen privat und live synchron zu halten.',
+      'Öffne in jeder Ansicht „Teilen“ (oder Einstellungen → Sync & Import) und kopiere deinen „Koppellink“. Öffne den Link auf deinem Zweitgerät (iPhone, iPad, Mac, Windows, Android oder Browser) – oder wähle dort „Mit anderem Sync-Key koppeln…“, um alle Listen privat und live synchron zu halten.',
     'help.step4Title': '4. 1-Klick-Import, Backup-Export & 7-Tage-Papierkorb',
     'help.step4Body':
       'Importiere Wunderlist- oder Microsoft-To-Do-Exporte (JSON/CSV) unter Einstellungen → Sync & Import (CSV über outlook.live.com → To Do oder JSON über account.microsoft.com/privacy) oder exportiere jederzeit dein lokales JSON-/CSV-Backup mit einem Klick. Gelöschte Aufgaben und Listen bleiben 7 Tage im Papierkorb.',
     'help.tipsTitle': 'Tipps, Tastenkürzel, #Tags & Ordner',
     'help.tipsBody':
-      'Tippe #tags, /Listenname, @Name oder ein Datum am Ende (heute, morgen, YYYY-MM-DD) in die Schnelleingabe · Mehrzeilige Checklisten einfügen · Teilschritte direkt umbenennen, Erinnerungen (+1h Schlummern) & Wiederholungen nutzen · Listen in Ordnern fokussieren · Auswahl-Icon oben rechts für Mehrfachauswahl · Kürzel: n (neu), 1–5 (Ansichten), / oder Strg/Cmd+K (Suche), ? (Hilfe).',
+      'Tippe #tags, /Listenname, @Name oder ein Datum am Ende (heute, morgen, YYYY-MM-DD) in die Schnelleingabe · Leeres Eingabefeld antippen für 1-Tap-Vorschläge (per × ausblenden) oder mehrzeilige Checklisten einfügen · Teilschritte direkt umbenennen, Erinnerungen (+1h Schlummern) & Wiederholungen (z. B. alle 2 Wochen) nutzen · Auf Touch-Geräten Aufgaben wischen (rechts = Mein Tag / Morgen, links = Papierkorb) · Listen in Ordnern fokussieren · Auswahl-Icon oben rechts für Mehrfachauswahl · Kürzel: n (neu), 1–5 (Ansichten), / oder Strg/Cmd+K (Suche), Strg/Cmd+Z (Rückgängig), ? (Hilfe).',
     'legal.title': 'Rechtliches & Datenschutz',
     'legal.tabImprint': 'Impressum',
     'legal.tabPrivacy': 'Datenschutz',
@@ -632,7 +632,7 @@ export const TRANSLATIONS = {
     'settings.shareAppBtn': 'Plinglist empfehlen',
     'settings.rateAppBtn': 'App bewerten',
     'settings.feedbackBtn': 'Feedback senden',
-    'settings.aboutFooter': 'Plinglist v0.1.65',
+    'settings.aboutFooter': 'Plinglist v0.2.0',
     'settings.save': 'Speichern',
     'confirm.deleteTitle': 'Löschen bestätigen',
     'confirm.deleteTaskPrompt': 'Möchtest du diese Aufgabe wirklich löschen?',

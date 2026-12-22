@@ -34,13 +34,13 @@ const fr: TranslationDictionary = {
     'Ouvrez une liste personnelle et cliquez sur « Partager » pour copier un lien d’invitation. Famille ou équipe collaborent en temps réel sans inscription ; les tâches récemment cochées restent visibles et barrées 15 minutes avant d’être archivées, et @nom assigne une tâche.',
   'help.step3Title': '3. Associer téléphone & ordinateur (Sync Key)',
   'help.step3Body':
-    'Copiez le « Lien d’association » dans Paramètres → Sync & Import et ouvrez-le sur votre second appareil (ou collez votre Sync Key) pour garder vos listes synchronisées en direct et en toute confidentialité.',
+    "Ouvrez \"Partager\" depuis n'importe quelle vue (ou Paramètres → Sync & Import) et copiez votre \"Lien d'association\". Ouvrez ce lien sur votre second appareil ou choisissez \"Associer avec une autre Sync Key...\" pour tout synchroniser en direct.",
   'help.step4Title': '4. Import en 1 clic & Corbeille 7 jours',
   'help.step4Body':
     'Migrez depuis Wunderlist ou Microsoft To Do via JSON ou CSV dans Paramètres → Sync & Import (export CSV via outlook.live.com → To Do ou JSON via account.microsoft.com/privacy). Les éléments supprimés restent récupérables 7 jours dans la corbeille.',
   'help.tipsTitle': 'Astuces, #Tags & Dossiers',
   'help.tipsBody':
-    'Tapez #tags, /liste dans un titre pour filtrer · Touchez une tâche pour les étapes, rappels, récurrences et notes · Classez vos listes en dossiers (icône dossier ou crayon en haut à droite → « Modifier liste & dossier ») · Glissez tâches et listes via ⋮⋮.',
+    "Saisissez #tags, /liste, @nom ou une date en fin de ligne (aujourd'hui, demain, YYYY-MM-DD) · Touchez le champ vide pour des suggestions en 1 tap (× pour masquer) ou collez une checklist · Touchez une tâche pour modifier étapes, rappel (+1h), répétition (ex. toutes les 2 semaines) et notes · Glissez sur tactile (droite = Ma Journée/Demain, gauche = Corbeille) · Classez vos listes en dossiers · Raccourcis : Cmd/Ctrl+K (recherche), Cmd/Ctrl+Z (annuler), ? (aide).",
   'legal.title': 'Mentions légales & Confidentialité',
   'legal.tabImprint': 'Mentions légales',
   'legal.tabPrivacy': 'Confidentialité',
@@ -232,7 +232,7 @@ const fr: TranslationDictionary = {
   'sync.error': 'Synchronisation en pause – vérifiez la connexion ou les paramètres',
   'confirm.emptyTrashPrompt': 'Voulez-vous vraiment vider la corbeille définitivement ? Cette action est irréversible.',
   'preset.clear': 'Effacer',
-'settings.aboutFooter': 'Plinglist v0.1.65',
+'settings.aboutFooter': 'Plinglist v0.2.0',
   'settings.save': 'Enregistrer',
   'confirm.deleteTitle': 'Confirmer la suppression',
   'confirm.deleteTaskPrompt': 'Voulez-vous vraiment supprimer cette tâche ?',

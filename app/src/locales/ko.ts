@@ -34,13 +34,13 @@ const ko: TranslationDictionary = {
     '내 목록을 열고 "공유"를 눌러 초대 링크를 복사하세요. 가족이나 팀원이 가입 없이 실시간으로 함께 작업할 수 있으며, 방금 완료한 항목은 15분 동안 취소선과 함께 표시된 뒤 완료됨으로 이동합니다. @이름으로 담당자를 바로 지정할 수 있습니다.',
   'help.step3Title': '3. 스마트폰과 PC 연결 (Sync Key)',
   'help.step3Body':
-    '설정 → 동기화 및 가져오기에서 "연결 링크"를 복사해 두 번째 기기에서 열거나(또는 Sync Key 입력란에 붙여넣어) 계정 없이 모든 목록을 안전하게 실시간 동기화하세요.',
+    "어느 화면에서든 \"공유\"(또는 설정 → 동기화 및 가져오기)를 열어 \"연결 링크\"를 복사하세요. 두 번째 기기에서 링크를 열거나 \"다른 Sync Key로 연결...\"을 선택하면 모든 목록을 비공개로 실시간 동기화합니다.",
   'help.step4Title': '4. 원클릭 가져오기 및 7일 휴지통',
   'help.step4Body':
     '설정 → 동기화 및 가져오기에서 JSON 또는 CSV 파일로 Wunderlist나 Microsoft To Do 데이터를 손쉽게 가져올 수 있습니다(CSV는 outlook.live.com → To Do, JSON은 account.microsoft.com/privacy에서 내보내기). 삭제된 항목은 7일간 휴지통에서 복구할 수 있습니다.',
   'help.tipsTitle': '팁, #태그 및 폴더',
   'help.tipsBody':
-    '제목에 #태그, /목록를 입력해 필터링 · 할 일을 눌러 단계, 알림, 반복, 메모 추가 · 목록을 폴더로 정리(새 목록 옆 폴더 아이콘 또는 오른쪽 위 연필 아이콘 → "목록 및 폴더 편집")해 기기별로 오늘 할 일 필터링 · ⋮⋮ 핸들로 할 일과 목록 순서 드래그 변경.',
+    "빠른 추가에 #태그, /목록, @이름 또는 끝부분 날짜(오늘, 내일, YYYY-MM-DD) 입력 · 빈 입력창 탭으로 원탭 추천(×로 숨김) 또는 여러 줄 붙여넣기 · 작업을 탭해 단계, 알림(+1시간), 반복(예: 2주마다), 메모 편집 · 터치 스와이프(오른쪽=오늘 할 일/내일, 왼쪽=휴지통) · 폴더로 목록 정리 · 단축키: Cmd/Ctrl+K(검색), Cmd/Ctrl+Z(실행 취소), ?(도움말).",
   'legal.title': '법적 고지 및 개인정보 처리방침',
   'legal.tabImprint': '법적 고지',
   'legal.tabPrivacy': '개인정보',
@@ -230,7 +230,7 @@ const ko: TranslationDictionary = {
   'sync.error': '동기화 일시 중지됨 – 연결 또는 설정을 확인하세요',
   'confirm.emptyTrashPrompt': '휴지통을 영구적으로 비우시겠습니까? 이 작업은 되돌릴 수 없습니다.',
   'preset.clear': '지우기',
-'settings.aboutFooter': 'Plinglist v0.1.65',
+'settings.aboutFooter': 'Plinglist v0.2.0',
   'settings.save': '저장',
   'confirm.deleteTitle': '삭제 확인',
   'confirm.deleteTaskPrompt': '이 할 일을 정말 삭제하시겠습니까?',

@@ -34,13 +34,13 @@ const id: TranslationDictionary = {
     'Buka daftar buatan sendiri lalu klik "Bagikan" untuk menyalin tautan undangan. Keluarga atau tim dapat berkolaborasi langsung secara real-time tanpa mendaftar; item yang baru dicentang tetap terlihat dan dicoret selama 15 menit sebelum pindah ke Selesai, dan @nama menugaskan tugas secara langsung.',
   'help.step3Title': '3. Hubungkan ponsel & komputer (Sync Key)',
   'help.step3Body':
-    'Salin "Tautan pemasangan" di Pengaturan → Sinkronisasi & Impor lalu buka di perangkat kedua Anda (atau tempel ke kolom Sync Key) agar semua daftar tetap sinkron secara privat dan real-time.',
+    "Buka \"Bagikan\" dari tampilan mana saja (atau Pengaturan → Sinkronisasi & Impor) lalu salin \"Tautan pemasangan\". Buka tautan di perangkat kedua atau pilih \"Pasangkan dengan Sync Key lain...\" untuk sinkronisasi langsung secara privat.",
   'help.step4Title': '4. Impor 1-Klik & Sampah 7 Hari',
   'help.step4Body':
     'Beralih mudah dari Wunderlist atau Microsoft To Do lewat impor JSON atau CSV di Pengaturan → Sinkronisasi & Impor (ekspor CSV melalui outlook.live.com → To Do atau JSON melalui account.microsoft.com/privacy). Tugas dan daftar yang dihapus tetap dapat dipulihkan dari Sampah selama 7 hari.',
   'help.tipsTitle': 'Tips, #Tag & Folder',
   'help.tipsBody':
-    'Ketik #tag, /daftar di judul untuk memfilter · Ketuk tugas mana saja untuk menambah langkah, pengingat, pengulangan & catatan · Atur daftar ke dalam folder (ikon folder di sebelah Daftar baru, atau ikon pensil di kanan atas → "Edit daftar & folder") untuk memfilter Hari Saya per perangkat · Seret tugas dan daftar buatan sendiri melalui gagang ⋮⋮.',
+    "Ketik #tag, /daftar, @nama, atau tanggal di akhir (hari ini, besok, YYYY-MM-DD) · Ketuk kolom kosong untuk saran 1-ketuk (× untuk sembunyikan) atau tempel banyak baris · Ketuk tugas untuk langkah, pengingat (+1j), pengulangan (mis. setiap 2 minggu), & catatan · Geser tugas di layar sentuh (kanan = Hari Saya/Besok, kiri = Sampah) · Kelompokkan daftar ke folder · Pintasan: Cmd/Ctrl+K (cari), Cmd/Ctrl+Z (urungkan), ? (bantuan).",
   'legal.title': 'Hukum & Kebijakan Privasi',
   'legal.tabImprint': 'Imprint',
   'legal.tabPrivacy': 'Privasi',
@@ -232,7 +232,7 @@ const id: TranslationDictionary = {
   'sync.error': 'Sinkronisasi dijeda – periksa koneksi atau pengaturan',
   'confirm.emptyTrashPrompt': 'Yakin ingin mengosongkan sampah secara permanen? Tindakan ini tidak dapat dibatalkan.',
   'preset.clear': 'Hapus',
-'settings.aboutFooter': 'Plinglist v0.1.65',
+'settings.aboutFooter': 'Plinglist v0.2.0',
   'settings.save': 'Simpan',
   'confirm.deleteTitle': 'Konfirmasi penghapusan',
   'confirm.deleteTaskPrompt': 'Apakah Anda yakin ingin menghapus tugas ini?',

@@ -34,13 +34,13 @@ const pl: TranslationDictionary = {
     'Otwórz własną listę i kliknij „Udostępnij”, aby skopiować link zaproszenia. Rodzina lub zespół współpracują na żywo bez rejestracji; świeżo odhaczone pozycje pozostają widoczne i przekreślone przez 15 minut, a @imię przypisuje zadanie.',
   'help.step3Title': '3. Parowanie telefonu i komputera (Sync Key)',
   'help.step3Body':
-    'Skopiuj „Link parowania” w Ustawienia → Sync i Import i otwórz go na drugim urządzeniu (lub wklej Sync Key), aby prywatnie synchronizować wszystkie listy na żywo.',
+    "Otwórz \"Udostępnij\" w dowolnym widoku (lub Ustawienia → Sync i Import) i skopiuj \"Link parowania\". Otwórz go na drugim urządzeniu lub wybierz tam \"Sparuj z innym kluczem Sync Key...\", aby prywatnie synchronizować listy na żywo.",
   'help.step4Title': '4. Import 1 kliknięciem i 7-dniowy Kosz',
   'help.step4Body':
     'Przenieś listy z Wunderlist lub Microsoft To Do przez plik JSON lub CSV w Ustawienia → Sync i Import (eksport CSV z outlook.live.com → To Do lub JSON z account.microsoft.com/privacy). Usunięte elementy czekają w Koszu przez 7 dni.',
   'help.tipsTitle': 'Wskazówki, #Tagi i Foldery',
   'help.tipsBody':
-    'Wpisz #tag, /lista w tytule, aby filtrować · Kliknij zadanie, by dodać kroki, przypomnienie, powtarzanie i notatki · Przypisz listy do folderów (ikona folderu lub ołówek w prawym górnym rogu → „Edytuj listę i folder”) · Przeciągaj zadania i listy za uchwyt ⋮⋮.',
+    "Wpisz #tagi, /lista, @imię lub datę na końcu (dziś, jutro, YYYY-MM-DD) · Dotknij pustego pola, aby zobaczyć szybkie podpowiedzi (× ukrywa) lub wklej wiele linii · Dotknij zadania, aby edytować kroki, przypomnienie (+1h), powtarzanie (np. co 2 tygodnie) i notatki · Przesuwaj zadania dotykiem (w prawo = Mój Dzień/Jutro, w lewo = Kosz) · Grupuj listy w foldery · Skróty: Cmd/Ctrl+K (szukaj), Cmd/Ctrl+Z (cofnij), ? (pomoc).",
   'legal.title': 'Informacje prawne i Prywatność',
   'legal.tabImprint': 'Nota prawna',
   'legal.tabPrivacy': 'Prywatność',
@@ -232,7 +232,7 @@ const pl: TranslationDictionary = {
   'sync.error': 'Synchronizacja wstrzymana – sprawdź połączenie lub ustawienia',
   'confirm.emptyTrashPrompt': 'Czy na pewno chcesz trwale opróżnić kosz? Tej operacji nie można cofnąć.',
   'preset.clear': 'Wyczyść',
-'settings.aboutFooter': 'Plinglist v0.1.65',
+'settings.aboutFooter': 'Plinglist v0.2.0',
   'settings.save': 'Zapisz',
   'confirm.deleteTitle': 'Potwierdź usunięcie',
   'confirm.deleteTaskPrompt': 'Czy na pewno chcesz usunąć to zadanie?',

@@ -34,13 +34,13 @@ const es: TranslationDictionary = {
     'Abre cualquier lista propia y pulsa "Compartir" para copiar un enlace de invitación. Tu familia o equipo colaboran en tiempo real sin registrarse; los elementos recién completados siguen visibles y tachados 15 minutos antes de pasar a Completadas, y @nombre asigna tareas directamente.',
   'help.step3Title': '3. Vincular teléfono y ordenador (Sync Key)',
   'help.step3Body':
-    'Copia el "Enlace de vinculación" en Ajustes → Sync e Importación y ábrelo en tu segundo dispositivo (o pégalo en el campo Sync Key) para mantener todas tus listas sincronizadas en vivo y de forma privada.',
+    "Abre \"Compartir\" desde cualquier vista (o Ajustes → Sync e Importación) y copia tu \"Enlace de vinculación\". Ábrelo en tu segundo dispositivo o elige \"Vincular con otra Sync Key...\" para sincronizar tus listas en vivo y en privado.",
   'help.step4Title': '4. Importación en 1 clic y Papelera de 7 días',
   'help.step4Body':
     'Cámbiate desde Wunderlist o Microsoft To Do importando JSON o CSV en Ajustes → Sync e Importación (exporta CSV desde outlook.live.com → To Do o JSON en account.microsoft.com/privacy). Las tareas y listas eliminadas se conservan 7 días en la Papelera.',
   'help.tipsTitle': 'Consejos, #Tags y Carpetas',
   'help.tipsBody':
-    'Escribe #tags, /lista en el título para filtrar · Toca cualquier tarea para añadir pasos, recordatorio, repetición y notas · Agrupa listas en carpetas (icono de carpeta junto a Nueva lista o lápiz arriba a la derecha → "Editar lista y carpeta") para enfocar Mi Día por dispositivo · Arrastra tareas y listas propias desde ⋮⋮.',
+    "Escribe #tags, /lista, @nombre o una fecha al final (hoy, mañana, YYYY-MM-DD) · Toca el campo vacío para sugerencias en 1 toque (× para ocultar) o pega listas de varias líneas · Toca una tarea para editar pasos, recordatorio (+1h), repetición (p. ej. cada 2 semanas) y notas · Desliza tareas en pantalla táctil (derecha = Mi Día/Mañana, izquierda = Papelera) · Agrupa listas en carpetas · Atajos: Cmd/Ctrl+K (buscar), Cmd/Ctrl+Z (deshacer), ? (ayuda).",
   'legal.title': 'Aviso Legal y Privacidad',
   'legal.tabImprint': 'Aviso Legal',
   'legal.tabPrivacy': 'Privacidad',
@@ -232,7 +232,7 @@ const es: TranslationDictionary = {
   'sync.error': 'Sincronización en pausa – revisa la conexión o los ajustes',
   'confirm.emptyTrashPrompt': '¿Seguro que quieres vaciar la papelera de forma permanente? No se puede deshacer.',
   'preset.clear': 'Borrar',
-'settings.aboutFooter': 'Plinglist v0.1.65',
+'settings.aboutFooter': 'Plinglist v0.2.0',
   'settings.save': 'Guardar',
   'confirm.deleteTitle': 'Confirmar eliminación',
   'confirm.deleteTaskPrompt': '¿Seguro que quieres eliminar esta tarea?',
