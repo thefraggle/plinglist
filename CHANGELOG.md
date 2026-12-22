@@ -5,16 +5,14 @@ All notable changes to **Plinglist** are documented in this file.
 ## [0.2.0] - 2026-12-22
 
 ### Deutsch
-- Eigene Wiederholungs-Intervalle: Serienaufgaben lassen sich nun in beliebigen Abständen (z. B. alle 2 Wochen oder alle 3 Monate) planen und bleiben auch beim Microsoft-To-Do- sowie Wunderlist-Import erhalten.
-- Wischgesten mit Live-Symbolen auf Mobilgeräten: Nach rechts wischen für Mein Tag bzw. Morgen (mit Sonnen-/Kalender-Symbol) oder nach links in den Papierkorb (mit Papierkorb-Symbol) – jeweils inklusive direktem Rückgängig; langes Gedrückthalten startet die Mehrfachauswahl.
-- Schnellere Eingabe & Import: Schnelleingabe erkennt nun auch Kurzdaten (`15.01.`, `jan 15`) sowie direkte Erinnerungszeiten (`morgen 09:00`, `at 9am`), und im Import-Dialog sind `outlook.live.com` und `account.microsoft.com/privacy` direkt anklickbar.
-- Aktualisierte In-App-Hilfe & Schnellstart-Anleitung in allen 22 Sprachen.
+- Eigene Wiederholungs-Intervalle (z. B. alle 2 Wochen oder alle 3 Monate) inklusive Erhalt beim Microsoft-To-Do- & Wunderlist-Import.
+- Wischgesten mit Symbol-Badges (rechts = Mein Tag / Morgen, links = Papierkorb mit Rückgängig) sowie langes Gedrückthalten für Mehrfachauswahl.
+- Schnelleingabe erkennt Kurzdaten (`15.01.`) und Uhrzeiten (`morgen 09:00`); aktualisierte In-App-Hilfe in 22 Sprachen.
 
 ### English
-- Custom repeat intervals: schedule recurring tasks at flexible intervals such as every 2 weeks or every 3 months, with full preservation during Microsoft To Do and Wunderlist JSON imports.
-- Mobile touch swipe gestures with live icon indicators: swipe right to add to My Day or push to tomorrow (sun/calendar badge), or swipe left to move to Trash (trash badge) with instant undo, plus long-press on a task to enter multi-select mode.
-- Faster quick-add & import: inline quick-add now also parses short dates (`15.01.`, `jan 15`) and reminder times (`tomorrow 09:00`, `at 9am`), and the import dialog links directly to `outlook.live.com` and `account.microsoft.com/privacy`.
-- Updated in-app Help & Quickstart across all 22 languages.
+- Custom repeat intervals (e.g. every 2 weeks or every 3 months), preserved during Microsoft To Do & Wunderlist JSON imports.
+- Touch swipe gestures with live icon badges (right = My Day / tomorrow, left = Trash with undo) plus long-press multi-select.
+- Quick-add now parses short dates (`15.01.`, `jan 15`) and reminder times (`tomorrow 09:00`); updated in-app Help in 22 languages.
 
 ## [0.1.65] - 2026-12-22
 
