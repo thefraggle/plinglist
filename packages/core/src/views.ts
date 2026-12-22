@@ -876,15 +876,55 @@ function isValidIsoCalendarDate(isoDate: string): boolean {
   );
 }
 
+const EN_MONTHS: Record<string, number> = {
+  jan: 1,
+  feb: 2,
+  mar: 3,
+  apr: 4,
+  may: 5,
+  jun: 6,
+  jul: 7,
+  aug: 8,
+  sep: 9,
+  sept: 9,
+  oct: 10,
+  nov: 11,
+  dec: 12,
+};
+
+function resolveMonthDayWithRollover(
+  month: number,
+  day: number,
+  baseIsoDate: string,
+): string | null {
+  if (!Number.isInteger(month) || !Number.isInteger(day) || month < 1 || month > 12 || day < 1 || day > 31) {
+    return null;
+  }
+  const baseYear = Number(baseIsoDate.slice(0, 4));
+  const pad2 = (n: number): string => String(n).padStart(2, '0');
+  for (let offset = 0; offset <= 4; offset += 1) {
+    const candidate = `${baseYear + offset}-${pad2(month)}-${pad2(day)}`;
+    if (isValidIsoCalendarDate(candidate) && candidate >= baseIsoDate) {
+      return candidate;
+    }
+  }
+  return null;
+}
+
 /**
  * Resolves a relative keyword (today/heute, tomorrow/morgen, overmorrow/übermorgen,
- * next week/nächste woche) or an ISO calendar date into a validated YYYY-MM-DD string.
+ * next week/nächste woche), short date (DD.MM., MMM D), or ISO calendar date
+ * into a validated YYYY-MM-DD string.
  */
 export function resolveRelativeDueDateToken(
   rawToken: string,
   baseIsoDate: string,
 ): string | null {
-  const token = rawToken.trim().toLowerCase().replace(/\s+/g, ' ');
+  const token = rawToken
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .replace(/^(?:on|due|am)\s+/, '');
   if (!token || !isValidIsoCalendarDate(baseIsoDate)) return null;
   if (token === 'today' || token === 'heute') return baseIsoDate;
   if (token === 'tomorrow' || token === 'morgen') {
@@ -899,11 +939,31 @@ export function resolveRelativeDueDateToken(
   if (/^\d{4}-\d{2}-\d{2}$/.test(token) && isValidIsoCalendarDate(token)) {
     return token;
   }
+  const deFullMatch = token.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);
+  if (deFullMatch) {
+    const pad2 = (n: number): string => String(n).padStart(2, '0');
+    const candidate = `${deFullMatch[3]}-${pad2(Number(deFullMatch[2]))}-${pad2(Number(deFullMatch[1]))}`;
+    return isValidIsoCalendarDate(candidate) ? candidate : null;
+  }
+  const deShortMatch = token.match(/^(\d{1,2})\.(\d{1,2})\.$/);
+  if (deShortMatch) {
+    return resolveMonthDayWithRollover(Number(deShortMatch[2]), Number(deShortMatch[1]), baseIsoDate);
+  }
+  const enMonthMatch = token.match(
+    /^(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)\s+(\d{1,2})$/,
+  );
+  if (enMonthMatch) {
+    return resolveMonthDayWithRollover(
+      EN_MONTHS[enMonthMatch[1]],
+      Number(enMonthMatch[2]),
+      baseIsoDate,
+    );
+  }
   return null;
 }
 
 /**
- * Extracts a trailing due-date token (e.g. "tomorrow", "morgen", "2026-12-20")
+ * Extracts a trailing due-date token (e.g. "tomorrow", "morgen", "15.01.", "jan 15", "2026-12-20")
  * from quick-add input while preserving solo-keyword task titles.
  */
 export function extractInlineDueDate(
@@ -913,7 +973,7 @@ export function extractInlineDueDate(
   const trimmed = rawTitle.trim();
   if (!trimmed) return { title: '', dueDate: null };
   const match = trimmed.match(
-    /(?:^|\s)(today|heute|tomorrow|morgen|übermorgen|uebermorgen|overmorrow|next\s+week|nächste\s+woche|naechste\s+woche|\d{4}-\d{2}-\d{2})$/i,
+    /(?:^|\s)((?:(?:on|due|am)\s+)?(?:today|heute|tomorrow|morgen|übermorgen|uebermorgen|overmorrow|next\s+week|nächste\s+woche|naechste\s+woche|\d{4}-\d{2}-\d{2}|\d{1,2}\.\d{1,2}\.(?:\d{4})?|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)\s+\d{1,2}))$/i,
   );
   if (!match) return { title: trimmed, dueDate: null };
   const dueDate = resolveRelativeDueDateToken(match[1], baseIsoDate);
@@ -922,6 +982,65 @@ export function extractInlineDueDate(
   return {
     title: stripped || trimmed,
     dueDate,
+  };
+}
+
+function extractTrailingTime(text: string): { rest: string; time: string | null } {
+  const pad2 = (n: number): string => String(n).padStart(2, '0');
+  const amPmMatch = text.match(/(?:^|\s)(?:at\s+)?(1[0-2]|0?[1-9])(?::([0-5]\d))?\s*(am|pm)$/i);
+  if (amPmMatch && amPmMatch.index !== undefined) {
+    let hour = Number(amPmMatch[1]);
+    const minute = Number(amPmMatch[2] ?? '0');
+    const meridiem = amPmMatch[3].toLowerCase();
+    if (meridiem === 'am') {
+      if (hour === 12) hour = 0;
+    } else if (hour < 12) {
+      hour += 12;
+    }
+    return {
+      rest: text.slice(0, amPmMatch.index).trim(),
+      time: `${pad2(hour)}:${pad2(minute)}`,
+    };
+  }
+  const time24Match = text.match(/(?:^|\s)(?:(?:um|at)\s+)?([01]?\d|2[0-3]):([0-5]\d)(?:\s*uhr)?$/i);
+  if (time24Match && time24Match.index !== undefined) {
+    return {
+      rest: text.slice(0, time24Match.index).trim(),
+      time: `${pad2(Number(time24Match[1]))}:${pad2(Number(time24Match[2]))}`,
+    };
+  }
+  const deHourMatch = text.match(/(?:^|\s)um\s+([01]?\d|2[0-3])\s*uhr$/i);
+  if (deHourMatch && deHourMatch.index !== undefined) {
+    return {
+      rest: text.slice(0, deHourMatch.index).trim(),
+      time: `${pad2(Number(deHourMatch[1]))}:00`,
+    };
+  }
+  return { rest: text, time: null };
+}
+
+/**
+ * Extracts a trailing reminder time (e.g. "09:00", "at 9am", "um 9 Uhr") and/or
+ * due-date token from quick-add input while preserving solo-keyword titles.
+ */
+export function extractInlineSchedule(
+  rawTitle: string,
+  baseIsoDate: string,
+): { title: string; dueDate: string | null; reminderTime: string | null; reminderAt: string | null } {
+  const trimmed = rawTitle.trim();
+  if (!trimmed) {
+    return { title: '', dueDate: null, reminderTime: null, reminderAt: null };
+  }
+  const { rest, time } = extractTrailingTime(trimmed);
+  const dueParsed = extractInlineDueDate(time ? rest : trimmed, baseIsoDate);
+  const finalTitle = time ? (dueParsed.dueDate ? (rest ? dueParsed.title : '') : rest) || trimmed : dueParsed.title;
+  const effectiveRemDate = dueParsed.dueDate ?? baseIsoDate;
+  const reminderAt = time && isValidIsoCalendarDate(effectiveRemDate) ? `${effectiveRemDate}T${time}` : null;
+  return {
+    title: finalTitle,
+    dueDate: dueParsed.dueDate,
+    reminderTime: time,
+    reminderAt,
   };
 }
 

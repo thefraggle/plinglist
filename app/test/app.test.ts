@@ -3546,3 +3546,14 @@ test('swipe badge renders monochrome SVG icons and help texts cover Share pairin
   assert.match(t('de', 'help.step3Body'), /Teilen/);
   assert.match(t('en', 'help.step3Body'), /Share/);
 });
+
+test('importer dialog includes clickable Microsoft export links and web-app wires extractInlineSchedule and touch long-press select', () => {
+  const indexHtml = fs.readFileSync(path.resolve('app/index.html'), 'utf8');
+  const webAppSrc = fs.readFileSync(path.resolve('app/src/web-app.ts'), 'utf8');
+
+  assert.match(indexHtml, /class="import-quick-links"[\s\S]{0,400}href="https:\/\/outlook\.live\.com"/);
+  assert.match(indexHtml, /class="import-quick-links"[\s\S]{0,700}href="https:\/\/account\.microsoft\.com\/privacy"/);
+  assert.match(webAppSrc, /extractInlineSchedule/);
+  assert.match(webAppSrc, /longPressTimer/);
+  assert.match(webAppSrc, /suppressNextClickUntil/);
+});

@@ -5,6 +5,7 @@ import {
   extractInlineAssignee,
   extractInlineDueDate,
   extractInlineListMatch,
+  extractInlineSchedule,
   filterPlannedTasks,
   filterTasksByFolderFocus,
   filterTasksByQuery,
@@ -305,6 +306,7 @@ function initApp(initialLocale: SupportedLocale): void {
   let activeSortMode: TaskSortMode = 'default';
   let quickAddSelectedListId: string | null = null;
   let selectionMode = false;
+  let suppressNextClickUntil = 0;
   const selectedTaskIds = new Set<string>();
   let visibleSelectableTaskIds: string[] = [];
   let draggedTaskId: string | null = null;
@@ -1379,6 +1381,14 @@ function initApp(initialLocale: SupportedLocale): void {
       let swipeStartX: number | null = null;
       let swipeStartY: number | null = null;
       let swipeThresholdReached = false;
+      let longPressTimer: number | undefined;
+
+      const cancelLongPress = (): void => {
+        if (longPressTimer !== undefined) {
+          window.clearTimeout(longPressTimer);
+          longPressTimer = undefined;
+        }
+      };
 
       const setTaskSwipeBadge = (kind: 'my-day' | 'tomorrow' | 'delete', labelText: string): void => {
         let badge = li.querySelector<HTMLSpanElement>('.task-swipe-badge');
@@ -1427,6 +1437,20 @@ function initApp(initialLocale: SupportedLocale): void {
           swipeStartX = event.touches[0].clientX;
           swipeStartY = event.touches[0].clientY;
           swipeThresholdReached = false;
+          if (!(event.target as HTMLElement | null)?.closest('button:not(.task-main-btn), a, input, select, textarea, .drag-handle')) {
+            cancelLongPress();
+            longPressTimer = window.setTimeout(() => {
+              longPressTimer = undefined;
+              swipeStartX = null;
+              swipeStartY = null;
+              clearTaskSwipeState();
+              suppressNextClickUntil = Date.now() + 550;
+              selectionMode = true;
+              selectedTaskIds.add(task.id);
+              navigator.vibrate?.(15);
+              render();
+            }, 480);
+          }
         },
         { passive: true },
       );
@@ -1441,6 +1465,9 @@ function initApp(initialLocale: SupportedLocale): void {
           const touch = event.touches[0];
           const deltaX = touch.clientX - swipeStartX;
           const deltaY = touch.clientY - swipeStartY;
+          if (Math.hypot(deltaX, deltaY) > 10) {
+            cancelLongPress();
+          }
           if (Math.abs(deltaY) > 22 && Math.abs(deltaY) >= Math.abs(deltaX)) {
             swipeStartX = null;
             swipeStartY = null;
@@ -1477,6 +1504,7 @@ function initApp(initialLocale: SupportedLocale): void {
       );
 
       const finishTaskSwipe = (event: TouchEvent): void => {
+        cancelLongPress();
         clearTaskSwipeState();
         if (swipeStartX === null || swipeStartY === null || event.changedTouches.length !== 1) {
           swipeStartX = null;
@@ -1538,7 +1566,14 @@ function initApp(initialLocale: SupportedLocale): void {
       };
 
       li.addEventListener('touchend', finishTaskSwipe, { passive: true });
-      li.addEventListener('touchcancel', clearTaskSwipeState, { passive: true });
+      li.addEventListener(
+        'touchcancel',
+        () => {
+          cancelLongPress();
+          clearTaskSwipeState();
+        },
+        { passive: true },
+      );
     }
 
     let taskDragHandle: HTMLSpanElement | null = null;
@@ -1705,6 +1740,7 @@ function initApp(initialLocale: SupportedLocale): void {
     mainBtn.type = 'button';
     mainBtn.className = 'task-main-btn';
     mainBtn.addEventListener('click', () => {
+      if (Date.now() < suppressNextClickUntil) return;
       if (selectionMode && !isSuggestion) {
         if (readOnly) return;
         if (selectedTaskIds.has(task.id)) {
@@ -3142,16 +3178,28 @@ function initApp(initialLocale: SupportedLocale): void {
     listId: string | null;
     assignee: string | null;
     dueDate: string | null;
+    reminderTime: string | null;
+    reminderAt: string | null;
   } {
     const parsedList = extractInlineListMatch(rawText, store.getActiveLists());
     const parsedAssignee = extractInlineAssignee(parsedList.title);
-    const parsedDue = extractInlineDueDate(parsedAssignee.title, todayIso);
+    const parsedSchedule = extractInlineSchedule(parsedAssignee.title, todayIso);
     return {
-      title: parsedDue.title,
+      title: parsedSchedule.title,
       listId: parsedList.listId,
       assignee: parsedAssignee.assignee,
-      dueDate: parsedDue.dueDate,
+      dueDate: parsedSchedule.dueDate,
+      reminderTime: parsedSchedule.reminderTime,
+      reminderAt: parsedSchedule.reminderAt,
     };
+  }
+
+  function resolveQuickAddReminderAt(
+    parsedReminderTime: string | null,
+    effectiveDueDate: string | null,
+    todayIso: string,
+  ): string | null {
+    return parsedReminderTime ? `${effectiveDueDate ?? todayIso}T${parsedReminderTime}` : null;
   }
 
   createFromSearchBtn?.addEventListener('click', () => {
@@ -3171,12 +3219,16 @@ function initApp(initialLocale: SupportedLocale): void {
         ? newTaskListSelect.value
         : defaultTargetId;
     const parsed = parseQuickAddTokens(rawQuery, todayIso);
+    const effectiveDueDate = parsed.dueDate ?? (activeView === 'planned' ? todayIso : null);
+    const reminderAt = resolveQuickAddReminderAt(parsed.reminderTime, effectiveDueDate, todayIso);
+    if (reminderAt) requestReminderPermissionOnGesture();
     store.addTask({
       title: parsed.title,
       listId: parsed.listId ?? targetListId,
       starred: activeView === 'starred',
       myDayDate: activeView === 'my-day' ? todayIso : null,
-      dueDate: parsed.dueDate ?? (activeView === 'planned' ? todayIso : null),
+      dueDate: effectiveDueDate,
+      reminderAt,
       assignee: parsed.assignee,
     });
     markPairPromptEligible();
@@ -3397,12 +3449,17 @@ function initApp(initialLocale: SupportedLocale): void {
     const parsed = parseQuickAddTokens(titleInput.value, todayIso);
     const dueDate =
       dueInput?.value || parsed.dueDate || (activeView === 'planned' ? todayIso : undefined);
+    const reminderAt = resolveQuickAddReminderAt(parsed.reminderTime, dueDate ?? null, todayIso);
     store.reactivateTask(suggestion.taskId, {
       ...(quickAddStarred || activeView === 'starred' ? { starred: true } : {}),
       ...(activeView === 'my-day' ? { myDayDate: todayIso } : {}),
       ...(dueDate !== undefined ? { dueDate } : {}),
       ...(parsed.assignee ? { assignee: parsed.assignee } : {}),
     });
+    if (reminderAt) {
+      requestReminderPermissionOnGesture();
+      store.updateTask(suggestion.taskId, { reminderAt });
+    }
 
     titleInput.value = '';
     if (dueInput) dueInput.value = '';
@@ -3677,12 +3734,16 @@ function initApp(initialLocale: SupportedLocale): void {
 
     const todayIso = getLocalIsoDate();
     const parsed = parseQuickAddTokens(titleInput.value, todayIso);
+    const effectiveDueDate = dueInput.value || parsed.dueDate || (activeView === 'planned' ? todayIso : null);
+    const reminderAt = resolveQuickAddReminderAt(parsed.reminderTime, effectiveDueDate, todayIso);
+    if (reminderAt) requestReminderPermissionOnGesture();
     store.addTask({
       title: parsed.title,
       listId: parsed.listId ?? selectedTargetId,
       starred: quickAddStarred || activeView === 'starred',
       myDayDate: activeView === 'my-day' ? todayIso : null,
-      dueDate: dueInput.value || parsed.dueDate || (activeView === 'planned' ? todayIso : null),
+      dueDate: effectiveDueDate,
+      reminderAt,
       assignee: parsed.assignee,
     });
 
@@ -3720,12 +3781,16 @@ function initApp(initialLocale: SupportedLocale): void {
     const orderedLines = store.preferences.addNewTasksOnTop ? lines.toReversed() : lines;
     for (const entry of orderedLines) {
       const parsed = parseQuickAddTokens(entry.title, todayIso);
+      const effectiveDueDate = dueInput.value || parsed.dueDate || (activeView === 'planned' ? todayIso : null);
+      const reminderAt = resolveQuickAddReminderAt(parsed.reminderTime, effectiveDueDate, todayIso);
+      if (reminderAt) requestReminderPermissionOnGesture();
       const created = store.addTask({
         title: parsed.title,
         listId: parsed.listId ?? targetListId,
         starred: quickAddStarred || activeView === 'starred',
         myDayDate: activeView === 'my-day' ? todayIso : null,
-        dueDate: dueInput.value || parsed.dueDate || (activeView === 'planned' ? todayIso : null),
+        dueDate: effectiveDueDate,
+        reminderAt,
         assignee: parsed.assignee,
       });
       if (entry.completed) {

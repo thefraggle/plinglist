@@ -17,6 +17,7 @@ import {
   extractInlineAssignee,
   extractInlineDueDate,
   extractInlineListMatch,
+  extractInlineSchedule,
   parseQuickActionDeepLink,
   parseRecurrencePattern,
   filterPlannedTasks,
@@ -1452,4 +1453,59 @@ test('custom recurrence intervals: parse, format, computeNextDueDate, computeNex
   const restored = importPlinglistBackupJson(backupJson, '000000000001001:00000:dev-1');
   assert.equal(restored.tasks[0]?.recurrence, 'weekly:2');
   assert.equal(restored.tasks[1]?.recurrence, null);
+});
+
+
+test('extractInlineDueDate supports DD.MM. & month names and extractInlineSchedule parses inline reminder times', () => {
+  assert.deepEqual(extractInlineDueDate('Steuererklärung 15.01.', '2026-12-22'), {
+    title: 'Steuererklärung',
+    dueDate: '2027-01-15',
+  });
+  assert.deepEqual(extractInlineDueDate('Zahnarzt 28.12.', '2026-12-22'), {
+    title: 'Zahnarzt',
+    dueDate: '2026-12-28',
+  });
+  assert.deepEqual(extractInlineDueDate('Vertrag 15.03.2027', '2026-12-22'), {
+    title: 'Vertrag',
+    dueDate: '2027-03-15',
+  });
+  assert.deepEqual(extractInlineDueDate('Renew passport jan 15', '2026-12-22'), {
+    title: 'Renew passport',
+    dueDate: '2027-01-15',
+  });
+  assert.deepEqual(extractInlineDueDate('Milk 3.5', '2026-12-22'), {
+    title: 'Milk 3.5',
+    dueDate: null,
+  });
+
+  assert.deepEqual(extractInlineSchedule('Zahnarzt morgen 09:00', '2026-12-22'), {
+    title: 'Zahnarzt',
+    dueDate: '2026-12-23',
+    reminderTime: '09:00',
+    reminderAt: '2026-12-23T09:00',
+  });
+  assert.deepEqual(extractInlineSchedule('Zahnarzt morgen um 9 Uhr', '2026-12-22'), {
+    title: 'Zahnarzt',
+    dueDate: '2026-12-23',
+    reminderTime: '09:00',
+    reminderAt: '2026-12-23T09:00',
+  });
+  assert.deepEqual(extractInlineSchedule('Call dentist tomorrow at 2:30pm', '2026-12-22'), {
+    title: 'Call dentist',
+    dueDate: '2026-12-23',
+    reminderTime: '14:30',
+    reminderAt: '2026-12-23T14:30',
+  });
+  assert.deepEqual(extractInlineSchedule('Standup at 9am', '2026-12-22'), {
+    title: 'Standup',
+    dueDate: null,
+    reminderTime: '09:00',
+    reminderAt: '2026-12-22T09:00',
+  });
+  assert.deepEqual(extractInlineSchedule('Buy 3 apples', '2026-12-22'), {
+    title: 'Buy 3 apples',
+    dueDate: null,
+    reminderTime: null,
+    reminderAt: null,
+  });
 });

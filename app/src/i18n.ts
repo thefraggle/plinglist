@@ -143,7 +143,7 @@ export const TRANSLATIONS = {
       'Switch seamlessly from Wunderlist or Microsoft To Do via JSON or CSV import under Settings → Sync & Import (export CSV via outlook.live.com → To Do or JSON via account.microsoft.com/privacy), or export a local JSON/CSV backup anytime in one click. Deleted tasks and lists remain recoverable in Trash for 7 days.',
     'help.tipsTitle': 'Tips, Shortcuts, #Tags & Folders',
     'help.tipsBody':
-      'Type #tags, /list, @name, or a trailing due date (today, tomorrow, YYYY-MM-DD) in quick-add · Tap empty quick-add for 1-tap frequent suggestions (× to hide) or paste multi-line checklists · Tap any task to edit steps inline, reminder (+1h snooze), recurrence (incl. custom intervals like every 2 weeks) & notes · Swipe tasks on touch devices (right for My Day/Tomorrow, left to Trash) · Assign lists to folders for device focus · Header checkmark for batch actions · Shortcuts: n (new), 1–5 (views), / or Cmd/Ctrl+K (search), Cmd/Ctrl+Z (undo), ? (help).',
+      'Type #tags, /list, @name, or a trailing due date & time (today, tomorrow 09:00, 15.01., YYYY-MM-DD) in quick-add · Tap empty quick-add for 1-tap frequent suggestions (× to hide) or paste multi-line checklists · Tap any task to edit steps inline, reminder (+1h snooze), recurrence (incl. custom intervals like every 2 weeks) & notes · On touch, swipe tasks (right for My Day/Tomorrow, left to Trash) or long-press to multi-select · Assign lists to folders for device focus · Header checkmark for batch actions · Shortcuts: n (new), 1–5 (views), / or Cmd/Ctrl+K (search), Cmd/Ctrl+Z (undo), ? (help).',
     'legal.title': 'Legal & Privacy Policy',
     'legal.tabImprint': 'Imprint',
     'legal.tabPrivacy': 'Privacy',
@@ -442,7 +442,7 @@ export const TRANSLATIONS = {
       'Importiere Wunderlist- oder Microsoft-To-Do-Exporte (JSON/CSV) unter Einstellungen → Sync & Import (CSV über outlook.live.com → To Do oder JSON über account.microsoft.com/privacy) oder exportiere jederzeit dein lokales JSON-/CSV-Backup mit einem Klick. Gelöschte Aufgaben und Listen bleiben 7 Tage im Papierkorb.',
     'help.tipsTitle': 'Tipps, Tastenkürzel, #Tags & Ordner',
     'help.tipsBody':
-      'Tippe #tags, /Listenname, @Name oder ein Datum am Ende (heute, morgen, YYYY-MM-DD) in die Schnelleingabe · Leeres Eingabefeld antippen für 1-Tap-Vorschläge (per × ausblenden) oder mehrzeilige Checklisten einfügen · Teilschritte direkt umbenennen, Erinnerungen (+1h Schlummern) & Wiederholungen (z. B. alle 2 Wochen) nutzen · Auf Touch-Geräten Aufgaben wischen (rechts = Mein Tag / Morgen, links = Papierkorb) · Listen in Ordnern fokussieren · Auswahl-Icon oben rechts für Mehrfachauswahl · Kürzel: n (neu), 1–5 (Ansichten), / oder Strg/Cmd+K (Suche), Strg/Cmd+Z (Rückgängig), ? (Hilfe).',
+      'Tippe #tags, /Listenname, @Name oder ein Datum samt Uhrzeit am Ende (heute, morgen 09:00, 15.01., YYYY-MM-DD) in die Schnelleingabe · Leeres Eingabefeld antippen für 1-Tap-Vorschläge (per × ausblenden) oder mehrzeilige Checklisten einfügen · Teilschritte direkt umbenennen, Erinnerungen (+1h Schlummern) & Wiederholungen (z. B. alle 2 Wochen) nutzen · Auf Touch-Geräten Aufgaben wischen (rechts = Mein Tag / Morgen, links = Papierkorb) oder gedrückt halten für Mehrfachauswahl · Listen in Ordnern fokussieren · Auswahl-Icon oben rechts für Mehrfachauswahl · Kürzel: n (neu), 1–5 (Ansichten), / oder Strg/Cmd+K (Suche), Strg/Cmd+Z (Rückgängig), ? (Hilfe).',
     'legal.title': 'Rechtliches & Datenschutz',
     'legal.tabImprint': 'Impressum',
     'legal.tabPrivacy': 'Datenschutz',

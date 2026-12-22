@@ -6,12 +6,14 @@ All notable changes to **Plinglist** are documented in this file.
 
 ### Deutsch
 - Eigene Wiederholungs-Intervalle: Serienaufgaben lassen sich nun in beliebigen Abständen (z. B. alle 2 Wochen oder alle 3 Monate) planen und bleiben auch beim Microsoft-To-Do- sowie Wunderlist-Import erhalten.
-- Wischgesten mit Live-Symbolen auf Mobilgeräten: Nach rechts wischen für Mein Tag bzw. Morgen (mit Sonnen-/Kalender-Symbol) oder nach links in den Papierkorb (mit Papierkorb-Symbol) – jeweils inklusive direktem Rückgängig.
+- Wischgesten mit Live-Symbolen auf Mobilgeräten: Nach rechts wischen für Mein Tag bzw. Morgen (mit Sonnen-/Kalender-Symbol) oder nach links in den Papierkorb (mit Papierkorb-Symbol) – jeweils inklusive direktem Rückgängig; langes Gedrückthalten startet die Mehrfachauswahl.
+- Schnellere Eingabe & Import: Schnelleingabe erkennt nun auch Kurzdaten (`15.01.`, `jan 15`) sowie direkte Erinnerungszeiten (`morgen 09:00`, `at 9am`), und im Import-Dialog sind `outlook.live.com` und `account.microsoft.com/privacy` direkt anklickbar.
 - Aktualisierte In-App-Hilfe & Schnellstart-Anleitung in allen 22 Sprachen.
 
 ### English
 - Custom repeat intervals: schedule recurring tasks at flexible intervals such as every 2 weeks or every 3 months, with full preservation during Microsoft To Do and Wunderlist JSON imports.
-- Mobile touch swipe gestures with live icon indicators: swipe right to add to My Day or push to tomorrow (sun/calendar badge), or swipe left to move to Trash (trash badge) with instant undo.
+- Mobile touch swipe gestures with live icon indicators: swipe right to add to My Day or push to tomorrow (sun/calendar badge), or swipe left to move to Trash (trash badge) with instant undo, plus long-press on a task to enter multi-select mode.
+- Faster quick-add & import: inline quick-add now also parses short dates (`15.01.`, `jan 15`) and reminder times (`tomorrow 09:00`, `at 9am`), and the import dialog links directly to `outlook.live.com` and `account.microsoft.com/privacy`.
 - Updated in-app Help & Quickstart across all 22 languages.
 
 ## [0.1.65] - 2026-12-22

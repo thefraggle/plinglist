@@ -1136,6 +1136,18 @@ textarea:disabled {
   display: none;
 }
 
+.import-quick-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.import-quick-links > a {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+}
+
 .task-row.is-draggable {
   grid-template-columns: auto auto minmax(0, 1fr) auto;
   gap: 0.35rem;
