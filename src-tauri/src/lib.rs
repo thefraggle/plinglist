@@ -38,22 +38,14 @@ fn is_german_locale() -> bool {
     }
     #[cfg(target_os = "windows")]
     {
-        use std::os::windows::process::CommandExt;
-        if let Ok(output) = std::process::Command::new("powershell")
-            .args([
-                "-NoProfile",
-                "-Command",
-                "[System.Globalization.CultureInfo]::CurrentUICulture.TwoLetterISOLanguageName",
-            ])
-            .creation_flags(0x08000000)
-            .output()
-        {
-            if String::from_utf8_lossy(&output.stdout)
-                .trim()
-                .eq_ignore_ascii_case("de")
-            {
-                return true;
-            }
+        #[link(name = "kernel32")]
+        extern "system" {
+            fn GetUserDefaultUILanguage() -> u16;
+        }
+        // Primary language ID 0x07 is German (LANG_GERMAN)
+        let lang_id = unsafe { GetUserDefaultUILanguage() };
+        if (lang_id & 0x03ff) == 0x07 {
+            return true;
         }
     }
     false

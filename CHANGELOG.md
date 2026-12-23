@@ -2,6 +2,16 @@
 
 All notable changes to **Plinglist** are documented in this file.
 
+## [0.2.1] - 2026-12-23
+
+### Deutsch
+- Zuverlässigere Synchronisation und Datenschutzpflege: Strengere Zeitstempel-Prüfung, geschützte Workspace-Löschung bei fehlender Verbindung und automatische Server-Bereinigung abgelaufener Papierkorb- und Sicherungsdaten.
+- Schnellere Desktop-Spracherkennung beim Start sowie klarere Hinweise in den App-Einstellungen.
+
+### English
+- More reliable sync and privacy cleanup: stricter timestamp validation, safer workspace reset when offline, and automatic server-side cleanup of expired trash and backup data.
+- Faster desktop language detection on startup and clearer app settings labels.
+
 ## [0.2.0] - 2026-12-22
 
 ### Deutsch

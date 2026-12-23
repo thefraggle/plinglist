@@ -200,7 +200,22 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
+const MAX_HLC_DRIFT_MS = 24 * 60 * 60 * 1000;
+
+function parseAndValidateClientHlc(hlc: string, label: string, maxWallMs: number): void {
+  let parsed;
+  try {
+    parsed = parseHlc(hlc);
+  } catch {
+    throw new RequestValidationError(`${label} must be a valid HLC timestamp`);
+  }
+  if (parsed.wallMs > maxWallMs) {
+    throw new RequestValidationError(`${label} wall clock exceeds allowed drift`);
+  }
+}
+
 function validateSyncRequest(raw: unknown): SyncRequest {
+  const maxAllowedWallMs = Date.now() + MAX_HLC_DRIFT_MS;
   if (!isPlainObject(raw)) {
     throw new RequestValidationError('Sync request body must be a JSON object');
   }
@@ -272,8 +287,9 @@ function validateSyncRequest(raw: unknown): SyncRequest {
         throw new RequestValidationError('clientLists entries must have string id, hlc, and title');
       }
       try {
-        parseHlc(list.hlc);
-      } catch {
+        parseAndValidateClientHlc(list.hlc, 'clientLists hlc', maxAllowedWallMs);
+      } catch (err) {
+        if (err instanceof RequestValidationError) throw err;
         throw new RequestValidationError('clientLists hlc must be a valid HLC timestamp');
       }
     }
@@ -292,8 +308,9 @@ function validateSyncRequest(raw: unknown): SyncRequest {
       throw new RequestValidationError('clientTasks entries must have string id, listId, hlc, and title');
     }
     try {
-      parseHlc(task.hlc);
-    } catch {
+      parseAndValidateClientHlc(task.hlc, 'clientTasks hlc', maxAllowedWallMs);
+    } catch (err) {
+      if (err instanceof RequestValidationError) throw err;
       throw new RequestValidationError('clientTasks hlc must be a valid HLC timestamp');
     }
     if (task.steps !== undefined) {
@@ -320,8 +337,9 @@ function validateSyncRequest(raw: unknown): SyncRequest {
           throw new RequestValidationError('clientTasks fieldHlcs values must be strings');
         }
         try {
-          parseHlc(fieldHlc);
-        } catch {
+          parseAndValidateClientHlc(fieldHlc, 'clientTasks fieldHlcs', maxAllowedWallMs);
+        } catch (err) {
+          if (err instanceof RequestValidationError) throw err;
           throw new RequestValidationError('clientTasks fieldHlcs entries must be valid HLC timestamps');
         }
       }
@@ -627,6 +645,7 @@ export function createServerApp(
   });
 
   const server = http.createServer(async (req, res) => {
+    try {
     const method = req.method ?? 'GET';
     const requestUrl = new URL(req.url ?? '/', 'http://localhost');
     const pathname = requestUrl.pathname;
@@ -906,9 +925,11 @@ export function createServerApp(
         }
         sendJson(res, 200, { ok: true, ...result });
       } catch (err) {
-        sendJson(res, 404, {
-          error: 'SNAPSHOT_RESTORE_FAILED',
-          message: err instanceof Error ? err.message : 'Snapshot restore failed',
+        const message = err instanceof Error ? err.message : 'Snapshot restore failed';
+        const isNotFound = message.startsWith('Snapshot not found:');
+        sendJson(res, isNotFound ? 404 : 500, {
+          error: isNotFound ? 'SNAPSHOT_RESTORE_FAILED' : 'INTERNAL_SERVER_ERROR',
+          message,
         });
       }
       return;
@@ -1061,6 +1082,20 @@ export function createServerApp(
     }
 
     sendJson(res, 404, { error: 'NOT_FOUND' });
+    } catch (err) {
+      if (res.headersSent) {
+        res.destroy();
+        return;
+      }
+      if (err instanceof RequestValidationError) {
+        sendJson(res, err.statusCode, { error: err.code, message: err.message });
+        return;
+      }
+      sendJson(res, 500, {
+        error: 'INTERNAL_SERVER_ERROR',
+        message: err instanceof Error ? err.message : 'Internal server error',
+      });
+    }
   });
 
   server.on('close', () => {
@@ -1079,12 +1114,23 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       : undefined,
   );
   const server = createServerApp(config, repo);
+  repo.cleanupExpiredData();
+  const cleanupTimer = setInterval(() => {
+    try {
+      repo.cleanupExpiredData();
+    } catch (err) {
+      console.error('Periodic cleanup failed:', err);
+    }
+  }, 86_400_000);
+  cleanupTimer.unref();
+
   server.listen(config.port, '0.0.0.0', () => {
     console.log(
       `plinglist-app listening on http://0.0.0.0:${config.port} (sqlite=${config.sqlitePath})`,
     );
   });
   const shutdown = () => {
+    clearInterval(cleanupTimer);
     server.close(() => {
       repo.close();
       process.exit(0);

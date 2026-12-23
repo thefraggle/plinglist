@@ -674,10 +674,11 @@ digital distribution, in-app billing, and push notifications, specifically:
 - Google Play In-App Review SDK (com.google.android.play:review)
 - Firebase Cloud Messaging (FCM) and Apple Push Notification service (APNs) SDKs
 - Apple StoreKit and iOS/macOS system frameworks
+- Microsoft Store (MSIX) packaging and Tauri / WebView2 Windows runtime frameworks
 
 Permission is further granted to convey and distribute the resulting combined
 executables through digital distribution platforms (including the Google Play Store,
-Apple App Store, TestFlight, and GitHub Releases) notwithstanding the terms
+Apple App Store, Microsoft Store, TestFlight, and GitHub Releases) notwithstanding the terms
 of Section 3, Section 6, and Section 10 of the GNU Affero General Public License
 version 3.
 

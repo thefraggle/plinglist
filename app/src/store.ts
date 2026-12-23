@@ -151,15 +151,26 @@ function createId(prefix: string): string {
   return `${prefix}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-function createInviteToken(prefix: 'inv' | 'inv-ro' = 'inv'): string {
-  if (typeof globalThis.crypto?.randomUUID === 'function') {
-    return `${prefix}-${globalThis.crypto.randomUUID().replace(/-/g, '').slice(0, 24)}`;
+function random96BitHex(): string {
+  if (typeof globalThis.crypto?.getRandomValues === 'function') {
+    const bytes = new Uint8Array(12);
+    globalThis.crypto.getRandomValues(bytes);
+    let hex = '';
+    for (let i = 0; i < bytes.length; i += 1) {
+      hex += bytes[i].toString(16).padStart(2, '0');
+    }
+    return hex;
   }
-  const fallback = `${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`.padEnd(
-    24,
-    '0',
-  );
-  return `${prefix}-${fallback.slice(0, 24)}`;
+  if (typeof globalThis.crypto?.randomUUID === 'function') {
+    return globalThis.crypto.randomUUID().replace(/-/g, '').slice(0, 24);
+  }
+  return `${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`
+    .padEnd(24, '0')
+    .slice(0, 24);
+}
+
+function createInviteToken(prefix: 'inv' | 'inv-ro' = 'inv'): string {
+  return `${prefix}-${random96BitHex()}`;
 }
 
 const MS_PER_DAY = 86_400_000;
@@ -180,13 +191,7 @@ function isWithinRetentionWindow(deletedAt: string | null, nowMs: number, retent
 }
 
 export function generateSyncKey(): string {
-  const raw =
-    typeof globalThis.crypto?.randomUUID === 'function'
-      ? globalThis.crypto.randomUUID().replace(/-/g, '')
-      : `${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`.padEnd(
-          24,
-          '0',
-        );
+  const raw = random96BitHex();
   return `pling-${raw.slice(0, 6)}-${raw.slice(6, 12)}-${raw.slice(12, 18)}-${raw.slice(18, 24)}`;
 }
 
@@ -2566,7 +2571,10 @@ export class PlinglistStore {
     }
   }
 
-  async deleteCloudAndResetLocal(fetchFn: typeof fetch = globalThis.fetch): Promise<boolean> {
+  async deleteCloudAndResetLocal(
+    fetchFn: typeof fetch = globalThis.fetch,
+    options?: { forceLocalResetOnError?: boolean },
+  ): Promise<boolean> {
     let remoteDeleted = false;
     try {
       const response = await fetchFn(`${this.serverUrl}/api/v1/sync`, {
@@ -2580,6 +2588,11 @@ export class PlinglistStore {
       remoteDeleted = response.ok;
     } catch {
       remoteDeleted = false;
+    }
+
+    if (!remoteDeleted && this.preferences.syncEnabled && !options?.forceLocalResetOnError) {
+      this.lastSyncErrorCode = 'DELETE_REMOTE_FAILED';
+      return false;
     }
 
     this.userId = createId('usr');

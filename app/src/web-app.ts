@@ -56,6 +56,7 @@ import {
   getShareBaseOrigin,
   getStoreRateUrl,
   isNativeShellOrigin,
+  isOfficialCloudOrigin,
 } from './config.ts';
 import {
   LOCALE_META,
@@ -4201,7 +4202,7 @@ function initApp(initialLocale: SupportedLocale): void {
         refreshShareDialogState(listId);
         showToast(t(store.locale, 'toast.shareLimitReached'));
       } else {
-        throw err;
+        showToast(t(store.locale, 'toast.copyFallback'));
       }
     } finally {
       delete btn.dataset.loading;
@@ -4810,6 +4811,23 @@ function initApp(initialLocale: SupportedLocale): void {
     legalDialog.showModal();
   };
   document.getElementById('openHelpBtn')?.addEventListener('click', openHelpModal);
+  const showOperatorLegal = isOfficialCloudOrigin() || isNativeShellOrigin();
+  if (!showOperatorLegal) {
+    const sidebarLegalRow = document.querySelector<HTMLElement>('.sidebar-legal-row');
+    if (sidebarLegalRow) sidebarLegalRow.hidden = true;
+    const settingsImprintBtn = document.getElementById('openSettingsImprintBtn');
+    const settingsPrivacyBtn = document.getElementById('openSettingsPrivacyBtn');
+    settingsImprintBtn?.setAttribute('hidden', '');
+    settingsPrivacyBtn?.setAttribute('hidden', '');
+    const metaRow = settingsImprintBtn?.parentElement;
+    if (metaRow) {
+      metaRow.querySelectorAll<HTMLElement>('span[aria-hidden="true"]').forEach((sep) => {
+        if (sep.previousElementSibling === document.getElementById('aboutGuideLink') || sep.previousElementSibling === settingsImprintBtn) {
+          sep.hidden = true;
+        }
+      });
+    }
+  }
   document.getElementById('openImprintBtn')?.addEventListener('click', () => openLegalModal('imprint'));
   document
     .getElementById('openSettingsImprintBtn')
@@ -4943,6 +4961,10 @@ function initApp(initialLocale: SupportedLocale): void {
         }
         try {
           const ok = await store.deleteCloudAndResetLocal();
+          if (!ok && store.preferences.syncEnabled) {
+            showToast(t(store.locale, 'sync.error'));
+            return;
+          }
           showToast(t(store.locale, ok ? 'toast.workspaceDeleted' : 'sync.offline'));
           hasSyncedOnce = false;
           syncRealtimeSubscription();

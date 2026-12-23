@@ -63,7 +63,7 @@ All native WebView integration code (`isNativeShellOrigin()`, `getShareBaseOrigi
 Requires **Node.js 22+**.
 
 ```bash
-# Run the test suite across core, server, and app (119 tests)
+# Run the test suite across core, server, and app (120 tests)
 npm test
 
 # Build the browser bundle into app/dist/
@@ -76,16 +76,24 @@ npm run preview
 ## Self-Hosting with Docker
 
 ```bash
-cp server/.env.example server/.env
+cp server/.env.example .env
+mkdir -p data && chown -R 1000:1000 data
+docker compose up -d --build
+```
+
+Or directly via `docker build` / `docker run`:
+
+```bash
 docker build -t plinglist-app .
 docker run -d -p 3001:3001 -v $(pwd)/data:/app/data --name plinglist-app plinglist-app
 ```
 
-Or via `docker compose`:
-
-```bash
-docker compose up -d --build
-```
+| Variable | Default | Description |
+| :--- | :--- | :--- |
+| `PORT` | `3001` | HTTP listen port inside container |
+| `SQLITE_PATH` | `/app/data/plinglist.db` | SQLite WAL database path |
+| `PUBLIC_BASE_URL` | `http://localhost:3001` | Public origin for `/join/:token` redirects and Open Graph URLs |
+| `TRUST_PROXY` | `false` | Set `true` behind a reverse proxy (Caddy/Traefik/Nginx) to trust `X-Real-IP` for rate limiting |
 
 ### Syncing Away from Home (No Public Port Forwarding Needed)
 
@@ -98,7 +106,7 @@ docker compose up -d --build
 ## Documentation & Governance
 
 - [ARCHITECTURE.md](ARCHITECTURE.md) · System diagram, HLC conflict resolution, SQLite WAL schema, and API contract
-- [CHANGELOG.md](CHANGELOG.md) · Release history (`v0.1.0` to `v0.2.0`)
+- [CHANGELOG.md](CHANGELOG.md) · Release history (`v0.1.0` to `v0.2.1`)
 - [CONTRIBUTING.md](CONTRIBUTING.md) · Coding, TDD, and i18n guidelines
 - [SECURITY.md](SECURITY.md) · Vulnerability disclosure policy
 - [TRADEMARK.md](TRADEMARK.md) · Mandatory rebranding policy for forks and public deployments

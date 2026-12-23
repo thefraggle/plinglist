@@ -110,6 +110,11 @@ export interface SyncRepository {
     snapshotId: string,
     listId?: string,
   ): Promise<{ restoredLists: number; restoredTasks: number; cursorHlc: HlcTimestamp | null }>;
+  cleanupExpiredData?(nowMs?: number): {
+    deletedSnapshots: number;
+    scrubbedTasks: number;
+    purgedTombstones: number;
+  };
 }
 
 export class EntitlementRequiredError extends Error {

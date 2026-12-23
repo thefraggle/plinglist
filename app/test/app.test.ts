@@ -914,8 +914,14 @@ test('7-day trash retains deleted tasks/lists for recovery, scrubs on permanent 
     const skipped = await store.syncWithServer(spyFetch);
     assert.equal(skipped.synced, false);
 
-    // deleteCloudAndResetLocal removes remote workspace and resets local store
+    // deleteCloudAndResetLocal preserves local syncKey when syncEnabled is true and remote DELETE fails
     const prevKey = store.syncKey;
+    store.setPreferences({ syncEnabled: true });
+    const failingDelete = await store.deleteCloudAndResetLocal(async () => new Response(null, { status: 500 }));
+    assert.equal(failingDelete, false);
+    assert.equal(store.syncKey, prevKey);
+
+    // deleteCloudAndResetLocal removes remote workspace and resets local store
     const deleted = await store.deleteCloudAndResetLocal();
     assert.equal(deleted, true);
     assert.notEqual(store.syncKey, prevKey);

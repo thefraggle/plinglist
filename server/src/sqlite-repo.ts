@@ -5,7 +5,9 @@ import { DatabaseSync } from 'node:sqlite';
 import {
   FREE_MAX_DEVICES,
   FREE_MAX_OWNED_SHARED_LISTS,
+  FREE_TRASH_RETENTION_DAYS,
   HlcClock,
+  SCRUBBED_TOMBSTONE_MAX_AGE_DAYS,
   compareHlc,
   mergeListLww,
   mergeTaskLww,
@@ -405,16 +407,34 @@ export class SqliteSyncRepository implements SyncRepository {
         }
       }
 
-      const maxListHlcRow = this.db.prepare('SELECT MAX(hlc) AS max_hlc FROM lists').get() as
-        | { max_hlc: string | null }
-        | undefined;
-      const maxTaskHlcRow = this.db.prepare('SELECT MAX(hlc) AS max_hlc FROM tasks').get() as
-        | { max_hlc: string | null }
-        | undefined;
-      const preRequestMaxHlc = pickHigherHlc(
-        maxListHlcRow?.max_hlc ?? null,
-        maxTaskHlcRow?.max_hlc ?? null,
+      let preRequestMaxHlc: HlcTimestamp | null = null;
+      const ownedHlcRow = this.db
+        .prepare(
+          "SELECT MAX(hlc) AS max_hlc FROM lists WHERE owner_sync_key = ? OR (? != '' AND owner_sync_key = ?)",
+        )
+        .get(callerKey, callerUserId, callerUserId) as { max_hlc: string | null } | undefined;
+      const ownedTaskHlcRow = this.db
+        .prepare(
+          "SELECT MAX(t.hlc) AS max_hlc FROM tasks t JOIN lists l ON l.id = t.list_id WHERE l.owner_sync_key = ? OR (? != '' AND l.owner_sync_key = ?)",
+        )
+        .get(callerKey, callerUserId, callerUserId) as { max_hlc: string | null } | undefined;
+      preRequestMaxHlc = pickHigherHlc(
+        ownedHlcRow?.max_hlc ?? null,
+        ownedTaskHlcRow?.max_hlc ?? null,
       );
+      for (const idChunk of chunkIds(requestedListIds)) {
+        const placeholders = idChunk.map(() => '?').join(', ');
+        const maxListHlcRow = this.db
+          .prepare(`SELECT MAX(hlc) AS max_hlc FROM lists WHERE id IN (${placeholders})`)
+          .get(...idChunk) as { max_hlc: string | null } | undefined;
+        const maxTaskHlcRow = this.db
+          .prepare(`SELECT MAX(hlc) AS max_hlc FROM tasks WHERE list_id IN (${placeholders})`)
+          .get(...idChunk) as { max_hlc: string | null } | undefined;
+        preRequestMaxHlc = pickHigherHlc(
+          preRequestMaxHlc,
+          pickHigherHlc(maxListHlcRow?.max_hlc ?? null, maxTaskHlcRow?.max_hlc ?? null),
+        );
+      }
       let maxWatermarkHlc = preRequestMaxHlc;
 
       for (const incomingList of request.clientLists ?? []) {
@@ -968,6 +988,86 @@ export class SqliteSyncRepository implements SyncRepository {
 
   hasActiveEntitlement(userKey: string, nowMs = Date.now()): boolean {
     return isEntitlementActive(this.getEntitlement(userKey), nowMs);
+  }
+
+  cleanupExpiredData(nowMs = Date.now()): {
+    deletedSnapshots: number;
+    scrubbedTasks: number;
+    purgedTombstones: number;
+  } {
+    const cutoffDay = getSnapshotCutoffDay(nowMs);
+    const trashCutoffMs = nowMs - FREE_TRASH_RETENTION_DAYS * 86_400_000;
+    const tombstoneCutoffMs = nowMs - SCRUBBED_TOMBSTONE_MAX_AGE_DAYS * 86_400_000;
+    const nowIso = new Date(nowMs).toISOString();
+
+    let deletedSnapshots = 0;
+    let scrubbedTasks = 0;
+    let purgedTombstones = 0;
+
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      const snapInfo = this.db
+        .prepare('DELETE FROM workspace_snapshots WHERE snapshot_day < ?')
+        .run(cutoffDay);
+      deletedSnapshots = Number(snapInfo.changes ?? 0);
+
+      const deletedTaskRows = this.db
+        .prepare("SELECT id, payload_json FROM tasks WHERE json_extract(payload_json, '$.deletedAt') IS NOT NULL")
+        .all() as Array<{ id: string; payload_json: string }>;
+
+      const updateTaskStmt = this.db.prepare(
+        'UPDATE tasks SET hlc = ?, payload_json = ? WHERE id = ?',
+      );
+      const deleteTaskStmt = this.db.prepare('DELETE FROM tasks WHERE id = ?');
+
+      for (const row of deletedTaskRows) {
+        const task = JSON.parse(row.payload_json) as TaskItem;
+        if (!task.deletedAt) continue;
+        const deletedMs = Date.parse(task.deletedAt);
+        if (!Number.isFinite(deletedMs)) continue;
+
+        const isScrubbed =
+          task.title === '' && task.note === '' && (!task.steps || task.steps.length === 0);
+        if (isScrubbed && deletedMs < tombstoneCutoffMs) {
+          deleteTaskStmt.run(task.id);
+          purgedTombstones += 1;
+          continue;
+        }
+        if (!isScrubbed && deletedMs < trashCutoffMs) {
+          const hlc = this.serverClock.now();
+          task.title = '';
+          task.note = '';
+          task.steps = [];
+          task.dueDate = null;
+          task.reminderAt = null;
+          task.myDayDate = null;
+          task.starred = false;
+          task.assignee = null;
+          task.updatedAt = nowIso;
+          task.hlc = hlc;
+          task.fieldHlcs = {
+            ...task.fieldHlcs,
+            title: hlc,
+            note: hlc,
+            steps: hlc,
+            dueDate: hlc,
+            reminderAt: hlc,
+            myDayDate: hlc,
+            starred: hlc,
+            assignee: hlc,
+          };
+          updateTaskStmt.run(hlc, JSON.stringify(task), task.id);
+          scrubbedTasks += 1;
+        }
+      }
+
+      this.db.exec('COMMIT');
+    } catch (err) {
+      this.db.exec('ROLLBACK');
+      throw err;
+    }
+
+    return { deletedSnapshots, scrubbedTasks, purgedTombstones };
   }
 
   close(): void {

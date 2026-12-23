@@ -1700,3 +1700,112 @@ test('POST /api/v1/sync accepts up to 1000 inviteTokens, protects omitted client
     repo.close();
   }
 });
+
+test('server handles malformed snapshots JSON without crashing, rejects far-future HLCs, and cleans up expired retention data', async () => {
+  const repo = new SqliteSyncRepository(':memory:');
+  const server = createServerApp(loadServerConfig({ PORT: '0' }), repo);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+
+  try {
+    const port = (server.address() as AddressInfo).port;
+    const baseUrl = `http://127.0.0.1:${port}`;
+
+    // 1. Malformed JSON on POST /api/v1/snapshots returns 400 instead of crashing the server
+    const badSnapRes = await fetch(`${baseUrl}/api/v1/snapshots`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{invalid-json',
+    });
+    assert.equal(badSnapRes.status, 400);
+    const badSnapJson = (await badSnapRes.json()) as { error?: string };
+    assert.equal(badSnapJson.error, 'INVALID_JSON');
+
+    // Server still responds normally afterwards
+    const healthRes = await fetch(`${baseUrl}/api/health`);
+    assert.equal(healthRes.status, 200);
+
+    // 2. Far-future HLC (> 24h ahead) is rejected with 400, while pull sentinel sinceHlc is allowed
+    const futureWallMs = Date.now() + 7 * 86_400_000;
+    const futureHlc = formatHlc(futureWallMs, 0, 'future-client');
+    const futureRes = await fetch(`${baseUrl}/api/v1/sync`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        userId: 'u-future',
+        syncKey: 'pling-future-guard-test',
+        listIds: ['list-future'],
+        clientLists: [makeList('list-future', futureHlc)],
+        clientTasks: [],
+      }),
+    });
+    assert.equal(futureRes.status, 400);
+
+    const sentinelRes = await fetch(`${baseUrl}/api/v1/sync`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        userId: 'u-future',
+        syncKey: 'pling-future-guard-test',
+        listIds: [],
+        clientLists: [],
+        clientTasks: [],
+        sinceHlc: '999999999999999:99999:zzzz',
+      }),
+    });
+    assert.equal(sentinelRes.status, 200);
+
+    // 3. cleanupExpiredData scrubs >7d trash, removes >90d scrubbed tombstones, and prunes >30d snapshots
+    const nowMs = Date.now();
+    const tenDaysAgoIso = new Date(nowMs - 10 * 86_400_000).toISOString();
+    const hundredDaysAgoIso = new Date(nowMs - 100 * 86_400_000).toISOString();
+    const syncKey = 'pling-retention-cleanup-test';
+    const hNow = formatHlc(nowMs - 1000, 0, 'ret-cli');
+
+    await repo.applyAndPullDeltas({
+      userId: 'u-ret',
+      syncKey,
+      listIds: ['list-ret'],
+      clientLists: [makeList('list-ret', hNow)],
+      clientTasks: [
+        makeTask('task-trash-old', hNow, {
+          listId: 'list-ret',
+          title: 'Secret expired trash title',
+          note: 'Secret note',
+          deletedAt: tenDaysAgoIso,
+        }),
+        makeTask('task-tombstone-90d', hNow, {
+          listId: 'list-ret',
+          title: '',
+          note: '',
+          steps: [],
+          deletedAt: hundredDaysAgoIso,
+        }),
+      ],
+    });
+
+    const stats = repo.cleanupExpiredData(nowMs);
+    assert.equal(stats.scrubbedTasks, 1);
+    assert.equal(stats.purgedTombstones, 1);
+
+    const afterCleanup = await repo.applyAndPullDeltas({
+      userId: 'u-ret',
+      syncKey,
+      listIds: ['list-ret'],
+      clientLists: [],
+      clientTasks: [],
+      sinceHlc: null,
+    });
+    const scrubbed = afterCleanup.serverTasks.find((t) => t.id === 'task-trash-old');
+    assert.equal(scrubbed?.title, '');
+    assert.equal(scrubbed?.note, '');
+    assert.equal(
+      afterCleanup.serverTasks.find((t) => t.id === 'task-tombstone-90d'),
+      undefined,
+    );
+  } finally {
+    await new Promise<void>((resolve, reject) =>
+      server.close((err) => (err ? reject(err) : resolve())),
+    );
+    repo.close();
+  }
+});
