@@ -232,7 +232,7 @@ const id: TranslationDictionary = {
   'sync.error': 'Sinkronisasi dijeda – periksa koneksi atau pengaturan',
   'confirm.emptyTrashPrompt': 'Yakin ingin mengosongkan sampah secara permanen? Tindakan ini tidak dapat dibatalkan.',
   'preset.clear': 'Hapus',
-'settings.aboutFooter': 'Plinglist v0.2.3',
+'settings.aboutFooter': 'Plinglist v0.2.4',
   'settings.save': 'Simpan',
   'confirm.deleteTitle': 'Konfirmasi penghapusan',
   'confirm.deleteTaskPrompt': 'Apakah Anda yakin ingin menghapus tugas ini?',

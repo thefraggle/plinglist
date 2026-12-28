@@ -2,6 +2,14 @@
 
 All notable changes to **Plinglist** are documented in this file.
 
+## [0.2.4] - 2026-12-28
+
+### Deutsch
+- Sauberes Schließen der Drei-Spalten-Detailansicht auf großen Bildschirmen ohne kurzes Nachblenden beim Zuklappen.
+
+### English
+- Clean instant closing of the three-column detail view on wide screens without a brief modal flash.
+
 ## [0.2.3] - 2026-12-28
 
 ### Deutsch

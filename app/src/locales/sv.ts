@@ -232,7 +232,7 @@ const sv: TranslationDictionary = {
   'sync.error': 'Synkronisering pausad – kontrollera anslutning eller inställningar',
   'confirm.emptyTrashPrompt': 'Vill du verkligen tömma papperskorgen permanent? Detta går inte att ångra.',
   'preset.clear': 'Rensa',
-'settings.aboutFooter': 'Plinglist v0.2.3',
+'settings.aboutFooter': 'Plinglist v0.2.4',
   'settings.save': 'Spara',
   'confirm.deleteTitle': 'Bekräfta radering',
   'confirm.deleteTaskPrompt': 'Vill du verkligen radera denna uppgift?',
