@@ -1332,9 +1332,43 @@ textarea:disabled {
 
 .suggestions-panel summary {
   display: flex;
-  justify-content: space-between;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.5rem;
   padding: 0.2rem 0.1rem;
   color: var(--text-primary);
+}
+
+.suggestions-breakdown {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  margin-left: auto;
+}
+
+.suggestions-due-chip {
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-subtle);
+  color: var(--text-primary);
+}
+
+.suggestions-due-chip.is-overdue {
+  border-color: color-mix(in srgb, var(--danger) 45%, transparent);
+  background-color: color-mix(in srgb, var(--danger) 12%, transparent);
+  color: var(--danger);
+}
+
+.suggestions-bulk-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  margin-top: 0.45rem;
 }
 
 .completed-section summary {
@@ -2551,4 +2585,114 @@ a.link-inline:hover {
   font-size: 0.74rem;
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
+}
+
+/* Detail Completion Checkbox, Steps Counter, My Day Quick-Remove & 3-Pane Desktop Inspector */
+.detail-title-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.detail-title-row #detailTitleInput {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.detail-complete-btn {
+  flex-shrink: 0;
+}
+
+.steps-box-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.steps-box-header .field-label {
+  margin: 0;
+}
+
+.task-remove-myday-btn {
+  flex-shrink: 0;
+  min-width: 2.25rem;
+  min-height: 2.25rem;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 1.05rem;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.task-remove-myday-btn:hover:not(:disabled) {
+  background-color: var(--bg-subtle);
+  color: var(--text-primary);
+}
+
+.task-remove-myday-btn:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.task-remove-myday-btn:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+.task-remove-myday-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+@media (pointer: coarse) {
+  .task-remove-myday-btn {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+}
+
+.task-row.is-inspector-active {
+  border-color: var(--brand);
+  background-color: color-mix(in srgb, var(--brand-soft) 50%, var(--bg-surface));
+}
+
+@media (min-width: 1080px) {
+  .app-shell.has-detail-pane {
+    grid-template-columns: 17.5rem minmax(0, 1fr) clamp(20rem, 28vw, 23.5rem);
+  }
+
+  #taskDetailDialog.is-docked {
+    position: sticky;
+    top: 0;
+    inset: auto;
+    margin: 0;
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    max-height: 100dvh;
+    border: 0;
+    border-left: 1px solid var(--border-color);
+    border-radius: 0;
+    box-shadow: none;
+    transform: none;
+    opacity: 1;
+    z-index: 1;
+  }
+
+  #taskDetailDialog.is-docked .form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .task-remove-myday-btn {
+    transition: none;
+  }
 }

@@ -43,6 +43,7 @@ import {
   importWunderlistJson,
   isRecentlyCompletedTask,
   isTaskOverdue,
+  summarizeMyDaySuggestions,
   isValidSyncTopic,
   mergeListLww,
   mergeTaskLww,
@@ -1507,5 +1508,30 @@ test('extractInlineDueDate supports DD.MM. & month names and extractInlineSchedu
     dueDate: null,
     reminderTime: null,
     reminderAt: null,
+  });
+});
+
+test('summarizeMyDaySuggestions counts overdue, dueToday, and rollover tasks separately', () => {
+  const today = '2026-12-28';
+  const tasks = [
+    makeTask({ id: 'overdue', title: 'Overdue', dueDate: '2026-12-27', myDayDate: null }),
+    makeTask({ id: 'due-today', title: 'Due today', dueDate: today, myDayDate: null }),
+    makeTask({ id: 'rollover', title: 'Yesterday My Day', dueDate: null, myDayDate: '2026-12-27' }),
+    makeTask({ id: 'already-in-my-day', title: 'Today My Day', dueDate: '2026-12-26', myDayDate: today }),
+    makeTask({ id: 'done', title: 'Completed overdue', dueDate: '2026-12-25', completed: true }),
+  ];
+
+  assert.deepEqual(summarizeMyDaySuggestions(tasks, today, false), {
+    totalCount: 3,
+    overdueCount: 1,
+    dueTodayCount: 1,
+    rolloverCount: 1,
+  });
+
+  assert.deepEqual(summarizeMyDaySuggestions(tasks, today, true), {
+    totalCount: 2,
+    overdueCount: 1,
+    dueTodayCount: 0,
+    rolloverCount: 1,
   });
 });

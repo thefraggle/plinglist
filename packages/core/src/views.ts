@@ -180,6 +180,40 @@ export function getMyDaySuggestions(
   });
 }
 
+export interface MyDaySuggestionsSummary {
+  totalCount: number;
+  overdueCount: number;
+  dueTodayCount: number;
+  rolloverCount: number;
+}
+
+/**
+ * Summarizes My Day suggestions into overdue, due-today, and rollover counts
+ * so My Day can surface urgent deadlines without forcing auto-add.
+ */
+export function summarizeMyDaySuggestions(
+  tasks: TaskItem[],
+  todayIsoDate: string,
+  includeDueToday = false,
+): MyDaySuggestionsSummary {
+  const items = getMyDaySuggestions(tasks, todayIsoDate, includeDueToday);
+  let overdueCount = 0;
+  let dueTodayCount = 0;
+  for (const task of items) {
+    if (task.dueDate !== null && task.dueDate < todayIsoDate) {
+      overdueCount += 1;
+    } else if (task.dueDate === todayIsoDate) {
+      dueTodayCount += 1;
+    }
+  }
+  return {
+    totalCount: items.length,
+    overdueCount,
+    dueTodayCount,
+    rolloverCount: items.length - overdueCount - dueTodayCount,
+  };
+}
+
 export function getStarredTasks(tasks: TaskItem[]): TaskItem[] {
   return tasks.filter((task) => isActive(task) && task.starred && !task.completed);
 }

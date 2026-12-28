@@ -2373,6 +2373,9 @@ test('initApp renders My Day, Trash -> My Day transitions, All grouping, copy ac
       this.focusCount += 1;
     }
     select(): void {}
+    show(): void {
+      this.open = true;
+    }
     showModal(): void {
       this.open = true;
     }
@@ -2452,6 +2455,7 @@ test('initApp renders My Day, Trash -> My Day transitions, All grouping, copy ac
       elementsById.get('navSmartTrash')!,
     ].filter(Boolean);
 
+    const docListeners = new Map<string, Array<(ev: any) => unknown>>();
     const mockDoc = {
       documentElement: new MockElement('HTML'),
       head: new MockElement('HEAD'),
@@ -2473,8 +2477,17 @@ test('initApp renders My Day, Trash -> My Day transitions, All grouping, copy ac
         if (selector === 'dialog[open]') return [];
         return root.querySelectorAll(selector);
       },
-      addEventListener: () => {},
+      addEventListener: (type: string, fn: (ev: any) => unknown) => {
+        const list = docListeners.get(type) ?? [];
+        list.push(fn);
+        docListeners.set(type, list);
+      },
       removeEventListener: () => {},
+      dispatchEvent: (ev: any) => {
+        for (const fn of docListeners.get(ev.type) ?? []) {
+          fn(ev);
+        }
+      },
     };
 
     const storageMap = new Map<string, string>();
@@ -2695,8 +2708,83 @@ test('initApp renders My Day, Trash -> My Day transitions, All grouping, copy ac
     quickDom.elementsById.get('addTaskForm')!.dispatchEvent({ type: 'submit' });
     assert.match(quickDom.elementsById.get('activeTasksList')!.textContent, /Zahnarzt/);
     assert.match(quickDom.elementsById.get('activeTasksList')!.textContent, /@Daniel/);
+
+    // 4) Desktop 3-pane inspector, detail complete toggle, step multi-line paste, and my-day quick-remove
+    const inspectorDom = setupDom();
+    (globalThis as any).window = inspectorDom.windowMock;
+    (globalThis as any).document = inspectorDom.mockDoc;
+    setNavigator(inspectorDom.navigatorMock);
+    initApp('de');
+
+    const inspectorList = inspectorDom.elementsById.get('activeTasksList')!;
+    const rows = inspectorList.querySelectorAll('.task-row');
+    assert.equal(rows.length >= 2, true);
+
+    rows[0].querySelector('.task-main-btn')!.click();
+    const taskDialog = inspectorDom.elementsById.get('taskDetailDialog')!;
+    const appShell = inspectorDom.mockDoc.querySelector('.app-shell')!;
+    assert.equal(taskDialog.open, true);
+    assert.equal(taskDialog.classList.contains('is-docked'), true);
+    assert.equal(appShell.classList.contains('has-detail-pane'), true);
+    assert.equal(
+      inspectorList.querySelectorAll('.task-row')[0].classList.contains('is-inspector-active'),
+      true,
+    );
+
+    const newStepInput = inspectorDom.elementsById.get('detailNewStepInput')!;
+    newStepInput.dispatchEvent({
+      type: 'paste',
+      clipboardData: { getData: () => '- [ ] Milk\n- [ ] Eggs\n- [ ] Bread' },
+    });
+    const stepsCountEl = inspectorDom.elementsById.get('detailStepsCount')!;
+    assert.equal(stepsCountEl.hidden, false);
+    assert.equal(stepsCountEl.textContent, '0/3');
+
+    const detailTitleInput = inspectorDom.elementsById.get('detailTitleInput')!;
+    detailTitleInput.value = 'Updated First Task';
+    inspectorList.querySelectorAll('.task-row')[1].querySelector('.task-main-btn')!.click();
+
+    const updatedRows = inspectorList.querySelectorAll('.task-row');
+    assert.equal(
+      updatedRows.some((r) => r.querySelector('.task-title')?.textContent === 'Updated First Task'),
+      true,
+    );
+    assert.equal(
+      updatedRows
+        .find((r) => r.querySelector('.task-title')?.textContent !== 'Updated First Task')
+        ?.classList.contains('is-inspector-active'),
+      true,
+    );
+
+    const detailCompleteBtn = inspectorDom.elementsById.get('detailCompleteBtn')!;
+    assert.equal(detailCompleteBtn.getAttribute('aria-pressed'), 'false');
+    detailCompleteBtn.click();
+    assert.equal(detailCompleteBtn.getAttribute('aria-pressed'), 'true');
+
+    (inspectorDom.mockDoc as { dispatchEvent: (ev: any) => void }).dispatchEvent({
+      type: 'keydown',
+      key: 'Escape',
+      preventDefault: () => {},
+    });
+    assert.equal(taskDialog.open, false);
+    assert.equal(taskDialog.classList.contains('is-docked'), false);
+    assert.equal(appShell.classList.contains('has-detail-pane'), false);
+
+    const removeMyDayBtns = inspectorList.querySelectorAll('.task-remove-myday-btn');
+    assert.equal(removeMyDayBtns.length > 0, true);
+    const countBefore = inspectorList.querySelectorAll('.task-row').length;
+    removeMyDayBtns[0].click();
+    assert.equal(inspectorList.querySelectorAll('.task-row').length, countBefore - 1);
+
+    (inspectorDom.windowMock as { innerWidth: number }).innerWidth = 390;
+    inspectorList.querySelectorAll('.task-row')[0].querySelector('.task-main-btn')!.click();
+    assert.equal(taskDialog.open, true);
+    assert.equal(taskDialog.classList.contains('is-docked'), false);
+    assert.equal(appShell.classList.contains('has-detail-pane'), false);
+
     for (const fn of dom.windowListeners.get('pagehide') ?? []) fn({});
     for (const fn of quickDom.windowListeners.get('pagehide') ?? []) fn({});
+    for (const fn of inspectorDom.windowListeners.get('pagehide') ?? []) fn({});
     await new Promise((resolve) => setTimeout(resolve, 25));
   } finally {
     (globalThis as any).window = prevGlobals.window;
@@ -3562,4 +3650,16 @@ test('importer dialog includes clickable Microsoft export links and web-app wire
   assert.match(webAppSrc, /extractInlineSchedule/);
   assert.match(webAppSrc, /longPressTimer/);
   assert.match(webAppSrc, /suppressNextClickUntil/);
+});
+
+test('detail complete toggle, step multi-line paste, my-day quick-remove, and desktop 3-pane inspector markup', () => {
+  const indexHtml = fs.readFileSync(path.resolve('app/index.html'), 'utf8');
+  const stylesCss = fs.readFileSync(path.resolve('app/styles.css'), 'utf8');
+  assert.match(indexHtml, /id="detailCompleteBtn"/);
+  assert.match(indexHtml, /id="detailStepsCount"/);
+  assert.match(indexHtml, /id="suggestionsBreakdown"/);
+  assert.match(stylesCss, /\.app-shell\.has-detail-pane/);
+  assert.match(stylesCss, /#taskDetailDialog\.is-docked/);
+  assert.match(stylesCss, /\.task-row\.is-inspector-active/);
+  assert.match(stylesCss, /\.task-remove-myday-btn/);
 });

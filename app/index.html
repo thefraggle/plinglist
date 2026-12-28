@@ -407,7 +407,15 @@
             <summary>
               <span data-i18n="myDay.suggestionsTitle">Vorschläge für heute</span>
               <span id="suggestionsCount" class="pill-count">0</span>
+              <span id="suggestionsBreakdown" class="suggestions-breakdown" hidden>
+                <span id="suggestionsOverdueBadge" class="suggestions-due-chip is-overdue" hidden></span>
+                <span id="suggestionsDueTodayBadge" class="suggestions-due-chip" hidden></span>
+              </span>
             </summary>
+            <div id="suggestionsBulkRow" class="suggestions-bulk-row" hidden>
+              <button type="button" id="addAllOverdueSuggestionsBtn" class="btn-secondary btn-compact" hidden></button>
+              <button type="button" id="addAllSuggestionsBtn" class="btn-ghost btn-compact" hidden></button>
+            </div>
             <ul id="suggestionsList" class="task-list compact"></ul>
           </details>
         </section>
@@ -535,6 +543,142 @@
           <ul id="completedTasksList" class="task-list completed"></ul>
         </details>
       </main>
+
+      <!-- Task Detail Modal / Desktop 3-Pane Inspector -->
+      <dialog id="taskDetailDialog" closedby="any" aria-labelledby="taskDetailDialogTitle">
+        <div class="dialog-shell">
+          <div class="dialog-header">
+            <h2 id="taskDetailDialogTitle" data-i18n="task.detailTitle">Aufgabendetails</h2>
+            <button type="button" class="btn-ghost btn-compact" data-close-dialog="taskDetailDialog" data-i18n="dialog.close">
+              Schließen
+            </button>
+          </div>
+
+          <form id="taskDetailForm" class="dialog-body">
+            <div class="field-group detail-title-row">
+              <button
+                type="button"
+                id="detailCompleteBtn"
+                class="task-check-btn detail-complete-btn"
+                aria-pressed="false"
+                data-i18n-aria="task.completeAria"
+                aria-label="Aufgabe als erledigt markieren"
+              ></button>
+              <label for="detailTitleInput" class="sr-only" data-i18n="task.titleLabel">Aufgabentitel</label>
+              <input id="detailTitleInput" type="text" required maxlength="240" />
+            </div>
+
+            <div class="detail-actions-row">
+              <button type="button" id="detailMyDayBtn" class="btn-secondary"></button>
+              <button type="button" id="detailStarBtn" class="btn-secondary"></button>
+            </div>
+
+            <div class="steps-box">
+              <div class="steps-box-header">
+                <p class="field-label" data-i18n="task.steps">Schritte</p>
+                <span id="detailStepsCount" class="pill-count" hidden>0/0</span>
+              </div>
+              <ul id="detailStepsList" class="steps-list"></ul>
+              <div class="inline-add-form">
+                <label for="detailNewStepInput" class="sr-only" data-i18n="task.addStepPlaceholder"></label>
+                <input
+                  id="detailNewStepInput"
+                  type="text"
+                  autocomplete="off"
+                  maxlength="160"
+                  data-i18n-placeholder="task.addStepPlaceholder"
+                  placeholder="Nächster Schritt..."
+                />
+                <button type="button" id="detailAddStepBtn" class="btn-secondary btn-compact" data-i18n="task.addStepButton">
+                  +
+                </button>
+              </div>
+            </div>
+
+            <div class="form-grid">
+              <div class="field-group">
+                <label for="detailListSelect" data-i18n="task.listLabel">Liste</label>
+                <select id="detailListSelect"></select>
+              </div>
+              <div class="field-group">
+                <label for="detailDueDateInput" data-i18n="task.dueDate">Fälligkeitsdatum</label>
+                <input id="detailDueDateInput" type="date" />
+                <div class="preset-pills">
+                  <button type="button" id="presetDueTodayBtn" class="preset-pill" data-i18n="preset.today">Heute</button>
+                  <button type="button" id="presetDueTomorrowBtn" class="preset-pill" data-i18n="preset.tomorrow">Morgen</button>
+                  <button type="button" id="presetDueNextWeekBtn" class="preset-pill" data-i18n="preset.nextWeek">Nächste Woche</button>
+                  <button type="button" id="clearDueDateBtn" class="preset-pill" data-i18n-aria="preset.clear" aria-label="Clear">×</button>
+                </div>
+              </div>
+              <div class="field-group">
+                <label for="detailReminderInput" data-i18n="task.reminder">Erinnerung</label>
+                <input id="detailReminderInput" type="datetime-local" />
+                <div class="preset-pills">
+                  <button type="button" id="presetRemPlus1hBtn" class="preset-pill" data-i18n="preset.inOneHour">+1 Std.</button>
+                  <button type="button" id="presetRemTodayBtn" class="preset-pill" data-i18n="preset.laterToday">Heute 18:00</button>
+                  <button type="button" id="presetRemTomorrowBtn" class="preset-pill" data-i18n="preset.tomorrowMorning">Morgen 09:00</button>
+                  <button type="button" id="clearReminderBtn" class="preset-pill" data-i18n-aria="preset.clear" aria-label="Clear">×</button>
+                </div>
+              </div>
+              <div class="field-group">
+                <label for="detailAssigneeInput" data-i18n="task.assigneeLabel">Zugewiesen an (@Name)</label>
+                <input
+                  id="detailAssigneeInput"
+                  type="text"
+                  autocomplete="off"
+                  maxlength="40"
+                  data-i18n-placeholder="task.assigneePlaceholder"
+                  placeholder="z. B. Daniel"
+                />
+              </div>
+              <div class="field-group">
+                <label for="detailRecurrenceSelect" data-i18n="task.recurrence">Wiederholung</label>
+                <div class="recurrence-control-row">
+                  <select id="detailRecurrenceSelect">
+                    <option value="" data-i18n="task.recurrenceNone">Nie</option>
+                    <option value="daily" data-i18n="task.recurrenceDaily">Täglich</option>
+                    <option value="weekdays" data-i18n="task.recurrenceWeekdays">Werktags</option>
+                    <option value="weekly" data-i18n="task.recurrenceWeekly">Wöchentlich</option>
+                    <option value="monthly" data-i18n="task.recurrenceMonthly">Monatlich</option>
+                    <option value="yearly" data-i18n="task.recurrenceYearly">Jährlich</option>
+                  </select>
+                  <input
+                    id="detailRecurrenceIntervalInput"
+                    class="recurrence-interval-input"
+                    type="number"
+                    inputmode="numeric"
+                    min="1"
+                    max="365"
+                    step="1"
+                    value="1"
+                    data-i18n-aria="task.recurrenceIntervalLabel"
+                    aria-label="Wiederholungs-Intervall"
+                    hidden
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div class="field-group">
+              <label for="detailNoteInput" data-i18n="task.note">Notizen</label>
+              <textarea
+                id="detailNoteInput"
+                rows="3"
+                data-i18n-placeholder="task.notePlaceholder"
+                placeholder="Notiz hinzufügen..."
+              ></textarea>
+              <div id="detailDetectedLinks" class="task-meta" hidden></div>
+            </div>
+
+            <div class="dialog-footer">
+              <button type="button" id="detailDeleteBtn" class="btn-danger btn-compact" data-i18n="task.delete">
+                Löschen
+              </button>
+              <button type="submit" class="btn-primary btn-compact" data-i18n="settings.save">Speichern</button>
+            </div>
+          </form>
+        </div>
+      </dialog>
     </div>
 
     <nav class="mobile-tab-bar" aria-label="Mobile navigation">
@@ -741,131 +885,6 @@
             </form>
           </section>
         </div>
-      </div>
-    </dialog>
-
-    <!-- Task Detail Modal -->
-    <dialog id="taskDetailDialog" closedby="any" aria-labelledby="taskDetailDialogTitle">
-      <div class="dialog-shell">
-        <div class="dialog-header">
-          <h2 id="taskDetailDialogTitle" data-i18n="task.detailTitle">Aufgabendetails</h2>
-          <button type="button" class="btn-ghost btn-compact" data-close-dialog="taskDetailDialog" data-i18n="dialog.close">
-            Schließen
-          </button>
-        </div>
-
-        <form id="taskDetailForm" class="dialog-body">
-          <div class="field-group">
-            <label for="detailTitleInput" class="sr-only" data-i18n="task.titleLabel">Aufgabentitel</label>
-            <input id="detailTitleInput" type="text" required maxlength="240" />
-          </div>
-
-          <div class="detail-actions-row">
-            <button type="button" id="detailMyDayBtn" class="btn-secondary"></button>
-            <button type="button" id="detailStarBtn" class="btn-secondary"></button>
-          </div>
-
-          <div class="steps-box">
-            <p class="field-label" data-i18n="task.steps">Schritte</p>
-            <ul id="detailStepsList" class="steps-list"></ul>
-            <div class="inline-add-form">
-              <label for="detailNewStepInput" class="sr-only" data-i18n="task.addStepPlaceholder"></label>
-              <input
-                id="detailNewStepInput"
-                type="text"
-                autocomplete="off"
-                maxlength="160"
-                data-i18n-placeholder="task.addStepPlaceholder"
-                placeholder="Nächster Schritt..."
-              />
-              <button type="button" id="detailAddStepBtn" class="btn-secondary btn-compact" data-i18n="task.addStepButton">
-                +
-              </button>
-            </div>
-          </div>
-
-          <div class="form-grid">
-            <div class="field-group">
-              <label for="detailListSelect" data-i18n="task.listLabel">Liste</label>
-              <select id="detailListSelect"></select>
-            </div>
-            <div class="field-group">
-              <label for="detailDueDateInput" data-i18n="task.dueDate">Fälligkeitsdatum</label>
-              <input id="detailDueDateInput" type="date" />
-              <div class="preset-pills">
-                <button type="button" id="presetDueTodayBtn" class="preset-pill" data-i18n="preset.today">Heute</button>
-                <button type="button" id="presetDueTomorrowBtn" class="preset-pill" data-i18n="preset.tomorrow">Morgen</button>
-                <button type="button" id="presetDueNextWeekBtn" class="preset-pill" data-i18n="preset.nextWeek">Nächste Woche</button>
-                <button type="button" id="clearDueDateBtn" class="preset-pill" data-i18n-aria="preset.clear" aria-label="Clear">×</button>
-              </div>
-            </div>
-            <div class="field-group">
-              <label for="detailReminderInput" data-i18n="task.reminder">Erinnerung</label>
-              <input id="detailReminderInput" type="datetime-local" />
-              <div class="preset-pills">
-                <button type="button" id="presetRemPlus1hBtn" class="preset-pill" data-i18n="preset.inOneHour">+1 Std.</button>
-                <button type="button" id="presetRemTodayBtn" class="preset-pill" data-i18n="preset.laterToday">Heute 18:00</button>
-                <button type="button" id="presetRemTomorrowBtn" class="preset-pill" data-i18n="preset.tomorrowMorning">Morgen 09:00</button>
-                <button type="button" id="clearReminderBtn" class="preset-pill" data-i18n-aria="preset.clear" aria-label="Clear">×</button>
-              </div>
-            </div>
-            <div class="field-group">
-              <label for="detailAssigneeInput" data-i18n="task.assigneeLabel">Zugewiesen an (@Name)</label>
-              <input
-                id="detailAssigneeInput"
-                type="text"
-                autocomplete="off"
-                maxlength="40"
-                data-i18n-placeholder="task.assigneePlaceholder"
-                placeholder="z. B. Daniel"
-              />
-            </div>
-            <div class="field-group">
-              <label for="detailRecurrenceSelect" data-i18n="task.recurrence">Wiederholung</label>
-              <div class="recurrence-control-row">
-                <select id="detailRecurrenceSelect">
-                  <option value="" data-i18n="task.recurrenceNone">Nie</option>
-                  <option value="daily" data-i18n="task.recurrenceDaily">Täglich</option>
-                  <option value="weekdays" data-i18n="task.recurrenceWeekdays">Werktags</option>
-                  <option value="weekly" data-i18n="task.recurrenceWeekly">Wöchentlich</option>
-                  <option value="monthly" data-i18n="task.recurrenceMonthly">Monatlich</option>
-                  <option value="yearly" data-i18n="task.recurrenceYearly">Jährlich</option>
-                </select>
-                <input
-                  id="detailRecurrenceIntervalInput"
-                  class="recurrence-interval-input"
-                  type="number"
-                  inputmode="numeric"
-                  min="1"
-                  max="365"
-                  step="1"
-                  value="1"
-                  data-i18n-aria="task.recurrenceIntervalLabel"
-                  aria-label="Wiederholungs-Intervall"
-                  hidden
-                />
-              </div>
-            </div>
-          </div>
-
-          <div class="field-group">
-            <label for="detailNoteInput" data-i18n="task.note">Notizen</label>
-            <textarea
-              id="detailNoteInput"
-              rows="3"
-              data-i18n-placeholder="task.notePlaceholder"
-              placeholder="Notiz hinzufügen..."
-            ></textarea>
-            <div id="detailDetectedLinks" class="task-meta" hidden></div>
-          </div>
-
-          <div class="dialog-footer">
-            <button type="button" id="detailDeleteBtn" class="btn-danger btn-compact" data-i18n="task.delete">
-              Löschen
-            </button>
-            <button type="submit" class="btn-primary btn-compact" data-i18n="settings.save">Speichern</button>
-          </div>
-        </form>
       </div>
     </dialog>
 

@@ -19,6 +19,7 @@ import {
   getListTasks,
   getMyDaySuggestions,
   getMyDayTasks,
+  summarizeMyDaySuggestions,
   getPlannedTasks,
   getQuickAddSuggestions,
   getStarredTasks,
@@ -872,6 +873,10 @@ function initApp(initialLocale: SupportedLocale): void {
   document.querySelectorAll<HTMLButtonElement>('[data-close-dialog]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const targetId = btn.dataset.closeDialog;
+      if (targetId === 'taskDetailDialog') {
+        closeTaskDetailInspector();
+        return;
+      }
       const target = targetId
         ? (document.getElementById(targetId) as HTMLDialogElement | null)
         : null;
@@ -1875,10 +1880,45 @@ function initApp(initialLocale: SupportedLocale): void {
       });
     }
 
+    if (!selectionMode && !isSuggestion && editingTaskId === task.id && taskDialog.open) {
+      li.classList.add('is-inspector-active');
+    }
+
+    let removeMyDayBtn: HTMLButtonElement | null = null;
+    if (
+      !isSuggestion &&
+      !selectionMode &&
+      activeView === 'my-day' &&
+      task.myDayDate === today &&
+      !readOnly
+    ) {
+      removeMyDayBtn = document.createElement('button');
+      removeMyDayBtn.type = 'button';
+      removeMyDayBtn.className = 'task-remove-myday-btn';
+      removeMyDayBtn.textContent = '×';
+      removeMyDayBtn.title = t(store.locale, 'myDay.removeFromMyDay');
+      removeMyDayBtn.setAttribute(
+        'aria-label',
+        `${t(store.locale, 'myDay.removeFromMyDay')}: ${task.title}`,
+      );
+      removeMyDayBtn.addEventListener('click', (event) => {
+        event.stopPropagation();
+        store.toggleTaskMyDay(task.id, getLocalIsoDate());
+        if (editingTaskId === task.id && taskDialog.open) {
+          openTaskDetail(task.id);
+        }
+        render();
+      });
+    }
+
     if (selectCheckbox) {
       li.append(selectCheckbox, leftBtn, mainCol, starBtn);
+    } else if (taskDragHandle && removeMyDayBtn) {
+      li.append(taskDragHandle, leftBtn, mainCol, removeMyDayBtn, starBtn);
     } else if (taskDragHandle) {
       li.append(taskDragHandle, leftBtn, mainCol, starBtn);
+    } else if (removeMyDayBtn) {
+      li.append(leftBtn, mainCol, removeMyDayBtn, starBtn);
     } else {
       li.append(leftBtn, mainCol, starBtn);
     }
@@ -2584,7 +2624,18 @@ function initApp(initialLocale: SupportedLocale): void {
         ? filterTasksByQuery(deletedTasks, searchQuery, { listMetaById })
         : deletedTasks;
 
-      const activeListEl = document.getElementById('activeTasksList') as HTMLUListElement;
+      if (editingTaskId && !store.tasks.some((item) => item.id === editingTaskId && item.deletedAt === null)) {
+      editingTaskId = null;
+      taskDialog.classList.remove('is-docked');
+      appShellEl?.classList.remove('has-detail-pane');
+      if (taskDialog.open) {
+        suppressDetailCloseCommit = true;
+        taskDialog.close();
+        suppressDetailCloseCommit = false;
+      }
+    }
+
+    const activeListEl = document.getElementById('activeTasksList') as HTMLUListElement;
       const trashRows: HTMLLIElement[] = [
         ...filteredDeletedLists.map((list) => createTrashRowElement({ kind: 'list', item: list })),
         ...filteredDeletedTasks.map((task) => createTrashRowElement({ kind: 'task', item: task })),
@@ -2654,6 +2705,49 @@ function initApp(initialLocale: SupportedLocale): void {
     (document.getElementById('suggestionsCount') as HTMLElement).textContent = String(
       suggestions.length,
     );
+    const sugSummary = summarizeMyDaySuggestions(
+      focusedTasks,
+      today,
+      store.preferences.autoAddDueTodayToMyDay,
+    );
+    const suggestionsBreakdown = document.getElementById('suggestionsBreakdown') as HTMLElement | null;
+    const suggestionsOverdueBadge = document.getElementById(
+      'suggestionsOverdueBadge',
+    ) as HTMLElement | null;
+    const suggestionsDueTodayBadge = document.getElementById(
+      'suggestionsDueTodayBadge',
+    ) as HTMLElement | null;
+    const suggestionsBulkRow = document.getElementById('suggestionsBulkRow') as HTMLElement | null;
+    const addAllOverdueSuggestionsBtn = document.getElementById(
+      'addAllOverdueSuggestionsBtn',
+    ) as HTMLButtonElement | null;
+    const addAllSuggestionsBtn = document.getElementById(
+      'addAllSuggestionsBtn',
+    ) as HTMLButtonElement | null;
+    if (suggestionsOverdueBadge) {
+      suggestionsOverdueBadge.hidden = sugSummary.overdueCount === 0;
+      suggestionsOverdueBadge.textContent = `${sugSummary.overdueCount} ${t(store.locale, 'planned.filterOverdue')}`;
+    }
+    if (suggestionsDueTodayBadge) {
+      suggestionsDueTodayBadge.hidden = sugSummary.dueTodayCount === 0;
+      suggestionsDueTodayBadge.textContent = `${sugSummary.dueTodayCount} ${t(store.locale, 'planned.filterToday')}`;
+    }
+    if (suggestionsBreakdown) {
+      suggestionsBreakdown.hidden =
+        sugSummary.overdueCount === 0 && sugSummary.dueTodayCount === 0;
+    }
+    if (addAllOverdueSuggestionsBtn) {
+      addAllOverdueSuggestionsBtn.hidden = sugSummary.overdueCount === 0;
+      addAllOverdueSuggestionsBtn.textContent = `+ ${t(store.locale, 'planned.filterOverdue')} (${sugSummary.overdueCount})`;
+    }
+    if (addAllSuggestionsBtn) {
+      addAllSuggestionsBtn.hidden = sugSummary.totalCount <= 1;
+      addAllSuggestionsBtn.textContent = `+ ${t(store.locale, 'nav.all')} (${sugSummary.totalCount})`;
+    }
+    if (suggestionsBulkRow) {
+      suggestionsBulkRow.hidden =
+        sugSummary.overdueCount === 0 && sugSummary.totalCount <= 1;
+    }
 
     const hasSearch = searchQuery.trim().length > 0;
     const showSearch = searchExpanded || hasSearch;
@@ -2700,6 +2794,17 @@ function initApp(initialLocale: SupportedLocale): void {
       toggleSelectModeBtn.setAttribute('aria-pressed', String(selectionMode));
     }
     renderBatchActionBar();
+
+    if (editingTaskId && !store.tasks.some((item) => item.id === editingTaskId && item.deletedAt === null)) {
+      editingTaskId = null;
+      taskDialog.classList.remove('is-docked');
+      appShellEl?.classList.remove('has-detail-pane');
+      if (taskDialog.open) {
+        suppressDetailCloseCommit = true;
+        taskDialog.close();
+        suppressDetailCloseCommit = false;
+      }
+    }
 
     const activeListEl = document.getElementById('activeTasksList') as HTMLUListElement;
     const renderOpenTasksNodes = (): HTMLLIElement[] => {
@@ -2916,8 +3021,61 @@ function initApp(initialLocale: SupportedLocale): void {
     }
   }
 
+  const DESKTOP_INSPECTOR_MIN_WIDTH = 1080;
+  const appShellEl = document.querySelector<HTMLElement>('.app-shell');
+  let suppressDetailCloseCommit = false;
+
+  const isDesktopInspectorViewport = (): boolean =>
+    typeof window !== 'undefined' &&
+    typeof window.innerWidth === 'number' &&
+    window.innerWidth >= DESKTOP_INSPECTOR_MIN_WIDTH;
+
+  function syncInspectorActiveRows(): void {
+    const activeId = editingTaskId && taskDialog.open ? editingTaskId : null;
+    document.querySelectorAll<HTMLElement>('.task-row[data-task-id]').forEach((row) => {
+      row.classList.toggle('is-inspector-active', Boolean(activeId && row.dataset.taskId === activeId));
+    });
+  }
+
+  function closeTaskDetailInspector(options?: { skipCommit?: boolean }): void {
+    if (!options?.skipCommit && editingTaskId) {
+      commitTaskDetailEdits();
+    }
+    editingTaskId = null;
+    const wasDocked = taskDialog.classList.contains('is-docked');
+    taskDialog.classList.remove('is-docked');
+    appShellEl?.classList.remove('has-detail-pane');
+    if (taskDialog.open) {
+      if (wasDocked) {
+        suppressDetailCloseCommit = true;
+        taskDialog.close();
+        suppressDetailCloseCommit = false;
+      } else {
+        void closeTopLayer(taskDialog);
+      }
+    }
+    render();
+  }
+
+  function syncDetailCompleteButton(task: TaskItem, readOnly: boolean): void {
+    const completeBtn = document.getElementById('detailCompleteBtn') as HTMLButtonElement | null;
+    if (!completeBtn) return;
+    completeBtn.disabled = readOnly;
+    completeBtn.setAttribute('aria-pressed', String(task.completed));
+    completeBtn.classList.toggle('is-completed', task.completed);
+    completeBtn.textContent = task.completed ? '✓' : '';
+    completeBtn.setAttribute('aria-label', t(store.locale, 'task.completeAria'));
+    completeBtn.title = t(store.locale, 'task.completeAria');
+  }
+
   function renderDetailSteps(task: TaskItem): void {
     const readOnly = store.isReadOnlyList(task.listId);
+    const stepsCountEl = document.getElementById('detailStepsCount') as HTMLElement | null;
+    if (stepsCountEl) {
+      const doneCount = task.steps.filter((s) => s.completed).length;
+      stepsCountEl.hidden = task.steps.length === 0;
+      stepsCountEl.textContent = `${doneCount}/${task.steps.length}`;
+    }
     const stepsList = document.getElementById('detailStepsList') as HTMLUListElement;
     stepsList.replaceChildren();
     for (const step of task.steps) {
@@ -2990,6 +3148,9 @@ function initApp(initialLocale: SupportedLocale): void {
   function openTaskDetail(taskId: string): void {
     const task = store.tasks.find((item) => item.id === taskId && item.deletedAt === null);
     if (!task) return;
+    if (editingTaskId && editingTaskId !== task.id && taskDialog.open) {
+      commitTaskDetailEdits();
+    }
     editingTaskId = task.id;
     const today = getLocalIsoDate();
 
@@ -3064,7 +3225,9 @@ function initApp(initialLocale: SupportedLocale): void {
     setDetailStarButtonState(starBtn, task.starred, store.locale);
 
     const isReadOnly = store.isReadOnlyList(task.listId);
+    syncDetailCompleteButton(task, isReadOnly);
     const detailControls: Array<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | HTMLButtonElement | null> = [
+      document.getElementById('detailCompleteBtn') as HTMLButtonElement | null,
       document.getElementById('detailTitleInput') as HTMLInputElement | null,
       document.getElementById('detailDueDateInput') as HTMLInputElement | null,
       document.getElementById('detailReminderInput') as HTMLInputElement | null,
@@ -3108,8 +3271,34 @@ function initApp(initialLocale: SupportedLocale): void {
         detailLinksEl.appendChild(link);
       }
     }
-    if (!taskDialog.open) {
-      taskDialog.showModal();
+    if (isDesktopInspectorViewport()) {
+      if (taskDialog.open && !taskDialog.classList.contains('is-docked')) {
+        suppressDetailCloseCommit = true;
+        taskDialog.close();
+        suppressDetailCloseCommit = false;
+      }
+      taskDialog.classList.add('is-docked');
+      appShellEl?.classList.add('has-detail-pane');
+      if (!taskDialog.open) {
+        if (typeof (taskDialog as HTMLDialogElement & { show?: () => void }).show === 'function') {
+          (taskDialog as HTMLDialogElement & { show: () => void }).show();
+        } else {
+          taskDialog.showModal();
+        }
+      }
+      render();
+    } else {
+      if (taskDialog.open && taskDialog.classList.contains('is-docked')) {
+        suppressDetailCloseCommit = true;
+        taskDialog.close();
+        suppressDetailCloseCommit = false;
+      }
+      taskDialog.classList.remove('is-docked');
+      appShellEl?.classList.remove('has-detail-pane');
+      if (!taskDialog.open) {
+        taskDialog.showModal();
+      }
+      syncInspectorActiveRows();
     }
   }
 
@@ -3701,6 +3890,53 @@ function initApp(initialLocale: SupportedLocale): void {
       }
     });
   }
+
+  document.getElementById('addAllOverdueSuggestionsBtn')?.addEventListener('click', () => {
+    const todayIso = getLocalIsoDate();
+    const activeLists = store.getActiveLists();
+    const focused = filterTasksByFolderFocus(
+      store.tasks,
+      activeLists.map((l) => ({ id: l.id, folder: store.getEffectiveListFolder(l) })),
+      store.preferences.folderFocus,
+    );
+    const items = getMyDaySuggestions(
+      focused,
+      todayIso,
+      store.preferences.autoAddDueTodayToMyDay,
+    ).filter((task) => task.dueDate !== null && task.dueDate < todayIso);
+    if (items.length > 0) {
+      store.batchSetMyDay(
+        items.map((item) => item.id),
+        true,
+        todayIso,
+      );
+    }
+    render();
+  });
+
+  document.getElementById('addAllSuggestionsBtn')?.addEventListener('click', () => {
+    const todayIso = getLocalIsoDate();
+    const activeLists = store.getActiveLists();
+    const focused = filterTasksByFolderFocus(
+      store.tasks,
+      activeLists.map((l) => ({ id: l.id, folder: store.getEffectiveListFolder(l) })),
+      store.preferences.folderFocus,
+    );
+    const items = getMyDaySuggestions(
+      focused,
+      todayIso,
+      store.preferences.autoAddDueTodayToMyDay,
+    );
+    if (items.length > 0) {
+      store.batchSetMyDay(
+        items.map((item) => item.id),
+        true,
+        todayIso,
+      );
+    }
+    if (suggestionsDetails) suggestionsDetails.open = false;
+    render();
+  });
 
   const newTaskDueDateInput = document.getElementById('newTaskDueDate') as
     | (HTMLInputElement & { showPicker?: () => void })
@@ -4391,14 +4627,68 @@ function initApp(initialLocale: SupportedLocale): void {
     }
   });
 
+  document.getElementById('detailNewStepInput')?.addEventListener('paste', (event) => {
+    if (!editingTaskId) return;
+    const currentTask = store.tasks.find((item) => item.id === editingTaskId && item.deletedAt === null);
+    if (!currentTask || store.isReadOnlyList(currentTask.listId)) return;
+    const text = event.clipboardData?.getData('text/plain') ?? '';
+    const lines = parseMultilineTaskLines(text);
+    if (lines.length < 2) return;
+    event.preventDefault();
+    let updated = currentTask;
+    for (const line of lines) {
+      updated = store.addTaskStep(editingTaskId, line.title.slice(0, 160));
+    }
+    const input = document.getElementById('detailNewStepInput') as HTMLInputElement;
+    input.value = '';
+    renderDetailSteps(updated);
+    render();
+  });
+
+  document.getElementById('detailCompleteBtn')?.addEventListener('click', () => {
+    if (!editingTaskId) return;
+    commitTaskDetailEdits();
+    const current = store.tasks.find((item) => item.id === editingTaskId && item.deletedAt === null);
+    if (!current || store.isReadOnlyList(current.listId)) return;
+    const prevCompleted = current.completed;
+    const prevHistory = current.completionHistory ? [...current.completionHistory] : [];
+    const { completedTask, nextRecurringTask } = store.toggleTaskCompleted(
+      current.id,
+      getLocalIsoDate(),
+    );
+    if (!prevCompleted && completedTask.completed) {
+      if (store.soundEnabled) playPlingChime();
+      navigator.vibrate?.(15);
+      trackDiagnostic('task_completed');
+      const msg = nextRecurringTask
+        ? `${t(store.locale, 'toast.plingDone')} (${t(store.locale, 'toast.nextRecurring')})`
+        : t(store.locale, 'toast.plingDone');
+      showUndoToast(
+        msg,
+        () => {
+          const restored = store.undoTaskCompletion(
+            completedTask.id,
+            nextRecurringTask?.id ?? null,
+            prevHistory,
+          );
+          if (restored && editingTaskId === restored.id) {
+            syncDetailCompleteButton(restored, store.isReadOnlyList(restored.listId));
+          }
+          render();
+        },
+        3200,
+      );
+    }
+    syncDetailCompleteButton(completedTask, false);
+    render();
+  });
+
   document.getElementById('detailDeleteBtn')?.addEventListener('click', () => {
     if (!editingTaskId) return;
     const taskIdToDelete = editingTaskId;
     requestDeleteConfirmation(t(store.locale, 'confirm.deleteTaskPrompt'), () => {
-      editingTaskId = null;
       store.deleteTask(taskIdToDelete);
-      void closeTopLayer(taskDialog);
-      render();
+      closeTaskDetailInspector({ skipCommit: true });
       showUndoToast(t(store.locale, 'toast.taskDeleted'), () => {
         store.restoreTask(taskIdToDelete);
         render();
@@ -4487,23 +4777,64 @@ function initApp(initialLocale: SupportedLocale): void {
     }
   }
 
+  function autoCommitDockedDetail(): void {
+    if (!editingTaskId || !taskDialog.open || !taskDialog.classList.contains('is-docked')) return;
+    commitTaskDetailEdits();
+    const task = store.tasks.find((item) => item.id === editingTaskId && item.deletedAt === null);
+    if (task) {
+      const detailLinksEl = document.getElementById('detailDetectedLinks');
+      if (detailLinksEl) {
+        detailLinksEl.replaceChildren();
+        const urls = extractTaskUrls(`${task.title}\n${task.note}`);
+        detailLinksEl.hidden = urls.length === 0;
+        for (const url of urls) {
+          const link = document.createElement('a');
+          link.href = url;
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          link.className = 'task-link-chip';
+          link.textContent = url.replace(/^https?:\/\//i, '').replace(/\/$/, '');
+          detailLinksEl.appendChild(link);
+        }
+      }
+    }
+    render();
+  }
+
+  [
+    'detailTitleInput',
+    'detailDueDateInput',
+    'detailReminderInput',
+    'detailRecurrenceSelect',
+    'detailRecurrenceIntervalInput',
+    'detailNoteInput',
+    'detailAssigneeInput',
+    'detailListSelect',
+  ].forEach((id) => {
+    document.getElementById(id)?.addEventListener('change', autoCommitDockedDetail);
+  });
+
   document.getElementById('presetDueTodayBtn')?.addEventListener('click', () => {
     (document.getElementById('detailDueDateInput') as HTMLInputElement).value = getLocalIsoDate();
+    autoCommitDockedDetail();
   });
   document.getElementById('presetDueTomorrowBtn')?.addEventListener('click', () => {
     (document.getElementById('detailDueDateInput') as HTMLInputElement).value = computeNextDueDate(
       getLocalIsoDate(),
       'daily',
     );
+    autoCommitDockedDetail();
   });
   document.getElementById('presetDueNextWeekBtn')?.addEventListener('click', () => {
     (document.getElementById('detailDueDateInput') as HTMLInputElement).value = computeNextDueDate(
       getLocalIsoDate(),
       'weekly',
     );
+    autoCommitDockedDetail();
   });
   document.getElementById('clearDueDateBtn')?.addEventListener('click', () => {
     (document.getElementById('detailDueDateInput') as HTMLInputElement).value = '';
+    autoCommitDockedDetail();
   });
   document.getElementById('detailReminderInput')?.addEventListener('change', (event) => {
     if ((event.target as HTMLInputElement).value) {
@@ -4514,20 +4845,24 @@ function initApp(initialLocale: SupportedLocale): void {
     (document.getElementById('detailReminderInput') as HTMLInputElement).value =
       computeSnoozedReminderIso(Date.now(), 'plus-1h');
     requestReminderPermissionOnGesture();
+    autoCommitDockedDetail();
   });
   document.getElementById('presetRemTodayBtn')?.addEventListener('click', () => {
     (document.getElementById('detailReminderInput') as HTMLInputElement).value =
       `${getLocalIsoDate()}T18:00`;
     requestReminderPermissionOnGesture();
+    autoCommitDockedDetail();
   });
   document.getElementById('presetRemTomorrowBtn')?.addEventListener('click', () => {
     const tomorrow = computeNextDueDate(getLocalIsoDate(), 'daily');
     (document.getElementById('detailReminderInput') as HTMLInputElement).value =
       `${tomorrow}T09:00`;
     requestReminderPermissionOnGesture();
+    autoCommitDockedDetail();
   });
   document.getElementById('clearReminderBtn')?.addEventListener('click', () => {
     (document.getElementById('detailReminderInput') as HTMLInputElement).value = '';
+    autoCommitDockedDetail();
   });
 
   document.getElementById('detailRecurrenceSelect')?.addEventListener('change', () => {
@@ -4550,16 +4885,46 @@ function initApp(initialLocale: SupportedLocale): void {
     event.preventDefault();
     if (!editingTaskId) return;
     commitTaskDetailEdits();
-    editingTaskId = null;
-    void closeTopLayer(taskDialog);
-    render();
+    closeTaskDetailInspector({ skipCommit: true });
   });
 
   taskDialog.addEventListener('close', () => {
-    if (!editingTaskId) return;
+    if (suppressDetailCloseCommit) return;
+    taskDialog.classList.remove('is-docked');
+    appShellEl?.classList.remove('has-detail-pane');
+    if (!editingTaskId) {
+      syncInspectorActiveRows();
+      return;
+    }
     commitTaskDetailEdits();
     editingTaskId = null;
     render();
+  });
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    if (!taskDialog.open || !taskDialog.classList.contains('is-docked')) return;
+    const modalOpen = [
+      shareDialog,
+      renameListDialog,
+      renameFolderDialog,
+      importDialog,
+      settingsDialog,
+      helpDialog,
+      legalDialog,
+      confirmDeleteDialog,
+    ].some((d) => Boolean(d?.open));
+    if (modalOpen) return;
+    event.preventDefault();
+    closeTaskDetailInspector();
+  });
+
+  window.addEventListener('resize', () => {
+    if (taskDialog.open && editingTaskId) {
+      if (isDesktopInspectorViewport() !== taskDialog.classList.contains('is-docked')) {
+        openTaskDetail(editingTaskId);
+      }
+    }
   });
 
   async function triggerLocalBackupDownload(
