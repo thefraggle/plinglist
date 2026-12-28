@@ -2,6 +2,16 @@
 
 All notable changes to **Plinglist** are documented in this file.
 
+## [0.2.3] - 2026-12-28
+
+### Deutsch
+- Stabilere Drei-Spalten-Ansicht auf großen Bildschirmen: Aufgaben wechseln nahtlos im Seitenpanel, ein zweiter Klick schließt die Details sauber, und Tastaturkürzel bleiben aktiv.
+- Korrigierte einzeilige Darstellung der Aufgabenzeilen in Mein Tag sowie sichtbarer Erledigt-Kreis direkt in den Aufgabendetails.
+
+### English
+- Smoother three-column layout on wide screens: switch tasks seamlessly in the side panel, click the active task again to close details cleanly, and keep keyboard shortcuts active.
+- Fixed single-line task row alignment in My Day and visible completion circle inside task details.
+
 ## [0.2.2] - 2026-12-28
 
 ### Deutsch

@@ -106,7 +106,7 @@ docker run -d -p 3001:3001 -v $(pwd)/data:/app/data --name plinglist-app plingli
 ## Documentation & Governance
 
 - [ARCHITECTURE.md](ARCHITECTURE.md) · System diagram, HLC conflict resolution, SQLite WAL schema, and API contract
-- [CHANGELOG.md](CHANGELOG.md) · Release history (`v0.1.0` to `v0.2.2`)
+- [CHANGELOG.md](CHANGELOG.md) · Release history (`v0.1.0` to `v0.2.3`)
 - [CONTRIBUTING.md](CONTRIBUTING.md) · Coding, TDD, and i18n guidelines
 - [SECURITY.md](SECURITY.md) · Vulnerability disclosure policy
 - [TRADEMARK.md](TRADEMARK.md) · Mandatory rebranding policy for forks and public deployments
