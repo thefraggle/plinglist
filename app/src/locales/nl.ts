@@ -232,7 +232,7 @@ const nl: TranslationDictionary = {
   'sync.error': 'Synchronisatie gepauzeerd – controleer verbinding of instellingen',
   'confirm.emptyTrashPrompt': 'Weet je zeker dat je de prullenbak definitief wilt legen? Dit kan niet ongedaan worden gemaakt.',
   'preset.clear': 'Wissen',
-'settings.aboutFooter': 'Plinglist v0.2.1',
+'settings.aboutFooter': 'Plinglist v0.2.2',
   'settings.save': 'Opslaan',
   'confirm.deleteTitle': 'Verwijderen bevestigen',
   'confirm.deleteTaskPrompt': 'Weet je zeker dat je deze taak wilt verwijderen?',

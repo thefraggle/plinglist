@@ -2,6 +2,18 @@
 
 All notable changes to **Plinglist** are documented in this file.
 
+## [0.2.2] - 2026-12-28
+
+### Deutsch
+- Drei-Spalten-Ansicht auf großen Bildschirmen: Aufgabendetails öffnen sich direkt neben der Liste und speichern Änderungen beim Aufgabenwechsel automatisch.
+- Klarere Vorschläge in Mein Tag: Überfällige und heute fällige Aufgaben werden sofort als Zähler angezeigt und lassen sich gesammelt übernehmen.
+- Direktes Abhaken in den Details und mehrzeiliges Einfügen von Teilschritten.
+
+### English
+- Three-column layout on wide screens: task details open right next to your list and save changes automatically as you switch between tasks.
+- Clearer suggestions in My Day: overdue and due-today tasks are highlighted with instant counts and one-tap bulk add.
+- Check off tasks directly inside task details and paste multi-line checklists as subtasks at once.
+
 ## [0.2.1] - 2026-12-23
 
 ### Deutsch

@@ -232,7 +232,7 @@ const fr: TranslationDictionary = {
   'sync.error': 'Synchronisation en pause – vérifiez la connexion ou les paramètres',
   'confirm.emptyTrashPrompt': 'Voulez-vous vraiment vider la corbeille définitivement ? Cette action est irréversible.',
   'preset.clear': 'Effacer',
-'settings.aboutFooter': 'Plinglist v0.2.1',
+'settings.aboutFooter': 'Plinglist v0.2.2',
   'settings.save': 'Enregistrer',
   'confirm.deleteTitle': 'Confirmer la suppression',
   'confirm.deleteTaskPrompt': 'Voulez-vous vraiment supprimer cette tâche ?',
