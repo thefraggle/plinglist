@@ -2680,7 +2680,16 @@ a.link-inline:hover {
   background-color: color-mix(in srgb, var(--brand-soft) 50%, var(--bg-surface));
 }
 
+#taskDetailDialog.is-docked,
+#taskDetailDialog.is-docked::backdrop {
+  transition: none !important;
+}
+
 @media (min-width: 1080px) {
+  #taskDetailDialog {
+    transition: none;
+  }
+
   .app-shell.has-detail-pane {
     grid-template-columns: 17.5rem minmax(0, 1fr) clamp(20rem, 28vw, 23.5rem);
   }

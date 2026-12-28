@@ -2661,23 +2661,21 @@ function initApp(initialLocale: SupportedLocale): void {
 
       if (editingTaskId && !store.tasks.some((item) => item.id === editingTaskId && item.deletedAt === null)) {
         editingTaskId = null;
-        taskDialog.classList.remove('is-docked');
-        taskDialog.setAttribute('closedby', 'any');
-        appShellEl?.classList.remove('has-detail-pane');
-        if (taskDialog.open) {
-          suppressDetailCloseCommit = true;
-          taskDialog.close();
-          suppressDetailCloseCommit = false;
+        if (taskDialog.classList.contains('is-docked')) {
+          closeDockedTaskDialog();
+        } else {
+          taskDialog.setAttribute('closedby', 'any');
+          appShellEl?.classList.remove('has-detail-pane');
+          if (taskDialog.open) {
+            suppressDetailCloseCommit = true;
+            taskDialog.close();
+            suppressDetailCloseCommit = false;
+          }
         }
       } else if (taskDialog.open && taskDialog.classList.contains('is-docked')) {
         commitTaskDetailEdits();
         editingTaskId = null;
-        taskDialog.classList.remove('is-docked');
-        taskDialog.setAttribute('closedby', 'any');
-        appShellEl?.classList.remove('has-detail-pane');
-        suppressDetailCloseCommit = true;
-        taskDialog.close();
-        suppressDetailCloseCommit = false;
+        closeDockedTaskDialog();
       }
 
     const activeListEl = document.getElementById('activeTasksList') as HTMLUListElement;
@@ -2842,12 +2840,15 @@ function initApp(initialLocale: SupportedLocale): void {
 
     if (editingTaskId && !store.tasks.some((item) => item.id === editingTaskId && item.deletedAt === null)) {
       editingTaskId = null;
-      taskDialog.classList.remove('is-docked');
-      appShellEl?.classList.remove('has-detail-pane');
-      if (taskDialog.open) {
-        suppressDetailCloseCommit = true;
-        taskDialog.close();
-        suppressDetailCloseCommit = false;
+      if (taskDialog.classList.contains('is-docked')) {
+        closeDockedTaskDialog();
+      } else {
+        appShellEl?.classList.remove('has-detail-pane');
+        if (taskDialog.open) {
+          suppressDetailCloseCommit = true;
+          taskDialog.close();
+          suppressDetailCloseCommit = false;
+        }
       }
     }
 
@@ -3085,21 +3086,33 @@ function initApp(initialLocale: SupportedLocale): void {
     });
   }
 
+  function closeDockedTaskDialog(): void {
+    if (taskDialog.open) {
+      suppressDetailCloseCommit = true;
+      taskDialog.close();
+      suppressDetailCloseCommit = false;
+      if (typeof window.getComputedStyle === 'function') {
+        void window.getComputedStyle(taskDialog).display;
+      }
+    }
+    taskDialog.classList.remove('is-docked');
+    taskDialog.setAttribute('closedby', 'any');
+    appShellEl?.classList.remove('has-detail-pane');
+  }
+
   function closeTaskDetailInspector(options?: { skipCommit?: boolean }): void {
     if (!options?.skipCommit && editingTaskId) {
       commitTaskDetailEdits();
     }
     editingTaskId = null;
     const wasDocked = taskDialog.classList.contains('is-docked');
-    taskDialog.classList.remove('is-docked');
-    taskDialog.setAttribute('closedby', 'any');
-    appShellEl?.classList.remove('has-detail-pane');
-    if (taskDialog.open) {
-      if (wasDocked) {
-        suppressDetailCloseCommit = true;
-        taskDialog.close();
-        suppressDetailCloseCommit = false;
-      } else {
+    if (wasDocked) {
+      closeDockedTaskDialog();
+    } else {
+      taskDialog.classList.remove('is-docked');
+      taskDialog.setAttribute('closedby', 'any');
+      appShellEl?.classList.remove('has-detail-pane');
+      if (taskDialog.open) {
         void closeTopLayer(taskDialog);
       }
     }
@@ -3345,14 +3358,12 @@ function initApp(initialLocale: SupportedLocale): void {
       }
       render();
     } else {
-      if (taskDialog.open && taskDialog.classList.contains('is-docked')) {
-        suppressDetailCloseCommit = true;
-        taskDialog.close();
-        suppressDetailCloseCommit = false;
+      if (taskDialog.classList.contains('is-docked')) {
+        closeDockedTaskDialog();
+      } else {
+        taskDialog.setAttribute('closedby', 'any');
+        appShellEl?.classList.remove('has-detail-pane');
       }
-      taskDialog.setAttribute('closedby', 'any');
-      taskDialog.classList.remove('is-docked');
-      appShellEl?.classList.remove('has-detail-pane');
       if (!taskDialog.open) {
         taskDialog.showModal();
       }

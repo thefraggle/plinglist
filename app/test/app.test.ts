@@ -3698,5 +3698,11 @@ test('detail complete toggle, step multi-line paste, my-day quick-remove, and de
   assert.match(stylesCss, /\.task-trailing-actions/);
   assert.match(stylesCss, /\.task-row\.has-leading-control/);
   assert.match(stylesCss, /\.task-check-btn\.is-completed \.task-check-circle/);
+  assert.match(stylesCss, /#taskDetailDialog\.is-docked[\s\S]{0,120}transition:\s*none/);
+  assert.match(stylesCss, /@media\s*\(min-width:\s*1080px\)\s*\{[\s\S]{0,160}#taskDetailDialog\s*\{[^}]*transition:\s*none/);
   assert.match(webAppSrc, /dialog\[open\]:not\(\.is-docked\)/);
+  assert.match(
+    webAppSrc,
+    /function closeDockedTaskDialog\(\)[\s\S]{0,260}taskDialog\.close\(\)[\s\S]{0,260}taskDialog\.classList\.remove\('is-docked'\)/,
+  );
 });
