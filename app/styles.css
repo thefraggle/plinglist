@@ -1153,6 +1153,11 @@ textarea:disabled {
   gap: 0.35rem;
 }
 
+.task-row.has-leading-control {
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  gap: 0.35rem;
+}
+
 .drag-handle {
   display: inline-grid;
   place-items: center;
@@ -1220,7 +1225,12 @@ textarea:disabled {
   border-color: var(--brand);
 }
 
-.task-row.is-completed .task-check-circle {
+.task-check-btn:active:not(:disabled) .task-check-circle {
+  transform: scale(0.93);
+}
+
+.task-row.is-completed .task-check-circle,
+.task-check-btn.is-completed .task-check-circle {
   background-color: var(--brand);
   color: var(--brand-ink);
   border-color: var(--brand);
@@ -2615,6 +2625,13 @@ a.link-inline:hover {
   margin: 0;
 }
 
+.task-trailing-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.1rem;
+  flex-shrink: 0;
+}
+
 .task-remove-myday-btn {
   flex-shrink: 0;
   min-width: 2.25rem;
@@ -2668,6 +2685,10 @@ a.link-inline:hover {
     grid-template-columns: 17.5rem minmax(0, 1fr) clamp(20rem, 28vw, 23.5rem);
   }
 
+  .app-shell.has-detail-pane .main-view {
+    padding-inline: clamp(1.1rem, 2vw, 2.25rem);
+  }
+
   #taskDetailDialog.is-docked {
     position: sticky;
     top: 0;
@@ -2686,13 +2707,23 @@ a.link-inline:hover {
     z-index: 1;
   }
 
+  #taskDetailDialog.is-docked .dialog-header {
+    padding-top: calc(1.05rem + env(safe-area-inset-top, 0px));
+  }
+
+  #taskDetailDialog.is-docked .dialog-shell {
+    padding-right: calc(1.15rem + env(safe-area-inset-right, 0px));
+    padding-bottom: calc(1.15rem + env(safe-area-inset-bottom, 0px));
+  }
+
   #taskDetailDialog.is-docked .form-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .task-remove-myday-btn {
+  .task-remove-myday-btn,
+  .task-check-circle {
     transition: none;
   }
 }

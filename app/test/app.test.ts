@@ -2719,17 +2719,29 @@ test('initApp renders My Day, Trash -> My Day transitions, All grouping, copy ac
     const inspectorList = inspectorDom.elementsById.get('activeTasksList')!;
     const rows = inspectorList.querySelectorAll('.task-row');
     assert.equal(rows.length >= 2, true);
+    for (const row of rows) {
+      const trailing = row.querySelector('.task-trailing-actions');
+      assert.ok(trailing, 'Expected .task-trailing-actions wrapper on .task-row');
+      assert.equal(row.children.length <= 4, true, 'Expected at most 4 grid children on .task-row');
+    }
 
     rows[0].querySelector('.task-main-btn')!.click();
     const taskDialog = inspectorDom.elementsById.get('taskDetailDialog')!;
     const appShell = inspectorDom.mockDoc.querySelector('.app-shell')!;
     assert.equal(taskDialog.open, true);
     assert.equal(taskDialog.classList.contains('is-docked'), true);
+    assert.equal(taskDialog.getAttribute('closedby'), 'none');
     assert.equal(appShell.classList.contains('has-detail-pane'), true);
     assert.equal(
       inspectorList.querySelectorAll('.task-row')[0].classList.contains('is-inspector-active'),
       true,
     );
+
+    // Simulate Chromium closedby async close-event race while taskDialog remains open
+    taskDialog.dispatchEvent({ type: 'close' });
+    assert.equal(taskDialog.open, true);
+    assert.equal(taskDialog.classList.contains('is-docked'), true);
+    assert.equal(appShell.classList.contains('has-detail-pane'), true);
 
     const newStepInput = inspectorDom.elementsById.get('detailNewStepInput')!;
     newStepInput.dispatchEvent({
@@ -2749,17 +2761,36 @@ test('initApp renders My Day, Trash -> My Day transitions, All grouping, copy ac
       updatedRows.some((r) => r.querySelector('.task-title')?.textContent === 'Updated First Task'),
       true,
     );
-    assert.equal(
-      updatedRows
-        .find((r) => r.querySelector('.task-title')?.textContent !== 'Updated First Task')
-        ?.classList.contains('is-inspector-active'),
-      true,
-    );
+    const activeRow = updatedRows.find(
+      (r) => r.querySelector('.task-title')?.textContent !== 'Updated First Task',
+    )!;
+    assert.equal(activeRow.classList.contains('is-inspector-active'), true);
+
+    // Clicking the already-active row a second time in docked mode toggles inspector closed
+    activeRow.querySelector('.task-main-btn')!.click();
+    assert.equal(taskDialog.open, false);
+    assert.equal(taskDialog.classList.contains('is-docked'), false);
+    assert.equal(appShell.classList.contains('has-detail-pane'), false);
+
+    // Re-open active row and verify row star toggle syncs detailStarBtn + detailCompleteBtn circle
+    inspectorList.querySelectorAll('.task-row')[0].querySelector('.task-main-btn')!.click();
+    assert.equal(taskDialog.open, true);
+    assert.equal(taskDialog.classList.contains('is-docked'), true);
+
+    const detailStarBtn = inspectorDom.elementsById.get('detailStarBtn')!;
+    const initialDetailStar = detailStarBtn.getAttribute('aria-pressed');
+    inspectorList.querySelectorAll('.task-row')[0].querySelector('.task-star-btn')!.click();
+    assert.notEqual(detailStarBtn.getAttribute('aria-pressed'), initialDetailStar);
 
     const detailCompleteBtn = inspectorDom.elementsById.get('detailCompleteBtn')!;
+    const detailCircle = detailCompleteBtn.querySelector('.task-check-circle');
+    assert.ok(detailCircle, 'Expected .task-check-circle inside #detailCompleteBtn');
     assert.equal(detailCompleteBtn.getAttribute('aria-pressed'), 'false');
     detailCompleteBtn.click();
     assert.equal(detailCompleteBtn.getAttribute('aria-pressed'), 'true');
+    assert.equal(detailCompleteBtn.classList.contains('is-completed'), true);
+    assert.ok(detailCompleteBtn.querySelector('.task-check-circle'), 'Expected .task-check-circle preserved');
+    assert.equal(detailCompleteBtn.querySelector('.task-check-circle')!.textContent, '✓');
 
     (inspectorDom.mockDoc as { dispatchEvent: (ev: any) => void }).dispatchEvent({
       type: 'keydown',
@@ -2780,6 +2811,7 @@ test('initApp renders My Day, Trash -> My Day transitions, All grouping, copy ac
     inspectorList.querySelectorAll('.task-row')[0].querySelector('.task-main-btn')!.click();
     assert.equal(taskDialog.open, true);
     assert.equal(taskDialog.classList.contains('is-docked'), false);
+    assert.equal(taskDialog.getAttribute('closedby'), 'any');
     assert.equal(appShell.classList.contains('has-detail-pane'), false);
 
     for (const fn of dom.windowListeners.get('pagehide') ?? []) fn({});
@@ -3655,11 +3687,16 @@ test('importer dialog includes clickable Microsoft export links and web-app wire
 test('detail complete toggle, step multi-line paste, my-day quick-remove, and desktop 3-pane inspector markup', () => {
   const indexHtml = fs.readFileSync(path.resolve('app/index.html'), 'utf8');
   const stylesCss = fs.readFileSync(path.resolve('app/styles.css'), 'utf8');
-  assert.match(indexHtml, /id="detailCompleteBtn"/);
+  const webAppSrc = fs.readFileSync(path.resolve('app/src/web-app.ts'), 'utf8');
+  assert.match(indexHtml, /id="detailCompleteBtn"[\s\S]{0,300}<span class="task-check-circle"/);
   assert.match(indexHtml, /id="detailStepsCount"/);
   assert.match(indexHtml, /id="suggestionsBreakdown"/);
   assert.match(stylesCss, /\.app-shell\.has-detail-pane/);
   assert.match(stylesCss, /#taskDetailDialog\.is-docked/);
   assert.match(stylesCss, /\.task-row\.is-inspector-active/);
   assert.match(stylesCss, /\.task-remove-myday-btn/);
+  assert.match(stylesCss, /\.task-trailing-actions/);
+  assert.match(stylesCss, /\.task-row\.has-leading-control/);
+  assert.match(stylesCss, /\.task-check-btn\.is-completed \.task-check-circle/);
+  assert.match(webAppSrc, /dialog\[open\]:not\(\.is-docked\)/);
 });

@@ -529,6 +529,9 @@ function initApp(initialLocale: SupportedLocale): void {
   sidebar.addEventListener('touchend', onDrawerTouchEnd, { passive: true });
   sidebarBackdrop.addEventListener('touchstart', onDrawerTouchStart, { passive: true });
   sidebarBackdrop.addEventListener('touchend', onDrawerTouchEnd, { passive: true });
+  const hasBlockingModalOpen = (): boolean =>
+    Boolean(document.querySelector('dialog[open]:not(.is-docked)'));
+
   let edgeSwipeStartX: number | null = null;
   let edgeSwipeStartY: number | null = null;
   document.addEventListener(
@@ -537,7 +540,7 @@ function initApp(initialLocale: SupportedLocale): void {
       if (
         sidebar.classList.contains('is-open') ||
         window.innerWidth >= 768 ||
-        document.querySelector('dialog[open]') ||
+        hasBlockingModalOpen() ||
         event.touches.length !== 1
       ) {
         edgeSwipeStartX = null;
@@ -584,7 +587,7 @@ function initApp(initialLocale: SupportedLocale): void {
       closeMobileDrawer();
       return;
     }
-    if (selectionMode && !document.querySelector('dialog[open]')) {
+    if (selectionMode && !hasBlockingModalOpen()) {
       selectionMode = false;
       selectedTaskIds.clear();
       render();
@@ -1382,6 +1385,9 @@ function initApp(initialLocale: SupportedLocale): void {
     if (canDragTask) {
       li.dataset.taskId = task.id;
     }
+    if (!isSuggestion) {
+      li.dataset.inspectorTaskId = task.id;
+    }
 
     if (!isSuggestion && !readOnly && activeView !== 'trash') {
       let swipeStartX: number | null = null;
@@ -1428,7 +1434,7 @@ function initApp(initialLocale: SupportedLocale): void {
             selectionMode ||
             draggedTaskId !== null ||
             sidebar.classList.contains('is-open') ||
-            document.querySelector('dialog[open]') ||
+            hasBlockingModalOpen() ||
             (event.target as HTMLElement | null)?.closest('.drag-handle')
           ) {
             swipeStartX = null;
@@ -1718,7 +1724,10 @@ function initApp(initialLocale: SupportedLocale): void {
       leftBtn.addEventListener('click', () => {
         const wasCompleted = task.completed;
         const prevHistory = task.completionHistory ? [...task.completionHistory] : [];
-        const { nextRecurringTask } = store.toggleTaskCompleted(task.id, getLocalIsoDate());
+        const { completedTask, nextRecurringTask } = store.toggleTaskCompleted(
+          task.id,
+          getLocalIsoDate(),
+        );
         if (!wasCompleted) {
           if (store.soundEnabled) playPlingChime();
           navigator.vibrate?.(15);
@@ -1729,11 +1738,21 @@ function initApp(initialLocale: SupportedLocale): void {
           showUndoToast(
             msg,
             () => {
-              store.undoTaskCompletion(task.id, nextRecurringTask?.id ?? null, prevHistory);
+              const restored = store.undoTaskCompletion(
+                task.id,
+                nextRecurringTask?.id ?? null,
+                prevHistory,
+              );
+              if (restored && editingTaskId === restored.id && taskDialog.open) {
+                syncDetailCompleteButton(restored, store.isReadOnlyList(restored.listId));
+              }
               render();
             },
             3200,
           );
+        }
+        if (editingTaskId === task.id && taskDialog.open) {
+          syncDetailCompleteButton(completedTask, store.isReadOnlyList(completedTask.listId));
         }
         render();
       });
@@ -1755,6 +1774,10 @@ function initApp(initialLocale: SupportedLocale): void {
           selectedTaskIds.add(task.id);
         }
         render();
+        return;
+      }
+      if (editingTaskId === task.id && taskDialog.open && taskDialog.classList.contains('is-docked')) {
+        closeTaskDetailInspector();
         return;
       }
       openTaskDetail(task.id);
@@ -1855,7 +1878,13 @@ function initApp(initialLocale: SupportedLocale): void {
     starBtn.disabled = readOnly;
     setStarButtonState(starBtn, task.starred);
     starBtn.addEventListener('click', () => {
-      store.toggleTaskStarred(task.id);
+      const updated = store.toggleTaskStarred(task.id);
+      if (editingTaskId === task.id && taskDialog.open) {
+        const detailStarBtn = document.getElementById('detailStarBtn') as HTMLButtonElement | null;
+        if (detailStarBtn) {
+          setDetailStarButtonState(detailStarBtn, updated.starred, store.locale);
+        }
+      }
       render();
     });
 
@@ -1911,16 +1940,19 @@ function initApp(initialLocale: SupportedLocale): void {
       });
     }
 
-    if (selectCheckbox) {
-      li.append(selectCheckbox, leftBtn, mainCol, starBtn);
-    } else if (taskDragHandle && removeMyDayBtn) {
-      li.append(taskDragHandle, leftBtn, mainCol, removeMyDayBtn, starBtn);
-    } else if (taskDragHandle) {
-      li.append(taskDragHandle, leftBtn, mainCol, starBtn);
-    } else if (removeMyDayBtn) {
-      li.append(leftBtn, mainCol, removeMyDayBtn, starBtn);
+    const trailingActions = document.createElement('div');
+    trailingActions.className = 'task-trailing-actions';
+    if (removeMyDayBtn) {
+      trailingActions.append(removeMyDayBtn, starBtn);
     } else {
-      li.append(leftBtn, mainCol, starBtn);
+      trailingActions.append(starBtn);
+    }
+    const leadingControl = selectCheckbox ?? taskDragHandle;
+    li.classList.toggle('has-leading-control', Boolean(leadingControl));
+    if (leadingControl) {
+      li.append(leadingControl, leftBtn, mainCol, trailingActions);
+    } else {
+      li.append(leftBtn, mainCol, trailingActions);
     }
     return li;
   }
@@ -2332,6 +2364,9 @@ function initApp(initialLocale: SupportedLocale): void {
           suppressNextListClick = false;
           return;
         }
+        if (taskDialog.open && taskDialog.classList.contains('is-docked')) {
+          closeTaskDetailInspector();
+        }
         activeView = 'lists';
         activeListId = list.id;
         closeMobileDrawer();
@@ -2625,15 +2660,25 @@ function initApp(initialLocale: SupportedLocale): void {
         : deletedTasks;
 
       if (editingTaskId && !store.tasks.some((item) => item.id === editingTaskId && item.deletedAt === null)) {
-      editingTaskId = null;
-      taskDialog.classList.remove('is-docked');
-      appShellEl?.classList.remove('has-detail-pane');
-      if (taskDialog.open) {
+        editingTaskId = null;
+        taskDialog.classList.remove('is-docked');
+        taskDialog.setAttribute('closedby', 'any');
+        appShellEl?.classList.remove('has-detail-pane');
+        if (taskDialog.open) {
+          suppressDetailCloseCommit = true;
+          taskDialog.close();
+          suppressDetailCloseCommit = false;
+        }
+      } else if (taskDialog.open && taskDialog.classList.contains('is-docked')) {
+        commitTaskDetailEdits();
+        editingTaskId = null;
+        taskDialog.classList.remove('is-docked');
+        taskDialog.setAttribute('closedby', 'any');
+        appShellEl?.classList.remove('has-detail-pane');
         suppressDetailCloseCommit = true;
         taskDialog.close();
         suppressDetailCloseCommit = false;
       }
-    }
 
     const activeListEl = document.getElementById('activeTasksList') as HTMLUListElement;
       const trashRows: HTMLLIElement[] = [
@@ -3032,8 +3077,11 @@ function initApp(initialLocale: SupportedLocale): void {
 
   function syncInspectorActiveRows(): void {
     const activeId = editingTaskId && taskDialog.open ? editingTaskId : null;
-    document.querySelectorAll<HTMLElement>('.task-row[data-task-id]').forEach((row) => {
-      row.classList.toggle('is-inspector-active', Boolean(activeId && row.dataset.taskId === activeId));
+    document.querySelectorAll<HTMLElement>('.task-row[data-inspector-task-id]').forEach((row) => {
+      row.classList.toggle(
+        'is-inspector-active',
+        Boolean(activeId && row.dataset.inspectorTaskId === activeId),
+      );
     });
   }
 
@@ -3044,6 +3092,7 @@ function initApp(initialLocale: SupportedLocale): void {
     editingTaskId = null;
     const wasDocked = taskDialog.classList.contains('is-docked');
     taskDialog.classList.remove('is-docked');
+    taskDialog.setAttribute('closedby', 'any');
     appShellEl?.classList.remove('has-detail-pane');
     if (taskDialog.open) {
       if (wasDocked) {
@@ -3063,7 +3112,14 @@ function initApp(initialLocale: SupportedLocale): void {
     completeBtn.disabled = readOnly;
     completeBtn.setAttribute('aria-pressed', String(task.completed));
     completeBtn.classList.toggle('is-completed', task.completed);
-    completeBtn.textContent = task.completed ? '✓' : '';
+    let circle = completeBtn.querySelector<HTMLSpanElement>('.task-check-circle');
+    if (!circle) {
+      circle = document.createElement('span');
+      circle.className = 'task-check-circle';
+      circle.setAttribute('aria-hidden', 'true');
+      completeBtn.replaceChildren(circle);
+    }
+    circle.textContent = task.completed ? '✓' : '';
     completeBtn.setAttribute('aria-label', t(store.locale, 'task.completeAria'));
     completeBtn.title = t(store.locale, 'task.completeAria');
   }
@@ -3277,6 +3333,7 @@ function initApp(initialLocale: SupportedLocale): void {
         taskDialog.close();
         suppressDetailCloseCommit = false;
       }
+      taskDialog.setAttribute('closedby', 'none');
       taskDialog.classList.add('is-docked');
       appShellEl?.classList.add('has-detail-pane');
       if (!taskDialog.open) {
@@ -3293,6 +3350,7 @@ function initApp(initialLocale: SupportedLocale): void {
         taskDialog.close();
         suppressDetailCloseCommit = false;
       }
+      taskDialog.setAttribute('closedby', 'any');
       taskDialog.classList.remove('is-docked');
       appShellEl?.classList.remove('has-detail-pane');
       if (!taskDialog.open) {
@@ -3304,6 +3362,9 @@ function initApp(initialLocale: SupportedLocale): void {
 
   document.querySelectorAll<HTMLButtonElement>('.sidebar .nav-item[data-view]').forEach((btn) => {
     btn.addEventListener('click', () => {
+      if (taskDialog.open && taskDialog.classList.contains('is-docked')) {
+        closeTaskDetailInspector();
+      }
       activeView = btn.dataset.view as SmartViewId;
       closeMobileDrawer();
       render();
@@ -3312,6 +3373,9 @@ function initApp(initialLocale: SupportedLocale): void {
 
   document.querySelectorAll<HTMLButtonElement>('[data-mobile-view]').forEach((btn) => {
     btn.addEventListener('click', () => {
+      if (taskDialog.open && taskDialog.classList.contains('is-docked')) {
+        closeTaskDetailInspector();
+      }
       activeView = btn.dataset.mobileView as SmartViewId;
       closeMobileDrawer();
       render();
@@ -3431,7 +3495,7 @@ function initApp(initialLocale: SupportedLocale): void {
   });
 
   window.addEventListener('keydown', (event) => {
-    if (document.querySelector('dialog[open]')) return;
+    if (hasBlockingModalOpen()) return;
     const activeEl = document.activeElement;
     const isTypingInField =
       activeEl instanceof HTMLInputElement ||
@@ -3450,6 +3514,9 @@ function initApp(initialLocale: SupportedLocale): void {
       };
       if (event.key in viewByDigit) {
         event.preventDefault();
+        if (taskDialog.open && taskDialog.classList.contains('is-docked')) {
+          closeTaskDetailInspector();
+        }
         activeView = viewByDigit[event.key];
         closeMobileDrawer();
         render();
@@ -4236,6 +4303,9 @@ function initApp(initialLocale: SupportedLocale): void {
 
   document.getElementById('toggleSelectModeBtn')?.addEventListener('click', () => {
     selectionMode = !selectionMode;
+    if (selectionMode && taskDialog.open && taskDialog.classList.contains('is-docked')) {
+      closeTaskDetailInspector();
+    }
     if (!selectionMode) {
       selectedTaskIds.clear();
     }
@@ -4889,8 +4959,9 @@ function initApp(initialLocale: SupportedLocale): void {
   });
 
   taskDialog.addEventListener('close', () => {
-    if (suppressDetailCloseCommit) return;
+    if (suppressDetailCloseCommit || taskDialog.open) return;
     taskDialog.classList.remove('is-docked');
+    taskDialog.setAttribute('closedby', 'any');
     appShellEl?.classList.remove('has-detail-pane');
     if (!editingTaskId) {
       syncInspectorActiveRows();
@@ -5731,7 +5802,11 @@ function initApp(initialLocale: SupportedLocale): void {
       helpDialog,
       legalDialog,
     ]) {
-      if (dlg?.open) void closeTopLayer(dlg);
+      if (dlg === taskDialog && dlg?.open && dlg.classList.contains('is-docked')) {
+        closeTaskDetailInspector();
+      } else if (dlg?.open) {
+        void closeTopLayer(dlg);
+      }
     }
     if (headerOverflowGroupEl?.classList.contains('is-open')) {
       closeHeaderOverflowMenu();
@@ -5858,7 +5933,11 @@ function initApp(initialLocale: SupportedLocale): void {
     ].filter((dlg): dlg is HTMLDialogElement => Boolean(dlg));
     const topmostOpen = openDialogOrder.find((dlg) => dlg.open);
     if (topmostOpen) {
-      void closeTopLayer(topmostOpen);
+      if (topmostOpen === taskDialog && taskDialog.classList.contains('is-docked')) {
+        closeTaskDetailInspector();
+      } else {
+        void closeTopLayer(topmostOpen);
+      }
       return true;
     }
     if (headerOverflowGroupEl?.classList.contains('is-open')) {
