@@ -589,33 +589,53 @@ jobs:
           const path = require('node:path');
           const { execFileSync } = require('node:child_process');
 
-          function makeJwt() {
+          let cachedToken = null;
+          let cachedTokenRefreshAt = 0;
+
+          function makeJwt(forceRefresh = false) {
             const now = Math.floor(Date.now() / 1000);
+            if (!forceRefresh && cachedToken && now < cachedTokenRefreshAt) {
+              return cachedToken;
+            }
             const b64u = (obj) => Buffer.from(JSON.stringify(obj)).toString('base64url');
             const header = b64u({ alg: 'ES256', kid: process.env.ASC_KEY_ID, typ: 'JWT' });
-            const payload = b64u({ iss: process.env.ASC_ISSUER_ID, iat: now, exp: now + 900, aud: 'appstoreconnect-v1' });
+            const payload = b64u({ iss: process.env.ASC_ISSUER_ID, iat: now - 60, exp: now + 840, aud: 'appstoreconnect-v1' });
             const signingInput = `${header}.${payload}`;
             const sig = crypto.sign('sha256', Buffer.from(signingInput), {
               key: process.env.ASC_API_KEY_P8,
               dsaEncoding: 'ieee-p1363',
             });
-            return `${signingInput}.${sig.toString('base64url')}`;
+            cachedToken = `${signingInput}.${sig.toString('base64url')}`;
+            cachedTokenRefreshAt = now + 600;
+            return cachedToken;
           }
 
           async function asc(method, endpoint, body) {
-            const res = await fetch(`https://api.appstoreconnect.apple.com/v1${endpoint}`, {
-              method,
-              headers: {
-                Authorization: `Bearer ${makeJwt()}`,
-                'Content-Type': 'application/json',
-              },
-              body: body ? JSON.stringify(body) : undefined,
-            });
-            const text = await res.text();
-            if (!res.ok) {
-              throw new Error(`ASC API ${method} ${endpoint} failed (${res.status}): ${text}`);
+            let forceRefresh = false;
+            for (let attempt = 0; attempt < 4; attempt += 1) {
+              const res = await fetch(`https://api.appstoreconnect.apple.com/v1${endpoint}`, {
+                method,
+                headers: {
+                  Authorization: `Bearer ${makeJwt(forceRefresh)}`,
+                  'Content-Type': 'application/json',
+                },
+                body: body ? JSON.stringify(body) : undefined,
+              });
+              forceRefresh = false;
+              const text = await res.text();
+              if (res.ok) {
+                return text ? JSON.parse(text) : {};
+              }
+              if (res.status === 401) {
+                cachedToken = null;
+                forceRefresh = true;
+              }
+              const retryable = res.status === 401 || res.status === 429 || res.status >= 500;
+              if (!retryable || attempt >= 3) {
+                throw new Error(`ASC API ${method} ${endpoint} failed (${res.status}): ${text}`);
+              }
+              await new Promise((resolve) => setTimeout(resolve, 1000 * 2 ** attempt));
             }
-            return text ? JSON.parse(text) : {};
           }
 
           async function ensureAssociatedDomainsCapability(bundleResourceId) {
