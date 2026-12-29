@@ -3,8 +3,11 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import {
   MERGEABLE_FIELDS,
+  compareHlc,
   deriveSyncTopic,
   formatHlc,
+  mergeTaskLww,
+  parseHlc,
   type TaskItem,
 } from '../../packages/core/src/index.ts';
 import {
@@ -1807,5 +1810,191 @@ test('server handles malformed snapshots JSON without crashing, rejects far-futu
       server.close((err) => (err ? reject(err) : resolve())),
     );
     repo.close();
+  }
+});
+
+test('cleanupExpiredData preserves HLC monotonicity across drifted client clocks and fieldHlcs so delta pulls and LWW scrubbing succeed', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'plinglist-ret-hlc-'));
+  const dbPath = path.join(tmpDir, 'sync.db');
+  const nowMs = Date.now();
+  const tenDaysAgoIso = new Date(nowMs - 10 * 86_400_000).toISOString();
+  const syncKey = 'pling-ret-hlc-monotonic';
+  const listId = 'list-ret-hlc';
+
+  const repo1 = new SqliteSyncRepository(dbPath);
+  let repo2: SqliteSyncRepository | undefined;
+  try {
+    const hList = formatHlc(nowMs - 5000, 0, 'aa-client');
+    const hDriftedTask = formatHlc(nowMs + 12 * 3_600_000, 5, 'zz-client');
+    const hDriftedFieldTitle = formatHlc(nowMs + 18 * 3_600_000, 2, 'zz-client');
+    const hDriftedFieldNote = formatHlc(nowMs + 18 * 3_600_000, 9, 'zz-client');
+    const hOldTask = formatHlc(nowMs - 10 * 86_400_000, 0, 'aa-client');
+    const hActiveDrifted = formatHlc(nowMs + 20 * 3_600_000, 0, 'zz-client');
+
+    await repo1.applyAndPullDeltas({
+      userId: 'u-ret-hlc',
+      syncKey,
+      listIds: [listId],
+      clientLists: [makeList(listId, hList)],
+      clientTasks: [
+        makeTask('task-drifted-fields', hDriftedTask, {
+          listId,
+          title: 'Geheimer Titel',
+          note: 'Geheime Notiz',
+          steps: [{ id: 's1', title: 'Sub', completed: false, position: 0 }],
+          dueDate: '2026-12-20',
+          reminderAt: '2026-12-20T09:00',
+          myDayDate: '2026-12-20',
+          starred: true,
+          assignee: 'Alice',
+          deletedAt: tenDaysAgoIso,
+          fieldHlcs: {
+            title: hDriftedFieldTitle,
+            note: hDriftedFieldNote,
+            steps: hDriftedTask,
+            dueDate: hDriftedTask,
+            reminderAt: hDriftedTask,
+            myDayDate: hDriftedTask,
+            starred: hDriftedTask,
+            assignee: hDriftedTask,
+            deletedAt: hDriftedTask,
+          },
+        }),
+        makeTask('task-old-in-drifted-ws', hOldTask, {
+          listId,
+          title: 'Alter geheimer Titel',
+          note: 'Alte geheime Notiz',
+          steps: [{ id: 's2', title: 'OldSub', completed: false, position: 0 }],
+          starred: true,
+          assignee: 'Bob',
+          deletedAt: tenDaysAgoIso,
+        }),
+        makeTask('task-active-drifted', hActiveDrifted, {
+          listId,
+          title: 'Active drifted task',
+          deletedAt: null,
+        }),
+      ],
+    });
+
+    const preCleanupPull = await repo1.applyAndPullDeltas({
+      userId: 'u-ret-hlc-client',
+      syncKey,
+      listIds: [listId],
+      clientLists: [],
+      clientTasks: [],
+      sinceHlc: null,
+    });
+    const preCleanupCursorHlc = preCleanupPull.cursorHlc!;
+    assert.ok(preCleanupCursorHlc);
+    const localDrifted = preCleanupPull.serverTasks.find((t) => t.id === 'task-drifted-fields')!;
+    const localOldInDriftedWs = preCleanupPull.serverTasks.find(
+      (t) => t.id === 'task-old-in-drifted-ws',
+    )!;
+    assert.ok(localDrifted);
+    assert.ok(localOldInDriftedWs);
+    repo1.close();
+
+    // Simulate cold server restart where serverClock starts at wallMs = 0
+    repo2 = new SqliteSyncRepository(dbPath);
+    const stats = repo2.cleanupExpiredData(nowMs);
+    assert.equal(stats.scrubbedTasks, 2);
+
+    const delta = await repo2.applyAndPullDeltas({
+      userId: 'u-ret-hlc-client',
+      syncKey,
+      listIds: [listId],
+      clientLists: [],
+      clientTasks: [],
+      sinceHlc: preCleanupCursorHlc,
+    });
+    assert.ok(delta.cursorHlc);
+    assert.ok(compareHlc(delta.cursorHlc, preCleanupCursorHlc) > 0);
+
+    const scrubbedDrifted = delta.serverTasks.find((t) => t.id === 'task-drifted-fields');
+    const scrubbedOld = delta.serverTasks.find((t) => t.id === 'task-old-in-drifted-ws');
+    assert.ok(scrubbedDrifted, 'drifted scrubbed tombstone must appear in incremental delta pull');
+    assert.ok(scrubbedOld, 'old scrubbed tombstone in drifted workspace must appear in incremental delta pull');
+    assert.ok(compareHlc(scrubbedDrifted.hlc, preCleanupCursorHlc) > 0);
+    assert.ok(compareHlc(scrubbedOld.hlc, preCleanupCursorHlc) > 0);
+
+    for (const [localTask, serverScrubbed] of [
+      [localDrifted, scrubbedDrifted],
+      [localOldInDriftedWs, scrubbedOld],
+    ] as const) {
+      const merged = mergeTaskLww(localTask, serverScrubbed);
+      assert.equal(merged.title, '');
+      assert.equal(merged.note, '');
+      assert.equal(merged.steps.length, 0);
+      assert.equal(merged.dueDate, null);
+      assert.equal(merged.reminderAt, null);
+      assert.equal(merged.myDayDate, null);
+      assert.equal(merged.starred, false);
+      assert.equal(merged.assignee, null);
+    }
+
+    // Stale client push with un-scrubbed copies must not resurrect scrubbed fields on server
+    await repo2.applyAndPullDeltas({
+      userId: 'u-ret-hlc-client',
+      syncKey,
+      listIds: [listId],
+      clientLists: [],
+      clientTasks: [localDrifted, localOldInDriftedWs],
+    });
+    const afterStalePush = await repo2.applyAndPullDeltas({
+      userId: 'u-ret-hlc-client',
+      syncKey,
+      listIds: [listId],
+      clientLists: [],
+      clientTasks: [],
+      sinceHlc: null,
+    });
+    const serverDriftedAfter = afterStalePush.serverTasks.find(
+      (t) => t.id === 'task-drifted-fields',
+    );
+    const serverOldAfter = afterStalePush.serverTasks.find(
+      (t) => t.id === 'task-old-in-drifted-ws',
+    );
+    assert.equal(serverDriftedAfter?.title, '');
+    assert.equal(serverDriftedAfter?.note, '');
+    assert.equal(serverOldAfter?.title, '');
+    assert.equal(serverOldAfter?.note, '');
+
+    // Explicit future nowMs must be honored by serverClock
+    const futureCleanupMs = nowMs + 30 * 86_400_000;
+    await repo2.applyAndPullDeltas({
+      userId: 'u-ret-hlc-client',
+      syncKey,
+      listIds: [listId],
+      clientLists: [],
+      clientTasks: [
+        makeTask('task-future-nowms', formatHlc(nowMs - 1000, 0, 'aa-client'), {
+          listId,
+          title: 'Future nowMs cleanup',
+          deletedAt: tenDaysAgoIso,
+        }),
+      ],
+    });
+    const stats2 = repo2.cleanupExpiredData(futureCleanupMs);
+    assert.equal(stats2.scrubbedTasks, 1);
+    const afterFuturePull = await repo2.applyAndPullDeltas({
+      userId: 'u-ret-hlc-client',
+      syncKey,
+      listIds: [listId],
+      clientLists: [],
+      clientTasks: [],
+      sinceHlc: null,
+    });
+    const futureScrubbed = afterFuturePull.serverTasks.find((t) => t.id === 'task-future-nowms');
+    assert.ok(futureScrubbed);
+    assert.ok(parseHlc(futureScrubbed.hlc).wallMs >= futureCleanupMs);
+  } finally {
+    try {
+      repo1.close();
+    } catch {
+      // already closed
+    }
+    repo2?.close();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });

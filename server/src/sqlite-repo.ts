@@ -11,6 +11,7 @@ import {
   compareHlc,
   mergeListLww,
   mergeTaskLww,
+  parseHlc,
   type HlcTimestamp,
   type ListAccessRole,
   type TaskItem,
@@ -49,6 +50,21 @@ function chunkIds(ids: readonly string[], size = 900): string[][] {
     chunks.push(ids.slice(i, i + size));
   }
   return chunks;
+}
+
+function pickValidHigherHlc(
+  current: HlcTimestamp | null,
+  candidate: unknown,
+): HlcTimestamp | null {
+  if (typeof candidate !== 'string' || candidate.length === 0) {
+    return current;
+  }
+  try {
+    parseHlc(candidate);
+  } catch {
+    return current;
+  }
+  return pickHigherHlc(current, candidate);
 }
 
 interface StoredListRow {
@@ -1019,6 +1035,55 @@ export class SqliteSyncRepository implements SyncRepository {
         'UPDATE tasks SET hlc = ?, payload_json = ? WHERE id = ?',
       );
       const deleteTaskStmt = this.db.prepare('DELETE FROM tasks WHERE id = ?');
+      const selectListMetaStmt = this.db.prepare(
+        'SELECT owner_sync_key, hlc FROM lists WHERE id = ?',
+      );
+      const selectListMaxTaskHlcStmt = this.db.prepare(
+        'SELECT MAX(hlc) AS max_hlc FROM tasks WHERE list_id = ?',
+      );
+      const selectOwnerMaxListHlcStmt = this.db.prepare(
+        'SELECT MAX(hlc) AS max_hlc FROM lists WHERE owner_sync_key = ?',
+      );
+      const selectOwnerMaxTaskHlcStmt = this.db.prepare(
+        'SELECT MAX(t.hlc) AS max_hlc FROM tasks t JOIN lists l ON l.id = t.list_id WHERE l.owner_sync_key = ?',
+      );
+      const listWatermarkCache = new Map<string, HlcTimestamp | null>();
+      const ownerWatermarkCache = new Map<string, HlcTimestamp | null>();
+
+      const getOwnerWatermarkHlc = (ownerKey: string): HlcTimestamp | null => {
+        if (ownerWatermarkCache.has(ownerKey)) {
+          return ownerWatermarkCache.get(ownerKey) ?? null;
+        }
+        const maxListRow = selectOwnerMaxListHlcStmt.get(ownerKey) as
+          | { max_hlc: string | null }
+          | undefined;
+        const maxTaskRow = selectOwnerMaxTaskHlcStmt.get(ownerKey) as
+          | { max_hlc: string | null }
+          | undefined;
+        let ownerMax = pickValidHigherHlc(null, maxListRow?.max_hlc ?? null);
+        ownerMax = pickValidHigherHlc(ownerMax, maxTaskRow?.max_hlc ?? null);
+        ownerWatermarkCache.set(ownerKey, ownerMax);
+        return ownerMax;
+      };
+
+      const getListWatermarkHlc = (listId: string): HlcTimestamp | null => {
+        if (listWatermarkCache.has(listId)) {
+          return listWatermarkCache.get(listId) ?? null;
+        }
+        const listMeta = selectListMetaStmt.get(listId) as
+          | { owner_sync_key: string | null; hlc: string | null }
+          | undefined;
+        const maxTaskRow = selectListMaxTaskHlcStmt.get(listId) as
+          | { max_hlc: string | null }
+          | undefined;
+        let listMax = pickValidHigherHlc(null, listMeta?.hlc ?? null);
+        listMax = pickValidHigherHlc(listMax, maxTaskRow?.max_hlc ?? null);
+        if (listMeta?.owner_sync_key) {
+          listMax = pickValidHigherHlc(listMax, getOwnerWatermarkHlc(listMeta.owner_sync_key));
+        }
+        listWatermarkCache.set(listId, listMax);
+        return listMax;
+      };
 
       for (const row of deletedTaskRows) {
         const task = JSON.parse(row.payload_json) as TaskItem;
@@ -1034,7 +1099,13 @@ export class SqliteSyncRepository implements SyncRepository {
           continue;
         }
         if (!isScrubbed && deletedMs < trashCutoffMs) {
-          const hlc = this.serverClock.now();
+          let maxTaskHlc = pickValidHigherHlc(getListWatermarkHlc(task.listId), task.hlc);
+          for (const fieldHlc of Object.values(task.fieldHlcs ?? {})) {
+            maxTaskHlc = pickValidHigherHlc(maxTaskHlc, fieldHlc);
+          }
+          const hlc = maxTaskHlc
+            ? this.serverClock.receive(maxTaskHlc, nowMs)
+            : this.serverClock.now(nowMs);
           task.title = '';
           task.note = '';
           task.steps = [];
