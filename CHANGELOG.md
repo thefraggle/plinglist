@@ -2,6 +2,14 @@
 
 All notable changes to **Plinglist** are documented in this file.
 
+## [0.2.5] - 2026-12-29
+
+### Deutsch
+- Zuverlässigere Papierkorb-Bereinigung bei der Synchronisation: Automatisch bereinigte Papierkorb-Einträge werden auch bei abweichenden Geräteuhren zuverlässig auf alle gekoppelten Geräte übertragen.
+
+### English
+- More reliable trash cleanup across synced devices: automatically scrubbed expired trash items now propagate reliably to all paired devices even when device clocks differ.
+
 ## [0.2.4] - 2026-12-28
 
 ### Deutsch

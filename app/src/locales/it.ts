@@ -232,7 +232,7 @@ const it: TranslationDictionary = {
   'sync.error': 'Sincronizzazione in pausa – controlla connessione o impostazioni',
   'confirm.emptyTrashPrompt': 'Vuoi davvero svuotare definitivamente il cestino? L’operazione non può essere annullata.',
   'preset.clear': 'Cancella',
-'settings.aboutFooter': 'Plinglist v0.2.4',
+'settings.aboutFooter': 'Plinglist v0.2.5',
   'settings.save': 'Salva',
   'confirm.deleteTitle': 'Conferma eliminazione',
   'confirm.deleteTaskPrompt': 'Vuoi davvero eliminare questa attività?',
