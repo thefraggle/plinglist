@@ -9,11 +9,15 @@
 
 Plinglist is a fast, local-first, 22-language successor to **Wunderlist** and **Microsoft To Do** (ahead of the June 30, 2027 Microsoft To Do shutdown).
 
-- **Local-First & Real-Time Sync:** Instant startup (`< 200 ms`), synchronous local writes (`localStorage`), deterministic field-level Last-Write-Wins (HLC) delta sync (`lastPushedHlc`) with multi-batch chunking for `> 1,000` lists (`listIds <= 1,000` and scoped `inviteTokens` per batch), `< 1s` SSE live wakeup (`GET /api/v1/events` with SHA-256 capability topic hashing and self-echo suppression), and Network-First `Service Worker` offline support (`sw.js`).
-- **8 Smart & Custom Views (Strict YAGNI):** *My Day / Mein Tag* (midnight reset + auto-collapsing smart suggestions with overdue & due-today counts, 1-click bulk add, and 1-click row remove-from-My-Day), *Starred / Wichtig*, *Planned / Geplant* (grouped Overdue/Today/Tomorrow/Week/Later sections with count badges & recurrences including custom intervals like every `N` days/weeks/months/years), *All / Alle* (grouped by list), *Tasks / Aufgaben*, *Assigned to me / Mir zugewiesen* (incl. inline `@name` quick-add), *Custom & Shared Lists* (`?join=`, grouped in folders with per-device Work/Personal folder focus in smart views, 1-click Markdown checklist copy, 15-minute in-place recently-completed visibility on shared lists, newest-first completed sorting with relative timestamps, sortable & duplicable), and *7-Day Trash / Papierkorb*, plus a responsive 3-pane desktop task detail inspector (`>= 1080px`) with live auto-save and direct completion toggle, dismissable quick-add repeat suggestions (`×` chip dismiss), inline step editing with progress counter & multi-line subtask paste, reminder snooze (`+1h`, `Tomorrow 09:00`), mobile task swipe gestures with live icon indicators (right for My Day/Tomorrow, left to Trash with undo) & touch long-press multi-select, `#hashtags`, `/list` inline list targeting + quick-add list picker, trailing inline due dates & reminder times (`today`/`heute`, `tomorrow 09:00`/`morgen 09:00`, `15.01.`, `jan 15`, `YYYY-MM-DD`), debounced live search (`?q=`), Home-screen/PWA & native quick actions (`?action=new&title=...&due=...&starred=1`, `plinglist://new?...`, `?action=search`), desktop shortcuts (`n`, `1`–`5`, `?`, `/`, `Cmd/Ctrl+K`), and URL state (`?view=`).
-- **Zero-Auth Device Pairing & GDPR Privacy:** Pair devices via Sync-Key (`?pair=`), toggleable Cloud Sync (optional `Local-Only` mode), 7-day trash before automatic client & server GDPR tombstone content scrubbing (or immediate empty/delete), 90-day tombstone purge, 30-day workspace snapshot pruning, and 1-click workspace erasure (`DELETE /api/v1/sync`).
-- **1-Click Migration & Zero Lock-In Backup:** Built-in importers for **Wunderlist (JSON, incl. folders)** and **Microsoft To Do (JSON & CSV)**, plus **1-click local JSON & CSV backup export** with lossless re-import.
-- **Open Core, Web/PWA & Native Apple / Android / Windows Ready:** Defaults to same-origin sync (`getDefaultServerUrl()`) or a configurable custom `Server URL` via `docker compose` (SQLite WAL), plus Capacitor 7 packaging (`de.goork.plinglist`), Tauri v2 Windows desktop shell (`src-tauri/`), local background reminder notifications, Universal Links / Android App Links / `plinglist://` deep links (`/.well-known/`), and automated `v*` tag workflows for iOS, iPadOS, macOS (Mac Catalyst), Android, and Windows. Live on [Google Play for Android](https://play.google.com/store/apps/details?id=de.goork.plinglist), the [Apple App Store for iOS, iPadOS & macOS](https://apps.apple.com/us/app/plinglist-to-do-checklist/id6839056838), and the [Microsoft Store for Windows](https://apps.microsoft.com/store/detail/9PMXSLWXSQ8J?cid=DevShareMCLPCS).
+**Live:** [Web / PWA (`plinglist.app`)](https://plinglist.app) · [Website & Guide (`plinglist.com`)](https://plinglist.com) · [Google Play](https://play.google.com/store/apps/details?id=de.goork.plinglist) · [Apple App Store (iOS, iPadOS & macOS)](https://apps.apple.com/us/app/plinglist-to-do-checklist/id6839056838) · [Microsoft Store (Windows)](https://apps.microsoft.com/store/detail/9PMXSLWXSQ8J?cid=DevShareMCLPCS)
+
+- **Local-First & Real-Time Sync:** Instant startup (`< 200 ms`), synchronous local writes, deterministic field-level Last-Write-Wins (HLC) delta sync (including large workspaces with `> 1,000` lists), `< 1s` SSE live wakeup (`GET /api/v1/events` with SHA-256 topic hashing), and offline Service Worker support.
+- **Focused Views & Fast Task Entry (Strict YAGNI):**
+  - *8 Views:* **My Day** (midnight reset, smart overdue/due-today suggestions with 1-click bulk add), **Starred**, **Planned** (grouped time sections & custom recurrence intervals), **All**, **Tasks**, **Assigned to me** (`@name`), **Custom & Shared Lists** (`?join=` editor/read-only links, 1-level folders, per-device folder focus, Markdown checklist copy), and **7-Day Trash**.
+  - *Ergonomics:* Responsive 3-pane desktop detail inspector (`>= 1080px`) with auto-save, multi-line checklist/subtask paste, inline quick-add parsing (`#tags`, `/list`, `@assignee`, short dates & reminder times like `tomorrow 09:00` / `15.01.`), mobile swipe gestures & touch multi-select, reminder snooze, accent-tolerant live search, and keyboard shortcuts (`n`, `1`–`5`, `/`, `Cmd/Ctrl+K`, `?`).
+- **Zero-Auth Pairing & GDPR Privacy:** Pair devices via 96-bit Sync-Key (`?pair=`), optional `Local-Only` mode, 7-day trash before automatic client & server content scrubbing, 90-day tombstone purge, 30-day compressed workspace snapshots, and 1-click workspace erasure (`DELETE /api/v1/sync`).
+- **1-Click Migration & Zero Lock-In:** Built-in importers for **Wunderlist (JSON, incl. folders)** and **Microsoft To Do (JSON & CSV)**, plus lossless **JSON & CSV backup export/re-import**.
+- **Open Core Across Web & Native Shells:** Self-hostable Node 22 + SQLite WAL server (`docker compose`), Capacitor 7 packaging for iOS, iPadOS, macOS (Mac Catalyst) & Android, and Tauri v2 desktop packaging for Windows (`src-tauri/`).
 
 ---
 
@@ -21,7 +25,7 @@ Plinglist is a fast, local-first, 22-language successor to **Wunderlist** and **
 
 ```text
 plinglist/
-├── .github/workflows/   # Automated v* & manual Apple (build-ios-macos.yml), Android (build-android.yml) & Windows (build-windows.yml) workflows
+├── .github/workflows/   # CI (ci.yml) plus automated Apple (build-ios-macos.yml), Android (build-android.yml) & Windows (build-windows.yml) release workflows
 ├── packages/core/       # HLC clock, field-level LWW merge, view/search selectors & JSON/CSV importers
 ├── server/              # Node 22 HTTP static + SQLite WAL sync server, .well-known & invite endpoints
 │   └── src/
@@ -43,7 +47,7 @@ plinglist/
 
 ---
 
-## Native Mobile & Desktop Builds (iOS, iPadOS, macOS & Android)
+## Native Mobile & Desktop Builds (iOS, iPadOS, macOS, Android & Windows)
 
 To keep the public open-core repository lightweight and dependency-free (`npm test` / Docker builds never require Xcode or Android SDK), the native `ios/` and `android/` Capacitor shells are generated on demand from [capacitor.config.json](capacitor.config.json) and `app/dist/` via `.github/workflows/build-ios-macos.yml` and `.github/workflows/build-android.yml`:
 
@@ -54,7 +58,16 @@ npx cap add ios && npx cap sync ios
 npx cap add android && npx cap sync android
 ```
 
-All native WebView integration code (`isNativeShellOrigin()`, `getShareBaseOrigin()`, `getStoreRateUrl()`, `extractSyncKeyFromInput()`, `extractInviteTokenFromInput()`, `detectNativeOsInfo()`, `@capacitor/app` deep-link & stepped back-gesture navigation `dialog -> drawer -> search -> My Day -> double-back exit`, `@capacitor/local-notifications` reminder scheduling, and `plinglist://` deep-link handling) is part of the public `app/` codebase. For public forks or redistributed binaries, follow [TRADEMARK.md](TRADEMARK.md) and choose your own app ID, icons, and branding.
+All native WebView bridges — deep links, stepped Android back navigation, local reminder notifications, and OS detection — live directly in `app/`.
+
+For **Windows (Tauri v2)** (`src-tauri/`, requires Rust stable and WebView2 on Windows):
+
+```bash
+npm run build
+npx -y @tauri-apps/cli@2 build --bundles msi,nsis
+```
+
+For public forks or redistributed binaries, follow [TRADEMARK.md](TRADEMARK.md) and choose your own app ID, icons, and branding.
 
 ---
 
@@ -65,6 +78,9 @@ Requires **Node.js 22+**.
 ```bash
 # Run the test suite across core, server, and app (123 tests)
 npm test
+
+# Typecheck core and app
+npm run typecheck
 
 # Build the browser bundle into app/dist/
 npm run build
@@ -94,6 +110,8 @@ docker run -d -p 3001:3001 -v $(pwd)/data:/app/data --name plinglist-app plingli
 | `SQLITE_PATH` | `/app/data/plinglist.db` | SQLite WAL database path |
 | `PUBLIC_BASE_URL` | `http://localhost:3001` | Public origin for `/join/:token` redirects and Open Graph URLs |
 | `TRUST_PROXY` | `false` | Set `true` behind a reverse proxy (Caddy/Traefik/Nginx) to trust `X-Real-IP` for rate limiting |
+
+See [server/.env.example](server/.env.example) for optional native Universal/App Links configuration (`APPLE_TEAM_ID`, `APP_BUNDLE_ID`, `ANDROID_CERT_SHA256_FINGERPRINTS`).
 
 ### Syncing Away from Home (No Public Port Forwarding Needed)
 

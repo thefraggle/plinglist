@@ -1,6 +1,15 @@
 {
   "name": "plinglist",
   "version": "0.2.5",
+  "description": "Fast, local-first, 22-language to-do list and Wunderlist / Microsoft To Do successor.",
+  "homepage": "https://plinglist.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/thefraggle/plinglist.git"
+  },
+  "bugs": {
+    "url": "https://github.com/thefraggle/plinglist/issues"
+  },
   "private": true,
   "type": "module",
   "license": "AGPL-3.0-or-later",

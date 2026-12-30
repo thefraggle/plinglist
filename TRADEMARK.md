@@ -1,6 +1,6 @@
 # Plinglist Trademark & Brand Assets Policy
 
-**Last Updated:** November 2026  
+**Last Updated:** December 2026  
 **Owner:** Daniel Notthoff ([plinglist.com](https://plinglist.com) / [goork.de](https://goork.de))
 
 While the **Plinglist** core client and self-hosted sync server source code is publicly available under the [GNU Affero General Public License v3.0 (AGPLv3)](LICENSE), **the AGPLv3 does not grant any rights to use the Plinglist trademarks, service marks, trade names, slogans, logos, app icons, promotional store graphics, or the original proprietary "Pling" audio signature** (see GNU AGPLv3, Section 7(e)).
@@ -16,7 +16,7 @@ The following assets are the exclusive property of **Daniel Notthoff** (*All Rig
 1. **Word Marks, Slogans & Identifiers:**
    - **"Plinglist"** and **"Plinglist Pro"**
    - The slogan **"Pling. Done. – The simple to-do list that stays."** (and **"Pling. Done."**)
-   - The package and bundle identifiers **`de.goork.plinglist`** (Android `applicationId` and iOS Bundle IDs)
+   - The package, bundle, and store identifiers **`de.goork.plinglist`** (Android `applicationId`, Apple Bundle IDs, and Tauri identifier) and **`Goork.Plinglist`** (Windows / Microsoft Store MSIX identity)
    - Official domain names including **`plinglist.com`**, **`plinglist.app`**, **`plinglist.de`**, **`plinglist.io`**, and all associated subdomains (`api.plinglist.app`, etc.)
 
 2. **Audio Signature:**
@@ -34,8 +34,8 @@ The following assets are the exclusive property of **Daniel Notthoff** (*All Rig
 If you fork, modify, compile, deploy publicly over a network, or redistribute this software (whether gratis or commercially, in source or binary form):
 
 1. **Mandatory Rebranding:**
-   - You **must remove and replace** the name **"Plinglist"** (and any confusingly similar variation such as *"Plinglist Free"*, *"Plinglist Mod"*, *"OpenPlinglist"*, or *"PlingToDo"*), the slogan *"Pling. Done."*, and any official app icons, logos, or promotional graphics before publishing binaries (e.g., on Google Play, Apple App Store, F-Droid, GitHub Releases) or operating a public multi-user SaaS instance.
-   - You **must change** the Android `applicationId` and iOS Bundle Identifier from `de.goork.plinglist` to your own namespace.
+   - You **must remove and replace** the name **"Plinglist"** (and any confusingly similar variation such as *"Plinglist Free"*, *"Plinglist Mod"*, *"OpenPlinglist"*, or *"PlingToDo"*), the slogan *"Pling. Done."*, and any official app icons, logos, or promotional graphics before publishing binaries (e.g., on Google Play, Apple App Store, Microsoft Store, F-Droid, GitHub Releases) or operating a public multi-user SaaS instance.
+   - You **must change** the Android `applicationId`, Apple Bundle Identifier, Tauri `identifier`, and Windows MSIX package identity from `de.goork.plinglist` / `Goork.Plinglist` to your own namespace.
    - Note: Private self-hosting for yourself, your household, or internal team use on your own domain/server does not constitute public redistribution, provided you do not present your instance as an official Plinglist service.
 
 2. **No Implied Endorsement:**

@@ -65,13 +65,20 @@ jobs:
       - name: Checkout Private Cloud Overlay (optional)
         env:
           CLOUD_SSH_KEY: ${{ secrets.CLOUD_SSH_KEY }}
+          CLOUD_REPO_URL: ${{ secrets.CLOUD_REPO_URL }}
         run: |
           if [ -n "$CLOUD_SSH_KEY" ]; then
+            REPO_URL="${CLOUD_REPO_URL:-ssh://git@forgejo.goork.de:2222/thefraggle/plinglist-cloud.git}"
             mkdir -p ~/.ssh
             (umask 077 && echo "$CLOUD_SSH_KEY" > ~/.ssh/plinglist_cloud_key)
-            ssh-keyscan -p 2222 forgejo.goork.de >> ~/.ssh/known_hosts 2>/dev/null || true
+            HOST_PORT=$(echo "$REPO_URL" | sed -E 's|^ssh://([^@/]+@)?([^:/]+)(:([0-9]+))?/.*|\2 \4|')
+            SSH_HOST=$(echo "$HOST_PORT" | awk '{print $1}')
+            SSH_PORT=$(echo "$HOST_PORT" | awk '{print $2}')
+            if [ -n "$SSH_HOST" ]; then
+              ssh-keyscan ${SSH_PORT:+-p "$SSH_PORT"} "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
+            fi
             GIT_SSH_COMMAND="ssh -i ~/.ssh/plinglist_cloud_key -o IdentitiesOnly=yes" \
-              git clone ssh://git@forgejo.goork.de:2222/thefraggle/plinglist-cloud.git cloud || true
+              git clone "$REPO_URL" cloud || true
             rm -f ~/.ssh/plinglist_cloud_key
           else
             echo "CLOUD_SSH_KEY not configured; continuing with open-core assets."
