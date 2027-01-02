@@ -232,7 +232,7 @@ const uk: TranslationDictionary = {
   'sync.error': 'Синхронізацію призупинено – перевірте з’єднання або налаштування',
   'confirm.emptyTrashPrompt': 'Справді остаточно очистити кошик? Цю дію неможливо скасувати.',
   'preset.clear': 'Очистити',
-'settings.aboutFooter': 'Plinglist v0.2.5',
+'settings.aboutFooter': 'Plinglist v0.2.6',
   'settings.save': 'Зберегти',
   'confirm.deleteTitle': 'Підтвердити видалення',
   'confirm.deleteTaskPrompt': 'Ви справді хочете видалити це завдання?',

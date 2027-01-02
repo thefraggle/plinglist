@@ -2,6 +2,14 @@
 
 All notable changes to **Plinglist** are documented in this file.
 
+## [0.2.6] - 2027-01-02
+
+### Deutsch
+- Zuverlässige Synchronisation für Gäste in geteilten Listen: Beitritte über einen Einladungslink halten geteilte Einkaufs- und Standardlisten sauber von eigenen Listen getrennt, sodass neue Aufgaben, Bearbeitungen und Erledigungen sofort in beide Richtungen übertragen werden.
+
+### English
+- Reliable bidirectional sync for guests in shared lists: joining via an invite link keeps shared grocery and default lists cleanly separated from your own lists, so new tasks, edits, and completions sync smoothly in both directions.
+
 ## [0.2.5] - 2026-12-29
 
 ### Deutsch

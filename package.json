@@ -1,6 +1,6 @@
 {
   "name": "plinglist",
-  "version": "0.2.5",
+  "version": "0.2.6",
   "description": "Fast, local-first, 22-language to-do list and Wunderlist / Microsoft To Do successor.",
   "homepage": "https://plinglist.com",
   "repository": {
