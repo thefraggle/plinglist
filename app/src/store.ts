@@ -316,12 +316,24 @@ export class PlinglistStore {
   getDefaultTasksListId(): string {
     const active = this.getActiveLists();
     const systemList = active.find(
-      (list) => list.id === 'list-tasks' || list.id.startsWith('list-tasks-'),
+      (list) =>
+        !this.isForeignJoinedList(list) &&
+        (list.id === 'list-tasks' || list.id.startsWith('list-tasks-')),
     );
-    return systemList?.id ?? active[0]?.id ?? `list-tasks-${deriveWorkspaceSuffix(this.syncKey)}`;
+    const ownFallback = active.find((list) => !this.isForeignJoinedList(list));
+    return (
+      systemList?.id ??
+      ownFallback?.id ??
+      active[0]?.id ??
+      `list-tasks-${deriveWorkspaceSuffix(this.syncKey)}`
+    );
   }
 
   isSystemTasksList(listId: string): boolean {
+    const existing = this.lists.find((item) => item.id === listId);
+    if (existing && this.isForeignJoinedList(existing)) {
+      return false;
+    }
     return (
       listId === 'list-tasks' ||
       listId.startsWith('list-tasks-') ||
@@ -333,13 +345,20 @@ export class PlinglistStore {
     const suffix = deriveWorkspaceSuffix(this.syncKey);
     const nowIso = new Date().toISOString();
     let changed = false;
+    const foreignListIds = new Set(
+      this.lists.filter((l) => this.isForeignJoinedList(l)).map((l) => l.id),
+    );
 
     const remapTasksToList = (
       matchesListId: (id: string) => boolean,
       canonicalId: string,
     ): void => {
       for (const task of this.tasks) {
-        if (matchesListId(task.listId) && task.listId !== canonicalId) {
+        if (
+          !foreignListIds.has(task.listId) &&
+          matchesListId(task.listId) &&
+          task.listId !== canonicalId
+        ) {
           const hlc = this.clock.now();
           task.listId = canonicalId;
           task.hlc = hlc;
@@ -352,7 +371,7 @@ export class PlinglistStore {
 
     const isTasksId = (id: string): boolean => id === 'list-tasks' || id.startsWith('list-tasks-');
     const canonicalTasksId = `list-tasks-${suffix}`;
-    const taskLists = this.lists.filter((l) => isTasksId(l.id));
+    const taskLists = this.lists.filter((l) => !this.isForeignJoinedList(l) && isTasksId(l.id));
     if (taskLists.length > 0) {
       const keeper = taskLists.find((l) => l.id === canonicalTasksId) ?? taskLists[0];
       const needsUpdate =
@@ -368,7 +387,9 @@ export class PlinglistStore {
         keeper.deletedAt = null;
         keeper.updatedAt = nowIso;
         keeper.hlc = this.clock.now();
-        this.lists = this.lists.filter((l) => !isTasksId(l.id) || l === keeper);
+        this.lists = this.lists.filter(
+          (l) => this.isForeignJoinedList(l) || !isTasksId(l.id) || l === keeper,
+        );
         changed = true;
       }
       remapTasksToList(isTasksId, canonicalTasksId);
@@ -377,7 +398,9 @@ export class PlinglistStore {
     const isGroceriesId = (id: string): boolean =>
       id === 'list-groceries' || id.startsWith('list-groceries-');
     const canonicalGroceriesId = `list-groceries-${suffix}`;
-    const groceryLists = this.lists.filter((l) => isGroceriesId(l.id));
+    const groceryLists = this.lists.filter(
+      (l) => !this.isForeignJoinedList(l) && isGroceriesId(l.id),
+    );
     if (groceryLists.length > 0) {
       const activeGroceries = groceryLists.filter((l) => l.deletedAt === null);
       const keeper =
@@ -389,7 +412,9 @@ export class PlinglistStore {
         keeper.id = canonicalGroceriesId;
         keeper.updatedAt = nowIso;
         keeper.hlc = this.clock.now();
-        this.lists = this.lists.filter((l) => !isGroceriesId(l.id) || l === keeper);
+        this.lists = this.lists.filter(
+          (l) => this.isForeignJoinedList(l) || !isGroceriesId(l.id) || l === keeper,
+        );
         changed = true;
       }
       remapTasksToList(isGroceriesId, canonicalGroceriesId);
@@ -406,9 +431,12 @@ export class PlinglistStore {
     const targetMeta = LOCALE_META[this.locale] ?? LOCALE_META.en;
     const nowIso = new Date().toISOString();
     let changed = false;
+    const foreignListIds = new Set(
+      this.lists.filter((l) => this.isForeignJoinedList(l)).map((l) => l.id),
+    );
 
     for (const list of this.lists) {
-      if (list.deletedAt !== null) continue;
+      if (list.deletedAt !== null || this.isForeignJoinedList(list)) continue;
       if (list.id === 'list-tasks' || list.id.startsWith('list-tasks-')) {
         if (DEFAULT_TASKS_TITLES.has(list.title) && list.title !== targetMeta.defaultTasksTitle) {
           list.title = targetMeta.defaultTasksTitle;
@@ -430,7 +458,7 @@ export class PlinglistStore {
     }
 
     for (const task of this.tasks) {
-      if (task.deletedAt !== null) continue;
+      if (task.deletedAt !== null || foreignListIds.has(task.listId)) continue;
       if (STARTER_PLING_TITLES.has(task.title) && task.title !== targetMeta.starterPlingTitle) {
         const hlc = this.clock.now();
         task.title = targetMeta.starterPlingTitle;
@@ -2034,7 +2062,10 @@ export class PlinglistStore {
     const scopeId = (id: string): string => (id.endsWith(`-${suffix}`) ? id : `${id}-${suffix}`);
     const defaultTasksId = this.getDefaultTasksListId();
     const existingGroceriesList = this.lists.find(
-      (l) => l.deletedAt === null && (l.id === 'list-groceries' || l.id.startsWith('list-groceries-')),
+      (l) =>
+        l.deletedAt === null &&
+        !this.isForeignJoinedList(l) &&
+        (l.id === 'list-groceries' || l.id.startsWith('list-groceries-')),
     );
     const remappedListIds = new Map<string, string>();
     const existingListIds = new Set(this.lists.map((l) => l.id));
@@ -2646,7 +2677,7 @@ export class PlinglistStore {
     }
     this.cursorHlc = null;
     this.lastPushedHlc = null;
-    this.persist();
+    this.persist(true);
 
     await this.syncWithServer(fetchFn);
     return joined;

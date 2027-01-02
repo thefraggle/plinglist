@@ -3706,3 +3706,131 @@ test('detail complete toggle, step multi-line paste, my-day quick-remove, and de
     /function closeDockedTaskDialog\(\)[\s\S]{0,260}taskDialog\.close\(\)[\s\S]{0,260}taskDialog\.classList\.remove\('is-docked'\)/,
   );
 });
+
+test('guest joining owner shared default list (list-groceries-*) keeps foreign list isolated and syncs writes bidirectionally', async () => {
+  const repo = new SqliteSyncRepository(':memory:');
+  const server = createServerApp(loadServerConfig({ PORT: '0' }), repo);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+
+  try {
+    const port = (server.address() as AddressInfo).port;
+    const serverUrl = `http://127.0.0.1:${port}`;
+
+    const storageA = createMemoryStorage();
+    const storeA = new PlinglistStore({
+      storage: storageA,
+      locale: 'de',
+      nodeId: 'owner-a',
+      serverUrl,
+    });
+    const ownerGroceries = storeA.lists.find(
+      (l) => l.deletedAt === null && l.id.startsWith('list-groceries-'),
+    );
+    assert.ok(ownerGroceries, 'Expected owner default groceries list');
+
+    const { inviteUrl, list: sharedOwnerList } = storeA.shareList(
+      ownerGroceries.id,
+      'https://plinglist.app',
+    );
+    const taskEditTarget = storeA.addTask({
+      title: 'Milch',
+      listId: sharedOwnerList.id,
+    });
+    const taskCompleteTarget = storeA.addTask({
+      title: 'Äpfel',
+      listId: sharedOwnerList.id,
+    });
+    assert.equal((await storeA.syncWithServer()).synced, true);
+
+    // Guest B in a fresh private browser window (different locale to also check localization isolation)
+    const storageB = createMemoryStorage();
+    const storeB = new PlinglistStore({
+      storage: storageB,
+      locale: 'en',
+      nodeId: 'guest-b',
+      serverUrl,
+    });
+    const guestOwnGroceries = storeB.lists.find(
+      (l) => l.deletedAt === null && l.id.startsWith('list-groceries-'),
+    );
+    assert.ok(guestOwnGroceries, 'Expected guest own default groceries list');
+    assert.notEqual(guestOwnGroceries.id, sharedOwnerList.id);
+
+    const joined = await storeB.joinSharedListByToken(inviteUrl);
+    assert.equal(joined.id, sharedOwnerList.id);
+    assert.equal(joined.accessRole, 'editor');
+
+    // Foreign joined list must survive consolidateWorkspaceLists and stay distinct from B's own groceries list
+    const joinedInB = storeB.getActiveLists().find((l) => l.id === sharedOwnerList.id);
+    assert.ok(joinedInB, 'Owner shared list must remain in guest active lists');
+    assert.equal(joinedInB.accessRole, 'editor');
+    assert.equal(joinedInB.inviteToken, sharedOwnerList.inviteToken);
+    assert.ok(
+      storeB.getActiveLists().some((l) => l.id === guestOwnGroceries.id),
+      'Guest own groceries list must remain separate',
+    );
+
+    const pulledEditTask = storeB.tasks.find((t) => t.id === taskEditTarget.id);
+    const pulledCompleteTask = storeB.tasks.find((t) => t.id === taskCompleteTarget.id);
+    assert.equal(pulledEditTask?.listId, sharedOwnerList.id);
+    assert.equal(pulledCompleteTask?.listId, sharedOwnerList.id);
+    assert.equal(storeB.isSystemTasksList(sharedOwnerList.id), false);
+
+    // Guest B creates a new task, edits A's existing task, and completes another task of A
+    const guestNewTask = storeB.addTask({
+      title: 'Hafermilch',
+      listId: sharedOwnerList.id,
+    });
+    storeB.updateTask(taskEditTarget.id, {
+      title: 'Bio-Milch',
+      note: '2 Liter',
+    });
+    storeB.toggleTaskCompleted(taskCompleteTarget.id, '2027-01-02');
+    assert.equal((await storeB.syncWithServer()).synced, true);
+
+    // Reload B from storage and sync again
+    const reloadedB = new PlinglistStore({
+      storage: storageB,
+      locale: 'en',
+      nodeId: 'guest-b-reload',
+      serverUrl,
+    });
+    assert.equal((await reloadedB.syncWithServer()).synced, true);
+    assert.ok(reloadedB.getActiveLists().some((l) => l.id === sharedOwnerList.id));
+    assert.equal(reloadedB.tasks.find((t) => t.id === guestNewTask.id)?.listId, sharedOwnerList.id);
+    assert.equal(reloadedB.tasks.find((t) => t.id === taskEditTarget.id)?.title, 'Bio-Milch');
+    assert.equal(reloadedB.tasks.find((t) => t.id === taskCompleteTarget.id)?.completed, true);
+
+    // Reload A from storage and sync: A must receive all of B's writes
+    const reloadedA = new PlinglistStore({
+      storage: storageA,
+      locale: 'de',
+      nodeId: 'owner-a-reload',
+      serverUrl,
+    });
+    const syncA = await reloadedA.syncWithServer();
+    assert.equal(syncA.synced, true);
+    const aSeesNew = reloadedA.tasks.find((t) => t.id === guestNewTask.id);
+    const aSeesEdited = reloadedA.tasks.find((t) => t.id === taskEditTarget.id);
+    const aSeesCompleted = reloadedA.tasks.find((t) => t.id === taskCompleteTarget.id);
+    assert.equal(aSeesNew?.title, 'Hafermilch');
+    assert.equal(aSeesNew?.listId, sharedOwnerList.id);
+    assert.equal(aSeesEdited?.title, 'Bio-Milch');
+    assert.equal(aSeesEdited?.note, '2 Liter');
+    assert.equal(aSeesCompleted?.completed, true);
+
+    // Backup import on B after deleting B's own groceries list must not merge into A's foreign list
+    const backupJson = reloadedB.exportBackupJson();
+    reloadedB.deleteList(guestOwnGroceries.id, { permanent: true });
+    reloadedB.importJson(backupJson);
+    assert.equal(
+      reloadedB.getActiveLists().find((l) => l.id === sharedOwnerList.id)?.accessRole,
+      'editor',
+    );
+  } finally {
+    await new Promise<void>((resolve, reject) =>
+      server.close((err) => (err ? reject(err) : resolve())),
+    );
+    repo.close();
+  }
+});

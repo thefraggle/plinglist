@@ -162,6 +162,7 @@ export class SqliteSyncRepository implements SyncRepository {
     );
     this.db.exec('CREATE INDEX IF NOT EXISTS idx_lists_hlc ON lists(hlc)');
     this.db.exec('CREATE INDEX IF NOT EXISTS idx_tasks_hlc ON tasks(hlc)');
+    this.db.exec('CREATE INDEX IF NOT EXISTS idx_memberships_list ON workspace_memberships(list_id)');
   }
 
   setChangeListener(listener: (event: SyncChangeNotification) => void): void {
@@ -453,6 +454,58 @@ export class SqliteSyncRepository implements SyncRepository {
       }
       let maxWatermarkHlc = preRequestMaxHlc;
 
+      const workspaceMaxHlcCache = new Map<string, HlcTimestamp | null>();
+      const selectWsListMaxStmt = this.db.prepare(
+        'SELECT MAX(hlc) AS max_hlc FROM lists WHERE owner_sync_key = ?',
+      );
+      const selectWsTaskMaxStmt = this.db.prepare(
+        'SELECT MAX(t.hlc) AS max_hlc FROM tasks t JOIN lists l ON l.id = t.list_id WHERE l.owner_sync_key = ?',
+      );
+      const getWorkspaceMaxHlc = (workspaceKey: string): HlcTimestamp | null => {
+        if (workspaceMaxHlcCache.has(workspaceKey)) {
+          return workspaceMaxHlcCache.get(workspaceKey) ?? null;
+        }
+        const listMax = (
+          selectWsListMaxStmt.get(workspaceKey) as { max_hlc: string | null } | undefined
+        )?.max_hlc;
+        const taskMax = (
+          selectWsTaskMaxStmt.get(workspaceKey) as { max_hlc: string | null } | undefined
+        )?.max_hlc;
+        let wsMax = pickValidHigherHlc(null, listMax ?? null);
+        wsMax = pickValidHigherHlc(wsMax, taskMax ?? null);
+        workspaceMaxHlcCache.set(workspaceKey, wsMax);
+        return wsMax;
+      };
+
+      const sharedParticipantsHlcCache = new Map<string, HlcTimestamp | null>();
+      const selectListMembersStmt = this.db.prepare(
+        'SELECT sync_key FROM workspace_memberships WHERE list_id = ?',
+      );
+      const getSharedParticipantsMaxHlc = (
+        listId: string,
+        ownerKey: string | null | undefined,
+        isShared: boolean,
+      ): HlcTimestamp | null => {
+        if (sharedParticipantsHlcCache.has(listId)) {
+          return sharedParticipantsHlcCache.get(listId) ?? null;
+        }
+        let participantsMax: HlcTimestamp | null = null;
+        if (ownerKey) {
+          participantsMax = pickHigherHlc(participantsMax, getWorkspaceMaxHlc(ownerKey));
+        }
+        if (isShared) {
+          const memberRows = selectListMembersStmt.all(listId) as Array<{ sync_key: string }>;
+          for (const memberRow of memberRows) {
+            participantsMax = pickHigherHlc(
+              participantsMax,
+              getWorkspaceMaxHlc(memberRow.sync_key),
+            );
+          }
+        }
+        sharedParticipantsHlcCache.set(listId, participantsMax);
+        return participantsMax;
+      };
+
       for (const incomingList of request.clientLists ?? []) {
         if (!requestedSet.has(incomingList.id)) continue;
         const row = selectListStmt.get(incomingList.id) as StoredListRow | undefined;
@@ -491,7 +544,17 @@ export class SqliteSyncRepository implements SyncRepository {
         const mergedJsonBeforeWatermark = JSON.stringify(merged);
         const changed =
           !row || ownerUpgraded || mergedJsonBeforeWatermark !== row.payload_json;
-        if (changed && preRequestMaxHlc && compareHlc(merged.hlc, preRequestMaxHlc) <= 0) {
+        let effectivePreMaxHlc = preRequestMaxHlc;
+        if (changed && (merged.shared || ownerKey !== callerKey)) {
+          const participantsMax = getSharedParticipantsMaxHlc(
+            merged.id,
+            ownerKey,
+            merged.shared,
+          );
+          effectivePreMaxHlc = pickHigherHlc(effectivePreMaxHlc, participantsMax);
+          maxWatermarkHlc = pickHigherHlc(maxWatermarkHlc, participantsMax);
+        }
+        if (changed && effectivePreMaxHlc && compareHlc(merged.hlc, effectivePreMaxHlc) <= 0) {
           merged.hlc = advanceWatermarkIfNeeded(merged.hlc, maxWatermarkHlc, this.serverClock);
         }
         if (changed && ownerKey === callerKey) {
@@ -551,16 +614,30 @@ export class SqliteSyncRepository implements SyncRepository {
         const merged = existingTask ? mergeTaskLww(existingTask, incomingTask) : { ...incomingTask };
         const mergedJsonBeforeWatermark = JSON.stringify(merged);
         const changed = !taskRow || mergedJsonBeforeWatermark !== taskRow.payload_json;
-        if (changed && preRequestMaxHlc && compareHlc(merged.hlc, preRequestMaxHlc) <= 0) {
+        const targetListObj = listRow
+          ? (JSON.parse(listRow.payload_json) as TaskList)
+          : null;
+        let effectivePreMaxHlc = preRequestMaxHlc;
+        if (
+          changed &&
+          (targetListObj?.shared ||
+            (listRow?.owner_sync_key && listRow.owner_sync_key !== callerKey))
+        ) {
+          const participantsMax = getSharedParticipantsMaxHlc(
+            incomingTask.listId,
+            listRow?.owner_sync_key,
+            Boolean(targetListObj?.shared),
+          );
+          effectivePreMaxHlc = pickHigherHlc(effectivePreMaxHlc, participantsMax);
+          maxWatermarkHlc = pickHigherHlc(maxWatermarkHlc, participantsMax);
+        }
+        if (changed && effectivePreMaxHlc && compareHlc(merged.hlc, effectivePreMaxHlc) <= 0) {
           merged.hlc = advanceWatermarkIfNeeded(merged.hlc, maxWatermarkHlc, this.serverClock);
         }
         if (changed && listRow?.owner_sync_key === callerKey) {
           ownedChanged = true;
         }
         if (changed) {
-          const targetListObj = listRow
-            ? (JSON.parse(listRow.payload_json) as TaskList)
-            : null;
           collectListSyncTopics(changedTopics, listRow?.owner_sync_key ?? callerKey, targetListObj);
           if (existingTask && existingTask.listId !== incomingTask.listId) {
             const existingListRow = selectListStmt.get(existingTask.listId) as

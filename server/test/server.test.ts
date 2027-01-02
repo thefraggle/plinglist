@@ -1998,3 +1998,114 @@ test('cleanupExpiredData preserves HLC monotonicity across drifted client clocks
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('incremental delta pull delivers lagging guest writes to owner even when owner private list has newer HLC', async () => {
+  const repo = new SqliteSyncRepository(':memory:');
+  try {
+    const ownerKey = 'pling-owner-lag-test-1111';
+    const guestKey = 'pling-guest-lag-test-2222';
+    const unrelatedKey = 'pling-unrelated-lag-9999';
+    const inviteToken = 'inv-lag-test-token-123456';
+    const sharedListId = 'list-shared-lag';
+    const ownerPrivateListId = 'list-private-lag';
+    const unrelatedListId = 'list-unrelated-lag';
+
+    // Unrelated workspace D has a far-ahead HLC (t=9000) that must never affect A/B
+    await repo.applyAndPullDeltas({
+      userId: 'u-unrelated',
+      syncKey: unrelatedKey,
+      listIds: [unrelatedListId],
+      clientLists: [makeList(unrelatedListId, formatHlc(9000, 0, 'u-d'))],
+      clientTasks: [
+        makeTask('t-unrelated', formatHlc(9000, 1, 'u-d'), {
+          listId: unrelatedListId,
+          title: 'Unrelated future task',
+        }),
+      ],
+    });
+
+    // Owner A shares list at t=1000, then writes to a private list at t=5000
+    await repo.applyAndPullDeltas({
+      userId: 'u-owner',
+      syncKey: ownerKey,
+      listIds: [sharedListId, ownerPrivateListId],
+      clientLists: [
+        makeList(sharedListId, formatHlc(1000, 0, 'owner'), {
+          title: 'Shared Shopping',
+          shared: true,
+          inviteToken,
+        }),
+        makeList(ownerPrivateListId, formatHlc(1000, 1, 'owner'), {
+          title: 'Private',
+        }),
+      ],
+      clientTasks: [
+        makeTask('t-shared-existing', formatHlc(1000, 2, 'owner'), {
+          listId: sharedListId,
+          title: 'Milk',
+        }),
+      ],
+    });
+
+    const ownerPullBeforeGuest = await repo.applyAndPullDeltas({
+      userId: 'u-owner',
+      syncKey: ownerKey,
+      listIds: [sharedListId, ownerPrivateListId],
+      clientLists: [],
+      clientTasks: [
+        makeTask('t-owner-private', formatHlc(5000, 0, 'owner'), {
+          listId: ownerPrivateListId,
+          title: 'Private newer task',
+        }),
+      ],
+      sinceHlc: null,
+    });
+    const ownerCursorHlc = ownerPullBeforeGuest.cursorHlc!;
+    assert.ok(ownerCursorHlc);
+    assert.equal(parseHlc(ownerCursorHlc).wallMs, 5000);
+
+    // Guest B (lagging clock at t=2000 < 5000) creates a task and edits t-shared-existing
+    await repo.applyAndPullDeltas({
+      userId: 'u-guest',
+      syncKey: guestKey,
+      inviteTokens: { [sharedListId]: inviteToken },
+      listIds: [sharedListId],
+      clientLists: [],
+      clientTasks: [
+        makeTask('t-guest-new', formatHlc(2000, 0, 'guest'), {
+          listId: sharedListId,
+          title: 'Oat milk',
+        }),
+        makeTask('t-shared-existing', formatHlc(2000, 1, 'guest'), {
+          listId: sharedListId,
+          title: 'Organic milk',
+          completed: true,
+          completedAt: '2027-01-02T10:00:00.000Z',
+        }),
+      ],
+      sinceHlc: null,
+    });
+
+    // Owner A's incremental delta pull with sinceHlc = ownerCursorHlc (t=5000) must receive B's writes
+    const ownerDelta = await repo.applyAndPullDeltas({
+      userId: 'u-owner',
+      syncKey: ownerKey,
+      listIds: [sharedListId, ownerPrivateListId],
+      clientLists: [],
+      clientTasks: [],
+      sinceHlc: ownerCursorHlc,
+    });
+    const pulledNew = ownerDelta.serverTasks.find((t) => t.id === 't-guest-new');
+    const pulledEdited = ownerDelta.serverTasks.find((t) => t.id === 't-shared-existing');
+    assert.ok(pulledNew, 'Owner delta pull must include lagging guest new task');
+    assert.equal(pulledNew.title, 'Oat milk');
+    assert.ok(compareHlc(pulledNew.hlc, ownerCursorHlc) > 0);
+    assert.ok(parseHlc(pulledNew.hlc).wallMs < 9000, 'Unrelated workspace HLC must not leak');
+    assert.ok(pulledEdited, 'Owner delta pull must include lagging guest edit');
+    assert.equal(pulledEdited.title, 'Organic milk');
+    assert.equal(pulledEdited.completed, true);
+    assert.ok(compareHlc(pulledEdited.hlc, ownerCursorHlc) > 0);
+  } finally {
+    repo.close();
+  }
+});

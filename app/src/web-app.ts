@@ -4643,6 +4643,7 @@ function initApp(initialLocale: SupportedLocale): void {
       activeView = 'lists';
       activeListId = joinedList.id;
       input.value = '';
+      syncRealtimeSubscription();
       trackDiagnostic('list_joined');
       await closeTopLayer(shareDialog);
       showToast(`${joinedList.title} (${t(store.locale, 'list.sharedBadge')})`);
@@ -5914,6 +5915,7 @@ function initApp(initialLocale: SupportedLocale): void {
         activeView = 'lists';
         activeListId = joinedList.id;
         syncDialogKeyFieldsAfterDeepLink();
+        syncRealtimeSubscription();
         trackDiagnostic('list_joined');
         showToast(`${joinedList.title} (${t(store.locale, 'list.sharedBadge')})`);
         render();
@@ -6117,6 +6119,7 @@ function initApp(initialLocale: SupportedLocale): void {
       hasSyncedOnce = true;
       activeView = 'lists';
       activeListId = joinedList.id;
+      syncRealtimeSubscription();
       trackDiagnostic('list_joined');
       showToast(`${joinedList.title} (${t(store.locale, 'list.sharedBadge')})`);
       render();
